@@ -253,7 +253,12 @@ export default async function DossierDetailPage({ params }: { params: Promise<Pa
 
             <aside>
               <div className="cab-card">
-                <h2>Informations société</h2>
+                <h2 style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  Informations société
+                  <Link href={`/cabinet/dossiers/${id}/informations`} className="btn sm alt" style={{ fontWeight: 600 }}>
+                    Modifier
+                  </Link>
+                </h2>
                 <dl style={{ marginTop: 10, fontSize: 14 }}>
                   <p>
                     <strong>Nom :</strong> {dossier.societe_nom || "—"}
