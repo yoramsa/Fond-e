@@ -9,7 +9,9 @@
     "lint": "eslint",
     "db:migrate": "supabase db push --remote=\"$SUPABASE_DB_URL\" --yes",
     "db:migrate:dry-run": "supabase db push --remote=\"$SUPABASE_DB_URL\" --dry-run",
-    "db:seed:cabinet": "node scripts/seed-cabinet-admin.mjs"
+    "db:seed:cabinet": "node scripts/seed-cabinet-admin.mjs",
+    "db:seed:ml0001": "node --experimental-strip-types scripts/seed-ml0001.mjs",
+    "test:unit": "node --experimental-strip-types --test"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

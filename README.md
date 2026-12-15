@@ -1,5 +1,7 @@
 # Légalgo
 
+> **Refonte B2B en cours.** Le produit évolue d'un parcours B2C (entrepreneur → cabinet) vers un collaborateur numérique pour cabinets d'expertise comptable : *« Le comptable importe. Légalgo travaille. Le comptable supervise. »* Le contenu de ce README ci-dessous décrit encore le produit B2C d'origine (conservé, fonctionnel, non supprimé). Pour la refonte B2B : `CAHIER_DES_CHARGES.md`, `ARCHITECTURE.md`, `WORKFLOW.md`, `SECURITY.md`, `ROADMAP.md`, et le bilan de mission `REPRISE_PROJET.md`.
+
 Plateforme en ligne pour créer, modifier et fermer une société en France (SASU, SAS, EURL, SARL, SCI), avec relecture et dépôt par un expert-comptable. Nom provisoire.
 
 Le cahier des charges complet est dans [`docs/Cahier_des_charges_Fondee.docx`](docs/Cahier_des_charges_Fondee.docx). Le prototype visuel de référence (statique, données simulées) est dans [`prototype/index.html`](prototype/index.html).
@@ -56,4 +58,10 @@ Projet Supabase **région UE**, distinct de la plateforme Legaltech existante.
 - [ ] Phase 8 — Signature Yousign, dépôt guichet unique et annonce légale.
 - [ ] Phase 9 — Durcissement sécurité et RGPD.
 
-Le tableau de bord de `/cabinet` est pour l'instant une page d'attente (phase 6). Pages légales (`/mentions-legales`, `/confidentialite`, `/cgu`) : brouillons à faire valider par un juriste avant mise en production réelle — voir le bandeau sur chaque page.
+Pages légales (`/mentions-legales`, `/confidentialite`, `/cgu`) : brouillons à faire valider par un juriste avant mise en production réelle — voir le bandeau sur chaque page.
+
+**Back-office cabinet B2B** (`/cabinet`, `/cabinet/dossiers/[id]`, `/cabinet/dossiers/importer`) : voir `ROADMAP.md`. Pour charger le dossier de démonstration ML-0001 :
+```bash
+npm run db:seed:ml0001
+```
+Tests TypeScript déterministes (sans dépendance base de données) : `npm run test:unit`.
