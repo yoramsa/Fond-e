@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type Mode = "loading" | "enroll" | "challenge" | "error";
 
 export default function MfaGate() {
-  const router = useRouter();
   const supabase = createClient();
   const [mode, setMode] = useState<Mode>("loading");
   const [factorId, setFactorId] = useState<string | null>(null);
@@ -66,8 +64,10 @@ export default function MfaGate() {
       setError("Code invalide. Réessayez.");
       return;
     }
-    router.replace("/cabinet");
-    router.refresh();
+    // Navigation plein document : voir le commentaire équivalent dans
+    // CabinetLoginForm.tsx (le lien "Espace cabinet" du footer précharge
+    // /cabinet et pollue le cache du routeur avec l'ancienne redirection).
+    window.location.assign("/cabinet");
   }
 
   if (mode === "loading") return <p className="sub">Vérification de votre compte…</p>;

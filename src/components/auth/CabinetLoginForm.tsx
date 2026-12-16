@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 export default function CabinetLoginForm() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -22,8 +20,12 @@ export default function CabinetLoginForm() {
       setError("Identifiants incorrects.");
       return;
     }
-    router.replace("/cabinet");
-    router.refresh();
+    // Navigation plein document (et non router.replace) : le lien "Espace
+    // cabinet" du footer précharge /cabinet côté client avant la connexion,
+    // et le routeur réutilise cette redirection (vers /cabinet/connexion)
+    // encore valable dans son cache au lieu de retraverser le proxy avec la
+    // session fraîche — ce qui donnait l'impression que rien ne se passait.
+    window.location.assign("/cabinet");
   }
 
   return (
