@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import SignOutButton from "@/components/auth/SignOutButton";
@@ -23,6 +24,16 @@ export default async function CabinetPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // L'espace cabinet exige l'aal2 (politiques RLS, migration 0002) : tant
+  // que la session n'a pas atteint ce niveau — jamais enrôlée, ou enrôlée
+  // mais pas encore vérifiée cette session —, rediriger vers l'écran de
+  // double authentification plutôt que d'afficher un tableau de bord vide
+  // (cabinet_members_require_aal2 bloquerait silencieusement la lecture).
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal && aal.currentLevel !== "aal2") {
+    redirect("/cabinet/verification");
+  }
 
   const { data: member } = await supabase
     .from("cabinet_members")
