@@ -66,12 +66,19 @@ async function loadTaskGraph(supabase: SupabaseClient, dossierId: string) {
   const mode = (dossier?.workflow_mode as WorkflowMode) ?? "assiste";
   const cabinetId = dossier!.cabinet_id as string;
 
+  // abortSignal() dédiée (et non partagée) : sans elle, Next.js mémoïse les
+  // requêtes fetch GET identiques au sein d'une même passe de rendu serveur
+  // (voir node_modules/next/dist/docs/.../fetch.md#memoization), ce qui fait
+  // relire à chaque itération de reconcile() l'état d'AVANT ses propres
+  // écritures — boucle qui ne voit jamais la tâche passer à "bloquee" et
+  // consigne le même événement en double jusqu'à maxIterations.
   const { data: rows } = await supabase
     .from("dossier_tasks")
     .select(
       "id, status, dossier_workflow_step_id, workflow_task_definitions!inner(id, code, kind, depends_on, connector, workflow_step_definition_id)"
     )
-    .eq("dossier_id", dossierId);
+    .eq("dossier_id", dossierId)
+    .abortSignal(new AbortController().signal);
 
   type Row = {
     id: string;
@@ -88,9 +95,20 @@ async function loadTaskGraph(supabase: SupabaseClient, dossierId: string) {
 }
 
 async function recomputeStepStatuses(supabase: SupabaseClient, dossierId: string) {
-  const { data: steps } = await supabase.from("dossier_workflow_steps").select("id, status").eq("dossier_id", dossierId);
+  // Même raison qu'au-dessus : éviter la mémoïsation fetch de Next.js sur des
+  // lectures censées refléter les écritures faites plus haut dans ce même
+  // appel à reconcile().
+  const { data: steps } = await supabase
+    .from("dossier_workflow_steps")
+    .select("id, status")
+    .eq("dossier_id", dossierId)
+    .abortSignal(new AbortController().signal);
   for (const step of steps ?? []) {
-    const { data: tasks } = await supabase.from("dossier_tasks").select("status").eq("dossier_workflow_step_id", step.id);
+    const { data: tasks } = await supabase
+      .from("dossier_tasks")
+      .select("status")
+      .eq("dossier_workflow_step_id", step.id)
+      .abortSignal(new AbortController().signal);
     const newStatus = aggregateStepStatus((tasks ?? []).map((t) => t.status as TaskStatus));
     if (newStatus !== step.status) {
       const patch: Record<string, unknown> = { status: newStatus };
