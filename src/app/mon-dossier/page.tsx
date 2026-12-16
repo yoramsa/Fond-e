@@ -1,7 +1,6 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import SignOutButton from "@/components/auth/SignOutButton";
-import DraftSync from "@/components/mon-dossier/DraftSync";
 import PieceUploader from "@/components/mon-dossier/PieceUploader";
 import { pieceLabel } from "@/lib/questionnaire";
 import { createClient } from "@/lib/supabase/server";
@@ -37,8 +36,6 @@ export default async function MonDossierPage() {
           <section className="sec">
             <h1 style={{ fontSize: "clamp(2rem,5vw,3rem)" }}>Votre espace</h1>
             <p className="sub">Le suivi détaillé arrive dans les phases suivantes.</p>
-
-            <DraftSync />
 
             {dossiers && dossiers.length > 0 ? (
               dossiers.map((d) => {

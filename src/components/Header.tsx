@@ -9,14 +9,8 @@ export default function Header() {
           <Link className="logo" href="/" aria-label="Légalgo, accueil">
             <Logo />
           </Link>
-          <Link className="lnk hide-m" href="/#services">
-            Services
-          </Link>
-          <Link className="lnk hide-m" href="/#plans">
-            Tarifs
-          </Link>
-          <Link className="btn sm" href="/demarrer">
-            Commencer
+          <Link className="btn sm" href="/cabinet/connexion">
+            Se connecter
           </Link>
         </div>
       </div>

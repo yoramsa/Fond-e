@@ -21,9 +21,8 @@ const serif = Source_Serif_4({
 });
 
 export const metadata: Metadata = {
-  title: "Légalgo — Créez, modifiez ou fermez votre société en ligne",
-  description:
-    "Légalgo accompagne la création, la modification et la fermeture de société en France, avec relecture et dépôt par un expert-comptable.",
+  title: "Légalgo — Espace cabinet",
+  description: "Espace réservé aux cabinets comptables pour suivre et instruire les dossiers de leurs clients.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
