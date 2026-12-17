@@ -116,7 +116,7 @@ async function recomputeStepStatuses(supabase: SupabaseClient, dossierId: string
 }
 
 /** Vrai si le dernier événement de la tâche dit déjà la même chose : une nouvelle tentative sans effet ne le répète pas. */
-async function isSameAsLastEvent(supabase: SupabaseClient, dossierTaskId: string, detail: string): Promise<boolean> {
+async function isSameAsLastEvent(supabase: SupabaseClient, dossierTaskId: string, status: TaskStatus, detail: string): Promise<boolean> {
   const { data } = await supabase
     .from("workflow_events")
     .select("detail, to_status")
@@ -125,7 +125,7 @@ async function isSameAsLastEvent(supabase: SupabaseClient, dossierTaskId: string
     .limit(1)
     .abortSignal(new AbortController().signal)
     .maybeSingle();
-  return data?.to_status === "bloquee" && data.detail === detail;
+  return data?.to_status === status && data.detail === detail;
 }
 
 /**
@@ -200,7 +200,7 @@ async function executeTask(
     if (toStatus === "echec") patch.last_error = outcome.detail;
 
     await supabase.from("dossier_tasks").update(patch).eq("id", id);
-    const unchanged = fromStatus === "bloquee" && toStatus === "bloquee" && (await isSameAsLastEvent(supabase, id, outcome.detail));
+    const unchanged = fromStatus === toStatus && toStatus !== "terminee" && (await isSameAsLastEvent(supabase, id, toStatus, outcome.detail));
     if (!unchanged) {
       await writeEvent(supabase, dossierId, id, def.code, "en_cours", toStatus, def.connector && outcome.outcome === "terminee" ? "connector" : actor, actorId, outcome.detail);
     }
@@ -208,7 +208,10 @@ async function executeTask(
   } catch (err) {
     const detail = err instanceof Error ? err.message : "Erreur inconnue";
     await supabase.from("dossier_tasks").update({ status: "echec", last_error: detail }).eq("id", id);
-    await writeEvent(supabase, dossierId, id, def.code, "en_cours", "echec", actor, actorId, detail);
+    // Même erreur qu'au dernier essai : on ne remplit pas l'historique de doublons.
+    if (!(fromStatus === "echec" && (await isSameAsLastEvent(supabase, id, "echec", detail)))) {
+      await writeEvent(supabase, dossierId, id, def.code, "en_cours", "echec", actor, actorId, detail);
+    }
     return "echec";
   }
 }

@@ -11,7 +11,9 @@ export async function loadProposals(supabase: SupabaseClient, dossierId: string)
     .eq("status", "recue");
   const pieces: PieceText[] = [];
   for (const p of data ?? []) {
-    const extracts = (p.document_text_extracts ?? []) as { extracted_text: string | null }[];
+    // Une pièce a au plus un extrait : Supabase le renvoie alors comme objet, pas comme liste.
+    const raw = p.document_text_extracts as unknown;
+    const extracts = (Array.isArray(raw) ? raw : raw ? [raw] : []) as { extracted_text: string | null }[];
     const text = extracts.map((e) => e.extracted_text ?? "").join("\n");
     if (text.trim()) pieces.push({ id: p.id, kind: p.kind, name: p.original_filename ?? p.kind, text });
   }
