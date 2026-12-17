@@ -8,7 +8,7 @@
 
 ## 2. Authentification
 
-- Client : lien magique, session courte (inchangé).
+- Aucun accès client : seuls les membres d'un cabinet ont un compte.
 - Cabinet : email + mot de passe + TOTP obligatoire (`aal2`), appliqué par le middleware **et** par des politiques RLS restrictives (`as restrictive`) — donc un appel API direct ne contourne pas la 2FA, ce qui était déjà le cas et reste vrai après l'ajout du `cabinet_id`.
 - Un membre de cabinet n'appartient qu'à un seul cabinet (`cabinet_members.cabinet_id not null`), pas de rattachement multiple pour cette phase.
 

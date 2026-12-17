@@ -44,9 +44,5 @@ export async function updateSession(request: NextRequest) {
     }
   }
 
-  if (pathname.startsWith("/mon-dossier") && !user) {
-    return NextResponse.redirect(new URL("/connexion", request.url));
-  }
-
   return response;
 }

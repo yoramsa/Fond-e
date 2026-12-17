@@ -165,9 +165,6 @@ async function main() {
     .upsert({ user_id: cabinetAdminId, cabinet_id: cabinet.id, full_name: "Démonstration Légalgo", role: "admin" }, { onConflict: "user_id,cabinet_id" });
   if (memberError) throw new Error(`Échec de rattachement du compte de démo au cabinet : ${memberError.message}`);
 
-  // -- Client fictif ---------------------------------------------------
-  const clientId = await findOrCreateUser(CLIENT_EMAIL);
-
   // -- Dossier (rejouable : on repart d'un état propre) ----------------
   const { data: existing } = await supabase.from("dossiers").select("id").eq("ref", DOSSIER_REF).maybeSingle();
   if (existing) {
@@ -180,7 +177,6 @@ async function main() {
     .from("dossiers")
     .insert({
       ref: DOSSIER_REF,
-      client_id: clientId,
       client_email: CLIENT_EMAIL,
       cabinet_id: cabinet.id,
       type: "creation",

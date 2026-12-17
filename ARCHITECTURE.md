@@ -18,7 +18,7 @@ Conservée et étendue depuis l'existant, rien n'est réécrit sans raison :
 |---|---|---|
 | Framework | Next.js 16 (App Router), TypeScript | existant, conservé |
 | Base de données | Supabase PostgreSQL | existant, schéma étendu |
-| Auth | Supabase Auth (lien magique client, email+mdp+TOTP cabinet) | existant, étendu au multi-cabinet |
+| Auth | Supabase Auth (email+mdp+TOTP, cabinets uniquement) | existant, étendu au multi-cabinet |
 | Stockage | Supabase Storage (bucket privé `pieces`) | existant, conventions de chemin étendues |
 | Styles | CSS natif avec tokens (`globals.css`), pas de Tailwind actuellement | **écart avec le cahier des charges** (qui mentionne Tailwind) — voir §7 |
 | Génération de documents | docxtemplater + PizZip, gabarits `.docx` versionnés sur disque | existant, étendu (versionnage explicite en base) |
@@ -27,7 +27,7 @@ Conservée et étendue depuis l'existant, rien n'est réécrit sans raison :
 
 ## 3. Multi-tenant
 
-Nouvelle table `cabinets` (un cabinet comptable = un tenant). `cabinet_members.cabinet_id` et `dossiers.cabinet_id` (et toutes les tables qui en découlent) référencent ce tenant. Toutes les politiques RLS existantes, qui testaient uniquement `is_cabinet_member()` (donc "tout cabinet voit tout"), sont remplacées par des politiques scoping sur `cabinet_id = current_cabinet_id()`. Voir `SECURITY.md` pour le détail des politiques (dont une politique d'insertion cabinet ajoutée en migration `0014`, nécessaire à l'import cabinet-initié et absente de la refonte initiale — voir `REPRISE_PROJET.md`).
+Nouvelle table `cabinets` (un cabinet comptable = un tenant). `cabinet_members.cabinet_id` et `dossiers.cabinet_id` (et toutes les tables qui en découlent) référencent ce tenant. Toutes les politiques RLS existantes, qui testaient uniquement `is_cabinet_member()` (donc "tout cabinet voit tout"), sont remplacées par des politiques scoping sur `cabinet_id = current_cabinet_id()`. Voir `SECURITY.md` pour le détail des politiques (dont une politique d'insertion cabinet ajoutée en migration `0014`, nécessaire à l'import cabinet-initié).
 
 Les clients finaux (`client_id`) restent rattachés à un dossier, donc indirectement à un cabinet unique ; un client ne peut pas être mélangé entre deux cabinets sur le même dossier.
 
@@ -96,7 +96,7 @@ supabase/migrations/
   0008_import_documents.sql
   0009_connectors.sql
   0010_seed_workflow_creation_sasu.sql
-  0011_dossiers_client_column_protection.sql    # bug corrigé, trouvé par les tests (voir REPRISE_PROJET.md)
+  0011_dossiers_client_column_protection.sql    # bug corrigé, trouvé par les tests
   0012_associes_identite_complete.sql
   0013_pieces_content_type_docx_xlsx.sql
   0014_dossiers_cabinet_insert.sql               # bug corrigé, trouvé en construisant l'import

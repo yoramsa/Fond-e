@@ -1,6 +1,6 @@
 # Feuille de route — Légalgo B2B
 
-Statut à la fin de la mission initiale (voir `REPRISE_PROJET.md` pour le bilan détaillé de ce qui est fait/réel/simulé).
+Statut à la fin de la mission initiale.
 
 ## Phase 0 (cette mission) — Fondations
 

@@ -12,8 +12,6 @@ Objectif produit : un collaborateur digital qui travaille *pour* le comptable, p
 
 ## 2. Conservation du projet existant
 
-- Branche de travail : voir `REPRISE_PROJET.md §Branche` (contrainte de session documentée).
-- Audit complet réalisé : voir `REPRISE_PROJET.md §Audit`.
 - Version actuellement en ligne préservée : aucune suppression, aucun déploiement sans autorisation explicite du client ; aucune fusion vers `main` sans autorisation.
 
 ## 3. Identité visuelle
@@ -91,12 +89,12 @@ Détail complet : `SECURITY.md`. Isolation stricte entre cabinets, RLS Supabase,
 
 ## 19. Dossier de référence ML-0001
 
-Horizon Consulting, SASU, Thomas Martin (associé et président, personnage fictif), capital 5 000 €, capital libéré 2 500 €, 500 actions de 10 €, conseil informatique, siège Paris, durée 99 ans, clôture 31 décembre. Huit fichiers de démonstration avec incohérences volontaires (adresse du siège, capital, attestation de dépôt manquante). Détail : `REPRISE_PROJET.md §ML-0001`.
+Horizon Consulting, SASU, Thomas Martin (associé et président, personnage fictif), capital 5 000 €, capital libéré 2 500 €, 500 actions de 10 €, conseil informatique, siège Paris, durée 99 ans, clôture 31 décembre. Huit fichiers de démonstration avec incohérences volontaires (adresse du siège, capital, attestation de dépôt manquante).
 
 ## 20. Tests obligatoires
 
-Liste complète dans le brief original ; couverture réalisée cette phase listée dans `REPRISE_PROJET.md §Tests`.
+Liste complète dans le brief original .
 
 ## 21. Première mission
 
-Voir `ROADMAP.md §Phase 0` pour le détail de ce qui a été livré dans cette mission, et `REPRISE_PROJET.md` pour le bilan précis demandé (conservé / développé / réel / simulé / tests / problèmes / prochaines étapes).
+Voir `ROADMAP.md §Phase 0` pour le détail de ce qui a été livré dans cette mission.
