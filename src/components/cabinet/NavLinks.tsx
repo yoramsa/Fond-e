@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
@@ -8,6 +8,11 @@ const ITEMS = [
   { href: "/cabinet/dossiers", label: "Dossiers", icon: "M3 6h7l2 2h9v11H3z" },
   { href: "/cabinet/dossiers/importer", label: "Importer", icon: "M12 16V4m0 0L7 9m5-5l5 5M4 20h16" },
 ];
+
+/** Signale tout de suite que le clic est pris en compte si la page n'est pas déjà prête. */
+function Pending() {
+  return useLinkStatus().pending ? <i className="nav-pending" aria-hidden="true" /> : null;
+}
 
 export default function NavLinks({ className }: { className: string }) {
   const path = usePathname();
@@ -19,11 +24,12 @@ export default function NavLinks({ className }: { className: string }) {
   return (
     <nav className={className} aria-label="Navigation principale">
       {ITEMS.map((item) => (
-        <Link key={item.href} href={item.href} aria-current={active(item.href) ? "page" : undefined}>
+        <Link key={item.href} href={item.href} prefetch aria-current={active(item.href) ? "page" : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d={item.icon} />
           </svg>
           <span>{item.label}</span>
+          <Pending />
         </Link>
       ))}
     </nav>

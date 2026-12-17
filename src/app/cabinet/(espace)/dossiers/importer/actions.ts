@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -111,5 +112,6 @@ export async function createDossierAndImportAction(_prevState: ImportFormState, 
     return { error: err instanceof Error ? err.message : "Échec de l'import." };
   }
 
+  revalidatePath("/cabinet", "layout");
   redirect(`/cabinet/dossiers/${dossierId}`);
 }

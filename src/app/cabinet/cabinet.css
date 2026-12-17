@@ -160,3 +160,6 @@ button.row[aria-pressed="true"] { background: var(--tint); }
 .sk-hero { height: 170px; }
 .sk-row { height: 62px; }
 @keyframes sk { 50% { opacity: 0.55; } }
+
+.nav-pending { width: 6px; height: 6px; border-radius: 50%; background: var(--hi); animation: nav-pulse 0.7s ease-in-out infinite alternate; }
+@keyframes nav-pulse { to { opacity: 0.25; } }
