@@ -98,18 +98,14 @@ async function recomputeStepStatuses(supabase: SupabaseClient, dossierId: string
   // Même raison qu'au-dessus : éviter la mémoïsation fetch de Next.js sur des
   // lectures censées refléter les écritures faites plus haut dans ce même
   // appel à reconcile().
-  const { data: steps } = await supabase
-    .from("dossier_workflow_steps")
-    .select("id, status")
-    .eq("dossier_id", dossierId)
-    .abortSignal(new AbortController().signal);
+  const [{ data: steps }, { data: tasks }] = await Promise.all([
+    supabase.from("dossier_workflow_steps").select("id, status").eq("dossier_id", dossierId).abortSignal(new AbortController().signal),
+    supabase.from("dossier_tasks").select("status, dossier_workflow_step_id").eq("dossier_id", dossierId).abortSignal(new AbortController().signal),
+  ]);
   for (const step of steps ?? []) {
-    const { data: tasks } = await supabase
-      .from("dossier_tasks")
-      .select("status")
-      .eq("dossier_workflow_step_id", step.id)
-      .abortSignal(new AbortController().signal);
-    const newStatus = aggregateStepStatus((tasks ?? []).map((t) => t.status as TaskStatus));
+    const newStatus = aggregateStepStatus(
+      (tasks ?? []).filter((t) => t.dossier_workflow_step_id === step.id).map((t) => t.status as TaskStatus)
+    );
     if (newStatus !== step.status) {
       const patch: Record<string, unknown> = { status: newStatus };
       if (newStatus === "en_cours" || newStatus === "bloquee") patch.started_at = new Date().toISOString();
@@ -117,6 +113,19 @@ async function recomputeStepStatuses(supabase: SupabaseClient, dossierId: string
       await supabase.from("dossier_workflow_steps").update(patch).eq("id", step.id);
     }
   }
+}
+
+/** Vrai si le dernier événement de la tâche dit déjà la même chose : une nouvelle tentative sans effet ne le répète pas. */
+async function isSameAsLastEvent(supabase: SupabaseClient, dossierTaskId: string, detail: string): Promise<boolean> {
+  const { data } = await supabase
+    .from("workflow_events")
+    .select("detail, to_status")
+    .eq("dossier_task_id", dossierTaskId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .abortSignal(new AbortController().signal)
+    .maybeSingle();
+  return data?.to_status === "bloquee" && data.detail === detail;
 }
 
 /**
@@ -159,7 +168,7 @@ async function executeTask(
   taskRow: { id: string; status: TaskStatus; def: TaskDefRow },
   actor: "system" | "user" | "connector",
   actorId: string | null
-): Promise<void> {
+): Promise<TaskStatus> {
   const { id, status: fromStatus, def } = taskRow;
 
   // Idempotence / reprise après interruption : une tâche déjà en cours
@@ -191,11 +200,16 @@ async function executeTask(
     if (toStatus === "echec") patch.last_error = outcome.detail;
 
     await supabase.from("dossier_tasks").update(patch).eq("id", id);
-    await writeEvent(supabase, dossierId, id, def.code, "en_cours", toStatus, def.connector && outcome.outcome === "terminee" ? "connector" : actor, actorId, outcome.detail);
+    const unchanged = fromStatus === "bloquee" && toStatus === "bloquee" && (await isSameAsLastEvent(supabase, id, outcome.detail));
+    if (!unchanged) {
+      await writeEvent(supabase, dossierId, id, def.code, "en_cours", toStatus, def.connector && outcome.outcome === "terminee" ? "connector" : actor, actorId, outcome.detail);
+    }
+    return toStatus;
   } catch (err) {
     const detail = err instanceof Error ? err.message : "Erreur inconnue";
     await supabase.from("dossier_tasks").update({ status: "echec", last_error: detail }).eq("id", id);
     await writeEvent(supabase, dossierId, id, def.code, "en_cours", "echec", actor, actorId, detail);
+    return "echec";
   }
 }
 
@@ -207,6 +221,10 @@ async function executeTask(
  */
 export async function reconcile(supabase: SupabaseClient, dossierId: string, maxIterations = 40): Promise<void> {
   await ensureWorkflowInstantiated(supabase, dossierId);
+
+  // Une tâche n'est tentée qu'une fois par passe : une tâche qui reste en
+  // attente ne doit pas être relancée en boucle pendant le même affichage.
+  const attempted = new Set<string>();
 
   for (let i = 0; i < maxIterations; i++) {
     const { mode, cabinetId, tasks, statusByCode } = await loadTaskGraph(supabase, dossierId);
@@ -225,9 +243,10 @@ export async function reconcile(supabase: SupabaseClient, dossierId: string, max
         await supabase.from("dossier_tasks").update({ status: "bloquee" }).eq("id", t.id);
         await writeEvent(supabase, dossierId, t.id, def.code, t.status, "bloquee", "system", null, "Prête, en attente d'un déclenchement.");
         changed = true;
-      } else if (decision.action === "execute") {
-        await executeTask(supabase, dossierId, cabinetId, { id: t.id, status: t.status, def }, "system", null);
-        changed = true;
+      } else if (decision.action === "execute" && !attempted.has(t.id)) {
+        attempted.add(t.id);
+        const toStatus = await executeTask(supabase, dossierId, cabinetId, { id: t.id, status: t.status, def }, "system", null);
+        if (toStatus !== t.status) changed = true;
       }
     }
 

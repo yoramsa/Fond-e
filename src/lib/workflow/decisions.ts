@@ -46,3 +46,18 @@ export function aggregateStepStatus(taskStatuses: TaskStatus[]): "a_faire" | "en
   if (taskStatuses.some((s) => s === "terminee" || s === "en_cours")) return "en_cours";
   return "a_faire";
 }
+
+export type ReconcileSnapshot = {
+  mode: WorkflowMode;
+  steps: { id: string; status: string }[];
+  tasks: { stepId: string; status: TaskStatus; code: string; kind: TaskKind; dependsOn: string[] }[];
+};
+
+/** Vrai si reconcile() aurait quelque chose à faire. Permet d'éviter de parcourir un dossier à l'arrêt. */
+export function needsReconcile({ mode, steps, tasks }: ReconcileSnapshot): boolean {
+  if (steps.length === 0 || tasks.length === 0) return true;
+  const byCode: Record<string, TaskStatus> = {};
+  for (const t of tasks) byCode[t.code] = t.status;
+  if (tasks.some((t) => isReady(t.dependsOn, byCode) && decideReadyTask(t.kind, mode, t.status).action !== "none")) return true;
+  return steps.some((s) => aggregateStepStatus(tasks.filter((t) => t.stepId === s.id).map((t) => t.status)) !== s.status);
+}

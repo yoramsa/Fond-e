@@ -1,25 +1,18 @@
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import Logo from "@/components/Logo";
 import CabinetLoginForm from "@/components/auth/CabinetLoginForm";
+import "../cabinet.css";
 
 export const dynamic = "force-dynamic";
 
 export default function CabinetConnexionPage() {
   return (
-    <>
-      <Header />
-      <main>
-        <div className="wrap">
-          <section className="intro" style={{ gridTemplateColumns: "1fr", maxWidth: 420 }}>
-            <div className="introL">
-              <h1 style={{ fontSize: "clamp(2rem,5vw,2.8rem)" }}>Espace cabinet</h1>
-              <p className="lead">Accès réservé aux comptes nominatifs du cabinet.</p>
-              <CabinetLoginForm />
-            </div>
-          </section>
-        </div>
-      </main>
-      <Footer />
-    </>
+    <main className="auth">
+      <Logo />
+      <section>
+        <h1>Espace cabinet</h1>
+        <p className="muted">Accès réservé aux comptes nominatifs du cabinet.</p>
+        <CabinetLoginForm />
+      </section>
+    </main>
   );
 }

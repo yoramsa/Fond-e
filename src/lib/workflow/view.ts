@@ -1,0 +1,92 @@
+import type { TaskKind, TaskStatus, WorkflowMode } from "./decisions";
+
+export type StepView = { id: string; status: string; position: number; title: string };
+export type TaskView = {
+  id: string;
+  stepId: string;
+  status: TaskStatus;
+  code: string;
+  title: string;
+  kind: TaskKind;
+  position: number;
+  detail: string | null;
+};
+
+/** Ce que le cabinet doit faire sur une tâche arrêtée. */
+export type Need = "echec" | "valider" | "lancer" | "debloquer";
+
+export type NextStep = { taskId: string; title: string; kind: TaskKind; need: Need; detail: string | null };
+
+export type DossierRow = {
+  id: string;
+  ref: string;
+  name: string;
+  forme: string | null;
+  client: string | null;
+  mode: WorkflowMode;
+  done: boolean;
+  stepPosition: number | null;
+  stepTitle: string | null;
+  stepCount: number;
+  next: NextStep | null;
+  running: string | null;
+  missingPieces: number;
+  blockingRules: number;
+};
+
+export type RecentWork = { dossierId: string; dossierName: string; title: string; byLegalgo: boolean; at: string };
+export type DashboardSummary = { rows: DossierRow[]; recent: RecentWork[] };
+
+export const NEED_LABEL: Record<Need, string> = {
+  echec: "Échec à examiner",
+  valider: "À valider",
+  lancer: "À lancer",
+  debloquer: "En attente d'éléments",
+};
+
+const NEED_RANK: Record<Need, number> = { echec: 0, valider: 1, debloquer: 2, lancer: 3 };
+
+export function needOf(task: Pick<TaskView, "status" | "kind">, mode: WorkflowMode): Need | null {
+  if (task.status === "echec") return "echec";
+  if (task.status !== "bloquee") return null;
+  if (task.kind === "validation_humaine") return "valider";
+  return mode === "assiste" ? "lancer" : "debloquer";
+}
+
+export function orderTasks(steps: StepView[], tasks: TaskView[]): TaskView[] {
+  const stepPosition = new Map(steps.map((s) => [s.id, s.position]));
+  return [...tasks].sort(
+    (a, b) => (stepPosition.get(a.stepId) ?? 0) - (stepPosition.get(b.stepId) ?? 0) || a.position - b.position
+  );
+}
+
+export function nextStepOf(steps: StepView[], tasks: TaskView[], mode: WorkflowMode): NextStep | null {
+  const candidates = orderTasks(steps, tasks)
+    .map((t) => ({ t, need: needOf(t, mode) }))
+    .filter((c): c is { t: TaskView; need: Need } => c.need !== null)
+    .sort((a, b) => NEED_RANK[a.need] - NEED_RANK[b.need]);
+  const first = candidates[0];
+  return first ? { taskId: first.t.id, title: first.t.title, kind: first.t.kind, need: first.need, detail: first.t.detail } : null;
+}
+
+export function summarizeDossier(input: {
+  dossier: Pick<DossierRow, "id" | "ref" | "name" | "forme" | "client" | "mode">;
+  steps: StepView[];
+  tasks: TaskView[];
+  missingPieces: number;
+  blockingRules: number;
+}): DossierRow {
+  const steps = [...input.steps].sort((a, b) => a.position - b.position);
+  const current = steps.find((s) => s.status !== "terminee") ?? null;
+  return {
+    ...input.dossier,
+    done: steps.length > 0 && current === null,
+    stepPosition: current?.position ?? null,
+    stepTitle: current?.title ?? null,
+    stepCount: steps.length,
+    next: nextStepOf(steps, input.tasks, input.dossier.mode),
+    running: input.tasks.find((t) => t.status === "en_cours")?.title ?? null,
+    missingPieces: input.missingPieces,
+    blockingRules: input.blockingRules,
+  };
+}

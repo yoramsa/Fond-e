@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import SubmitButton from "@/components/cabinet/SubmitButton";
 import { createClient } from "@/lib/supabase/server";
 import { FACT_KEYS } from "@/lib/facts/schema";
 import { saveSocieteAction, saveCapitalAction, saveAssocieAction } from "./actions";
-import "../../../cabinet.css";
 
 export const dynamic = "force-dynamic";
 
@@ -18,33 +16,83 @@ export default async function InformationsDossierPage({ params }: { params: Prom
   const { data: dossier } = await supabase.from("dossiers").select("id, ref, societe_nom, forme").eq("id", id).maybeSingle();
   if (!dossier) notFound();
 
-  const [{ data: facts }, { data: associe }] = await Promise.all([
+  const [{ data: facts }, { data: associe }, { data: results }] = await Promise.all([
     supabase.from("dossier_facts").select("field_key, normalized_value").eq("dossier_id", id),
     supabase.from("associes").select("*").eq("dossier_id", id).eq("position", 0).maybeSingle(),
+    supabase.from("dossier_rule_results").select("message").eq("dossier_id", id).eq("status", "non_conforme"),
   ]);
 
   const f: Record<string, string> = {};
   for (const row of facts ?? []) f[row.field_key] = row.normalized_value ?? "";
 
-  return (
-    <>
-      <Header />
-      <main>
-        <div className="wrap">
-          <p className="sub">
-            <Link href={`/cabinet/dossiers/${id}`}>&larr; Retour au dossier {dossier.ref}</Link>
-          </p>
-          <h1>Source de données unique — {dossier.societe_nom || dossier.ref}</h1>
-          <p className="sub">
-            Ces informations alimentent les contrôles de conformité et la génération des actes. Aucune extraction
-            automatique de document n&apos;est branchée cette phase (voir <code>ROADMAP.md</code>) : saisissez ou
-            corrigez ici ce que les pièces importées indiquent, après les avoir consultées dans l&apos;onglet « Pièces et
-            actes » du dossier. Chaque enregistrement relance aussitôt les contrôles de conformité et fait avancer le
-            dossier si les conditions sont réunies.
-          </p>
+  const has = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== "";
+  const missingSociete = [
+    !has(f[FACT_KEYS.SOCIETE_NOM] ?? dossier.societe_nom) && "nom de la société",
+    !has(f[FACT_KEYS.SOCIETE_ACTIVITE]) && "activité",
+    !has(f[FACT_KEYS.SIEGE_ADRESSE]) && "adresse du siège",
+    !has(f[FACT_KEYS.SIEGE_CODE_POSTAL]) && "code postal du siège",
+    !has(f[FACT_KEYS.SIEGE_VILLE]) && "ville du siège",
+    !has(f[FACT_KEYS.CLOTURE_EXERCICE]) && "clôture d'exercice",
+  ].filter(Boolean) as string[];
+  const missingCapital = [
+    !has(f[FACT_KEYS.CAPITAL_MONTANT]) && "capital social",
+    !has(f[FACT_KEYS.CAPITAL_LIBERE]) && "capital libéré",
+    !has(f[FACT_KEYS.CAPITAL_NOMBRE_ACTIONS]) && "nombre d'actions",
+    !has(f[FACT_KEYS.CAPITAL_VALEUR_NOMINALE]) && "valeur nominale",
+    !has(f[FACT_KEYS.PRESIDENT_NOM]) && "président",
+  ].filter(Boolean) as string[];
+  const missingAssocie = [
+    !has(associe?.prenom) && "prénom",
+    !has(associe?.nom) && "nom",
+    !has(associe?.date_naissance) && "date de naissance",
+    !has(associe?.lieu_naissance) && "lieu de naissance",
+    !has(associe?.nationalite) && "nationalité",
+    !has(associe?.adresse) && "adresse",
+    !has(associe?.code_postal) && "code postal",
+    !has(associe?.ville) && "ville",
+    !has(associe?.apport_eur) && "apport",
+  ].filter(Boolean) as string[];
+  const groups = [
+    { label: "Société et siège", missing: missingSociete },
+    { label: "Capital", missing: missingCapital },
+    { label: "Associé unique", missing: missingAssocie },
+  ].filter((g) => g.missing.length > 0);
+  const anomalies = (results ?? []).map((r) => r.message).filter(Boolean);
 
-          <section className="cab-section">
-            <h2>Société et siège</h2>
+  return (
+        <div className="page">
+          <Link href={`/cabinet/dossiers/${id}`} className="back">
+            ← {dossier.societe_nom || dossier.ref}
+          </Link>
+          <header className="page-head">
+            <h1>Informations du dossier</h1>
+            <p>Saisie manuelle : Légalgo n&apos;extrait pas encore les données des pièces.</p>
+          </header>
+
+          <section className="blockers">
+            <h2>À traiter en priorité</h2>
+            {groups.length === 0 && anomalies.length === 0 ? (
+              <p>Aucune information manquante ni anomalie signalée.</p>
+            ) : (
+              <ul>
+                {anomalies.map((m, i) => (
+                  <li key={`a${i}`}>
+                    <strong>Anomalie</strong>
+                    <span>{m}</span>
+                  </li>
+                ))}
+                {groups.map((g) => (
+                  <li key={g.label}>
+                    <strong>{g.label} : à compléter</strong>
+                    <span>{g.missing.join(", ")}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <details className="fold" open={missingSociete.length > 0}>
+            <summary>Société et siège</summary>
             <form
               action={async (formData: FormData) => {
                 "use server";
@@ -78,14 +126,14 @@ export default async function InformationsDossierPage({ params }: { params: Prom
                 <label htmlFor="cloture_exercice">Date de clôture d&apos;exercice</label>
                 <input id="cloture_exercice" name="cloture_exercice" type="text" placeholder="31 décembre" defaultValue={f[FACT_KEYS.CLOTURE_EXERCICE] ?? ""} />
               </div>
-              <button type="submit" className="btn">
+              <SubmitButton className="btn">
                 Enregistrer la société et le siège
-              </button>
+              </SubmitButton>
             </form>
-          </section>
+          </details>
 
-          <section className="cab-section" style={{ marginTop: 24 }}>
-            <h2>Capital</h2>
+          <details className="fold" open={missingCapital.length > 0}>
+            <summary>Capital</summary>
             <form
               action={async (formData: FormData) => {
                 "use server";
@@ -123,14 +171,14 @@ export default async function InformationsDossierPage({ params }: { params: Prom
                   Informations du bénéficiaire effectif disponibles
                 </label>
               </div>
-              <button type="submit" className="btn">
+              <SubmitButton className="btn">
                 Enregistrer le capital
-              </button>
+              </SubmitButton>
             </form>
-          </section>
+          </details>
 
-          <section className="cab-section" style={{ marginTop: 24 }}>
-            <h2>Associé unique et président</h2>
+          <details className="fold" open={missingAssocie.length > 0}>
+            <summary>Associé unique et président</summary>
             <p className="sub">Périmètre initial : SASU à associé unique, qui est aussi le président (voir <code>ARCHITECTURE.md</code>).</p>
             <form
               action={async (formData: FormData) => {
@@ -188,14 +236,11 @@ export default async function InformationsDossierPage({ params }: { params: Prom
                   <input id="apport_eur" name="apport_eur" type="number" min="0" step="0.01" defaultValue={associe?.apport_eur ?? ""} />
                 </div>
               </div>
-              <button type="submit" className="btn">
+              <SubmitButton className="btn">
                 Enregistrer l&apos;associé
-              </button>
+              </SubmitButton>
             </form>
-          </section>
+          </details>
         </div>
-      </main>
-      <Footer />
-    </>
   );
 }

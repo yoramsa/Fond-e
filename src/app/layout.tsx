@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Instrument_Sans, Source_Serif_4 } from "next/font/google";
+import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 
 const heading = Bricolage_Grotesque({
@@ -14,12 +14,6 @@ const body = Instrument_Sans({
   weight: ["400", "500", "600"],
 });
 
-const serif = Source_Serif_4({
-  variable: "--font-serif",
-  subsets: ["latin"],
-  weight: ["400", "600"],
-});
-
 export const metadata: Metadata = {
   title: "Légalgo — Espace cabinet",
   description: "Espace réservé aux cabinets comptables pour suivre et instruire les dossiers de leurs clients.",
@@ -27,7 +21,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" className={`${heading.variable} ${body.variable} ${serif.variable}`}>
+    <html lang="fr" className={`${heading.variable} ${body.variable}`}>
       <body>{children}</body>
     </html>
   );
