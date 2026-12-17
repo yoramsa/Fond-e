@@ -43,3 +43,11 @@ test("deux pièces qui se contredisent : signalé, jamais tranché", () => {
   ]);
   assert.equal(m.get("capital.montant")!.conflict.length, 2);
 });
+
+test("texte lu d'un seul bloc (anciens imports) et mention parasite", () => {
+  const id = get("CARTE NATIONALE D'IDENTITE Nom : MARTIN Prénom : Thomas Né le 12/05/1985 à Lyon DOCUMENT FICTIF, sans aucune valeur", "identite");
+  assert.deepEqual([id["associe.0.nom"], id["associe.0.prenom"], id["associe.0.lieu_naissance"]], ["Martin", "Thomas", "Lyon"]);
+  const fiche = get("FICHE CLIENT Société : DEMO Horizon. Associé unique : Thomas Martin. DOCUMENT FICTIF, sans aucune valeur", "fiche_client");
+  assert.equal(fiche["societe.nom"], "DEMO Horizon");
+  assert.equal(fiche["associe.0.nom_complet"], "Thomas Martin");
+});

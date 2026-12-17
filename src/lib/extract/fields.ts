@@ -27,7 +27,7 @@ export type PieceText = { id: string; name: string; kind: string; text: string }
 export type Proposal = { key: string; value: string; pieceId: string; sources: string[]; conflict: { value: string; sources: string[] }[] };
 
 const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const clean = (s: string) => s.trim().replace(/[\s.;,]+$/, "");
+const clean = (s: string) => s.split(/\.\s/)[0].trim().replace(/[\s.;,]+$/, "");
 const title = (s: string) => clean(s).toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (m) => m.toUpperCase());
 
 export function amount(raw: string): string | null {
@@ -46,7 +46,9 @@ export function extractFields(text: string, pieceKind: string): Found[] {
   };
   const identity = pieceKind.startsWith("identite");
 
-  const lines = text.split("\n").flatMap((l) => l.split(/(?<=\.)\s+(?=\p{Lu}[\p{L}' ]{1,40}\s*:)/u));
+  // Les intitulés connus commencent une nouvelle ligne, même si le texte a été lu d'un seul bloc.
+  const LABELS = /\s+(?=(?:nom|pr[ée]noms?|nationalit[ée]|soci[ée]t[ée]|d[ée]nomination(?: sociale)?|activit[ée]|objet social|pr[ée]sident|associ[ée] unique|capital social|nombre d.actions|valeur nominale|cl[ôo]ture|n[ée]\(?e?\)? le)(?!\p{L})[^:\n]{0,30}[:\d])/iu;
+  const lines = text.split("\n").flatMap((l) => l.split(LABELS)).flatMap((l) => l.split(/(?<=\.)\s+(?=\p{Lu}[\p{L}' ]{1,40}\s*:)/u));
   for (const line of lines) {
     const l = fold(line);
     const after = (re: RegExp) => {
@@ -87,7 +89,7 @@ export function extractFields(text: string, pieceKind: string): Found[] {
       if (/^nom( de naissance)?\s*:/.test(l)) add(ASSOCIE_KEYS.NOM, title(after(/:\s*(.+)$/) ?? ""));
       if (/^prenoms?\s*:/.test(l)) add(ASSOCIE_KEYS.PRENOM, title(after(/:\s*(.+)$/) ?? ""));
       if (/^nationalite\s*:/.test(l)) add(ASSOCIE_KEYS.NATIONALITE, title(after(/:\s*(.+)$/) ?? ""));
-      const born = line.match(/n[ée]\(?e?\)?\s+le\s+(\d{2})[/.-](\d{2})[/.-](\d{4})(?:\s+[àa]\s+([\p{L}' -]+?))?(?=[.,;\n]|$)/iu);
+      const born = line.match(/[nN][ée]\(?e?\)?\s+le\s+(\d{2})[/.-](\d{2})[/.-](\d{4})(?:\s+[àa]\s+([\p{L}' -]+?))?(?=\s+\p{Lu}{2,}\b|[.,;\n]|$)/u);
       if (born) {
         add(ASSOCIE_KEYS.NAISSANCE_DATE, `${born[3]}-${born[2]}-${born[1]}`);
         if (born[4]) add(ASSOCIE_KEYS.NAISSANCE_LIEU, title(born[4]));
