@@ -133,3 +133,7 @@ test("beneficiaire_effectif_disponible : non_conforme si les informations manque
 test("runCheck : une clé de vérification inconnue renvoie non_applicable sans lever d'exception", () => {
   assert.equal(runCheck("regle_inexistante", base()).status, "non_applicable");
 });
+
+test("statuts_signes_avant_publication : non applicable avant toute publication (ne bloque pas le projet de statuts)", () => {
+  assert.equal(runCheck("statuts_signes_avant_publication", base()).status, "non_applicable");
+});

@@ -6,6 +6,9 @@ import type { NextConfig } from "next";
 // cérémonie Suspense/`use cache: private` sur la quasi-totalité des
 // pages protégées.
 const nextConfig: NextConfig = {
+  // Import de pièces par action serveur : la limite par défaut (1 Mo) est trop basse.
+  // Vercel plafonne de toute façon une requête à 4,5 Mo.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   // Le modèle Word des statuts SASU (src/lib/statutsSasu.ts) est lu avec
   // fs.readFileSync à l'exécution : un chemin dynamique, donc invisible
   // au traçage de fichiers de Next.js sans cette inclusion explicite.

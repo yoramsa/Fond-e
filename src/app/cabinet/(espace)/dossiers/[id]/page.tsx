@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { reconcile } from "@/lib/workflow/engine";
 import { pieceLabel } from "@/lib/questionnaire";
 import type { TaskKind, TaskStatus } from "@/lib/workflow/decisions";
-import { triggerTaskAction, validateTaskAction, setWorkflowModeAction } from "./actions";
+import { triggerTaskAction, validateTaskAction, setWorkflowModeAction, addPiecesAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -107,7 +107,7 @@ export default async function DossierDetailPage({ params }: { params: Promise<Pa
   return (
     <DossierView
       data={data}
-      actions={{ trigger: triggerTaskAction.bind(null, id), validate: validateTaskAction.bind(null, id), setMode }}
+      actions={{ trigger: triggerTaskAction.bind(null, id), validate: validateTaskAction.bind(null, id), addPieces: addPiecesAction.bind(null, id), setMode }}
     />
   );
 }

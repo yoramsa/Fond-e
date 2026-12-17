@@ -120,8 +120,12 @@ export const CHECKS: Record<string, (s: DossierSnapshot) => RuleCheckResult> = {
   },
 
   statuts_signes_avant_publication(s) {
-    if (!s.statutsSignesLe) return result("non_conforme", "Statuts non signés.");
-    if (!s.annonceLegalePublieeLe) return result("conforme", "Statuts signés ; annonce légale non encore publiée.");
+    if (!s.annonceLegalePublieeLe) {
+      return s.statutsSignesLe
+        ? result("conforme", "Statuts signés ; annonce légale non encore publiée.")
+        : result("non_applicable", "Annonce légale non publiée : la signature sera contrôlée avant.");
+    }
+    if (!s.statutsSignesLe) return result("non_conforme", "Annonce légale publiée sans statuts signés.");
     if (s.statutsSignesLe <= s.annonceLegalePublieeLe) {
       return result("conforme", "Statuts signés avant la publication de l'annonce légale.");
     }

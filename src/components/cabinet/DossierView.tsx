@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { nextStepOf, needOf, orderTasks, NEED_LABEL, type StepView, type TaskView } from "@/lib/workflow/view";
+import { nextStepOf, needOf, orderTasks, waitingFor, NEED_LABEL, type StepView, type TaskView } from "@/lib/workflow/view";
 import type { WorkflowMode } from "@/lib/workflow/decisions";
 import Progress from "./Progress";
 import SubmitButton from "./SubmitButton";
+import TaskRun from "./TaskRun";
+import AddPieces from "./AddPieces";
 
 export type DossierViewData = {
   dossier: { id: string; ref: string; name: string; forme: string | null; siren: string | null; client: string | null; mode: WorkflowMode };
@@ -17,7 +19,8 @@ export type DossierViewData = {
 };
 
 export type DossierActions = {
-  trigger: (taskId: string) => Promise<void>;
+  trigger: (taskId: string) => Promise<{ message: string | null }>;
+  addPieces: (formData: FormData) => Promise<{ message: string; ok: boolean }>;
   validate: (taskId: string, approved: boolean, note?: string) => Promise<void>;
   setMode: (formData: FormData) => Promise<void>;
 };
@@ -56,9 +59,7 @@ function TaskButtons({ task, mode, actions }: { task: TaskView; mode: WorkflowMo
     );
   }
   return (
-    <form action={actions.trigger.bind(null, task.id)}>
-      <SubmitButton>{need === "lancer" ? "Lancer" : "Réessayer"}</SubmitButton>
-    </form>
+    <TaskRun key={task.id} run={actions.trigger.bind(null, task.id)} label={need === "lancer" ? "Lancer" : "Réessayer"} />
   );
 }
 
@@ -73,6 +74,8 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
   const running = ordered.filter((t) => t.status === "en_cours");
   const blocking = data.rules.filter((r) => r.status === "non_conforme" && r.severity === "bloquant");
   const missing = data.pieces.filter((p) => p.status === "manquante");
+  // Dossier vide : relancer ne sert à rien, on propose directement l'import.
+  const needsFiles = !!nextTask && waitingFor(nextTask.code) === "pieces" && data.pieces.length === 0;
 
   return (
     <div className="page">
@@ -110,10 +113,11 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
             </p>
             <h2 id="next-title">{next.title}</h2>
             {next.detail && <p>{next.detail}</p>}
+            {needsFiles && <AddPieces add={actions.addPieces} />}
             <div className="hero-buttons">
-              <TaskButtons task={nextTask} mode={dossier.mode} actions={actions} />
+              {!needsFiles && <TaskButtons task={nextTask} mode={dossier.mode} actions={actions} />}
               <Link href={`/cabinet/dossiers/${dossier.id}/informations`} className="btn sm ghost">
-                Informations du dossier
+                {waitingFor(nextTask.code) === "informations" ? "Compléter les informations" : "Informations du dossier"}
               </Link>
             </div>
           </>
@@ -198,6 +202,7 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
             </li>
           ))}
         </ul>
+        {!needsFiles && <AddPieces add={actions.addPieces} />}
       </details>
 
       <details className="fold">

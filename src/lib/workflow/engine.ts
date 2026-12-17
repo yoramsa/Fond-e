@@ -256,7 +256,7 @@ export async function reconcile(supabase: SupabaseClient, dossierId: string, max
 }
 
 /** Déclenchement manuel explicite d'une tâche (mode assisté, ou reprise ciblée). */
-export async function runTask(supabase: SupabaseClient, dossierId: string, dossierTaskId: string, actorId: string): Promise<void> {
+export async function runTask(supabase: SupabaseClient, dossierId: string, dossierTaskId: string, actorId: string): Promise<TaskStatus> {
   const { tasks, statusByCode, cabinetId } = await loadTaskGraph(supabase, dossierId);
   const t = tasks.find((x) => x.id === dossierTaskId);
   if (!t) throw new Error("Tâche introuvable pour ce dossier.");
@@ -268,10 +268,11 @@ export async function runTask(supabase: SupabaseClient, dossierId: string, dossi
   if (!isReady(def.depends_on ?? [], statusByCode)) {
     throw new Error("Les dépendances de cette tâche ne sont pas encore satisfaites.");
   }
-  if (t.status === "terminee" || t.status === "en_cours") return; // déjà fait / déjà en cours : idempotent
+  if (t.status === "terminee" || t.status === "en_cours") return t.status; // déjà fait / déjà en cours : idempotent
 
-  await executeTask(supabase, dossierId, cabinetId, { id: t.id, status: t.status, def }, "user", actorId);
+  const status = await executeTask(supabase, dossierId, cabinetId, { id: t.id, status: t.status, def }, "user", actorId);
   await recomputeStepStatuses(supabase, dossierId);
+  return status;
 }
 
 /** Validation (ou rejet) explicite d'une tâche de type validation_humaine. */

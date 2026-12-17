@@ -90,3 +90,12 @@ export function summarizeDossier(input: {
     blockingRules: input.blockingRules,
   };
 }
+
+export type WaitingFor = "pieces" | "informations";
+
+/** Ce qui manque à une tâche en attente, pour guider le cabinet au bon endroit. */
+export function waitingFor(code: string): WaitingFor | null {
+  if (code.startsWith("t1_import") || code.startsWith("t1_collecte") || code === "t1_identification_pieces_manquantes") return "pieces";
+  if (["t2_extraction_informations", "t2_preparation_projet_statuts", "t5_preparation_declaration_beneficiaires"].includes(code)) return "informations";
+  return null;
+}

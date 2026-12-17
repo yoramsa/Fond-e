@@ -126,6 +126,13 @@ button.row[aria-pressed="true"] { background: var(--tint); }
 .tasks li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); }
 .tasks li > span:first-child { flex: 1; min-width: 140px; overflow-wrap: anywhere; }
 .fold > .btn { margin-top: 12px; }
+.task-run, .add-pieces { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.task-msg { flex: 1 0 100%; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.task-msg.ko { color: #c0392b; }
+.hero-next .task-msg { color: var(--hi); }
+.add-pieces label { display: grid; gap: 6px; flex: 1 0 100%; min-width: 0; font-size: 14px; font-weight: 600; }
+.add-pieces label span { font-weight: 400; font-size: 12px; opacity: 0.75; }
+.add-pieces input { max-width: 100%; min-width: 0; font-size: 13px; }
 
 .segmented { display: inline-flex; padding: 3px; border-radius: 99px; background: var(--surf); }
 .segmented button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 99px; background: none; font-weight: 600; font-size: 14px; color: var(--ink2); cursor: pointer; }
