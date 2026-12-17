@@ -11,7 +11,7 @@ export type DossierViewData = {
   steps: StepView[];
   tasks: TaskView[];
   rules: { description: string; severity: string; status: string; message: string | null }[];
-  pieces: { id: string; name: string; status: string; reason?: string | null }[];
+  pieces: { id: string; name: string; status: string; reason?: string | null; generated?: boolean }[];
   associes: { name: string; apport: number | null; dirigeant: boolean }[];
   events: { at: string; title: string; status: string; actor: string; detail: string | null }[];
   connectors: { name: string; status: string; simulated: boolean }[];
@@ -131,7 +131,23 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
             </div>
           </>
         ) : (
-          <h2 id="next-title">{current ? "Aucune action attendue de votre part" : "Dossier terminé"}</h2>
+          <>
+            <h2 id="next-title">{current ? "Aucune action attendue de votre part" : "Dossier terminé"}</h2>
+            {!current && <p>Toutes les formalités sont faites. Les échanges avec l&apos;INPI, la signature et l&apos;annonce légale sont encore simulés.</p>}
+            <div className="hero-buttons">
+              {!current &&
+                data.pieces
+                  .filter((p) => p.generated)
+                  .map((p) => (
+                    <a key={p.id} href={`/cabinet/dossiers/${dossier.id}/pieces/${p.id}`} className="btn sm">
+                      Télécharger les statuts
+                    </a>
+                  ))}
+              <Link href={`/cabinet/dossiers/${dossier.id}/informations`} className="btn sm ghost">
+                Informations du dossier
+              </Link>
+            </div>
+          </>
         )}
       </section>
 
@@ -159,21 +175,7 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
 
       <details className="fold">
         <summary>
-          Travail effectué <span>{done.length} sur {tasks.length}</span>
-        </summary>
-        <ul className="done-list">
-          {done.map((t) => (
-            <li key={t.id}>
-              <b>{t.title}</b>
-              {t.detail && <span>{t.detail}</span>}
-            </li>
-          ))}
-        </ul>
-      </details>
-
-      <details className="fold">
-        <summary>
-          Les {steps.length} étapes <span>détail des tâches</span>
+          Avancement détaillé <span>{done.length} sur {tasks.length} tâches</span>
         </summary>
         {steps.map((s) => {
           const stepTasks = ordered.filter((t) => t.stepId === s.id);
@@ -191,6 +193,7 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
                     <span>{t.title}</span>
                     <span className={`tag ${t.status}`}>{STATUS[t.status] ?? t.status}</span>
                     <TaskButtons task={t} mode={dossier.mode} actions={actions} dossierId={dossier.id} />
+                    {t.detail && t.status !== "a_faire" && <small className="piece-reason">{t.detail}</small>}
                   </li>
                 ))}
               </ul>
@@ -206,7 +209,7 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
         <ul className="tasks">
           {data.pieces.map((p) => (
             <li key={p.id}>
-              <span>{p.name}</span>
+              {p.generated ? <a href={`/cabinet/dossiers/${dossier.id}/pieces/${p.id}`}>{p.name}</a> : <span>{p.name}</span>}
               <span className={`tag ${p.status}`}>{STATUS[p.status] ?? p.status}</span>
               {p.reason && <small className="piece-reason">{p.reason}</small>}
             </li>
@@ -215,83 +218,26 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
         {!needsFiles && <AddPieces add={actions.addPieces} />}
       </details>
 
-      <details className="fold">
-        <summary>
-          Société et associés <span>{dossier.client}</span>
-        </summary>
-        <ul className="tasks">
-          {data.associes.map((a, i) => (
-            <li key={i}>
-              <span>
-                {a.name}
-                {a.dirigeant ? " (dirigeant)" : ""}
-              </span>
-              <span>{a.apport ?? "—"} €</span>
-            </li>
-          ))}
-        </ul>
-        <Link href={`/cabinet/dossiers/${dossier.id}/informations`} className="btn sm alt">
-          Consulter et modifier
-        </Link>
-      </details>
 
-      <details className="fold">
-        <summary>
-          Contrôles de conformité <span>{data.rules.length === 0 ? "non évalués" : `${blocking.length} bloquant(s)`}</span>
-        </summary>
-        <ul className="done-list">
-          {data.rules.map((r, i) => (
-            <li key={i} className={r.status === "non_conforme" ? "ko" : ""}>
-              <b>{r.description}</b>
-              <span>
-                {r.status === "conforme" ? "Conforme" : r.severity} · {r.message}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </details>
+      {data.rules.length > 0 && (
+        <details className="fold">
+          <summary>
+            Contrôles juridiques <span>{blocking.length ? `${blocking.length} à corriger` : `${data.rules.filter((r) => r.status === "conforme").length} conformes`}</span>
+          </summary>
+          <ul className="done-list">
+            {data.rules
+              .filter((r) => r.status === "non_conforme")
+              .map((r, i) => (
+                <li key={i} className="ko">
+                  <b>{r.description}</b>
+                  <span>{r.message}</span>
+                </li>
+              ))}
+            {data.rules.every((r) => r.status !== "non_conforme") && <li>Aucun problème détecté.</li>}
+          </ul>
+        </details>
+      )}
 
-      <details className="fold">
-        <summary>
-          Formalités externes et échanges <span>{data.connectors.length + data.messages.length}</span>
-        </summary>
-        <ul className="tasks">
-          {data.connectors.map((c, i) => (
-            <li key={i}>
-              <span>
-                {c.name}
-                {c.simulated ? " (simulé)" : ""}
-              </span>
-              <span className={`tag ${c.status === "succes" ? "terminee" : c.status}`}>{STATUS[c.status] ?? c.status}</span>
-            </li>
-          ))}
-          {data.messages.map((m, i) => (
-            <li key={`m${i}`}>
-              <span>
-                <b>{m.from} :</b> {m.body}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </details>
-
-      <details className="fold">
-        <summary>
-          Historique <span>{data.events.length}</span>
-        </summary>
-        <ul className="done-list">
-          {data.events.map((e, i) => (
-            <li key={i}>
-              <b>
-                {e.title} : {STATUS[e.status] ?? e.status}
-              </b>
-              <span>
-                {time(e.at)} · {e.actor} · {e.detail}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </details>
     </div>
   );
 }

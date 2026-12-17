@@ -9,6 +9,8 @@ import { saveInformationsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
+const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+
 type Field = { name: string; label: string; key?: string; type?: string; derived?: string; wide?: boolean };
 type Resolved = { value: string; origin: "valide" | "piece" | "deduit" | "vide"; hint?: string; conflict?: Proposal["conflict"] };
 
@@ -82,6 +84,10 @@ export default async function InformationsDossierPage({ params }: { params: Prom
     const saved = f.name in associeValue ? associeValue[f.name] : f.key ? valid.get(f.key) : undefined;
     if (saved !== undefined && saved !== null && String(saved).trim() !== "") return { value: String(saved), origin: "valide" };
     const p = f.key ? proposals.get(f.key) : undefined;
+    const created = (dossier.societe_nom ?? "").trim();
+    if (f.name === "societe_nom" && p && created && fold(p.value) !== fold(created)) {
+      return { value: "", origin: "piece", conflict: [{ value: created, sources: ["création du dossier"] }, ...(p.conflict.length ? p.conflict : [{ value: p.value, sources: p.sources }])] };
+    }
     if (p?.conflict.length) return { value: "", origin: "piece", conflict: p.conflict };
     if (p) return { value: p.value, origin: "piece", hint: `Trouvé dans ${p.sources.join(", ")}` };
     const got = (name: string) => resolved.get(name)?.value ?? "";
@@ -132,7 +138,7 @@ export default async function InformationsDossierPage({ params }: { params: Prom
           <ul>
             {conflicts.map((f) => (
               <li key={f.name}>
-                <strong>{f.label} : les pièces se contredisent</strong>
+                <strong>{f.label} : valeurs différentes, à choisir</strong>
                 <span>{resolved.get(f.name)!.conflict!.map((c) => `${c.value} (${c.sources.join(", ")})`).join(" ou ")}</span>
               </li>
             ))}

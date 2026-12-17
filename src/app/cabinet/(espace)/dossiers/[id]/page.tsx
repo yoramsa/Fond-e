@@ -36,7 +36,7 @@ export default async function DossierDetailPage({ params }: { params: Promise<Pa
         .from("dossier_tasks")
         .select("id, status, dossier_workflow_step_id, workflow_task_definitions!inner(code, title, kind, position)")
         .eq("dossier_id", id),
-      supabase.from("pieces").select("id, kind, status, original_filename, detected_content_type, quarantine_reason").eq("dossier_id", id),
+      supabase.from("pieces").select("id, kind, status, original_filename, detected_content_type, quarantine_reason, storage_path").eq("dossier_id", id),
       supabase
         .from("dossier_rule_results")
         .select("status, message, legal_rules!inner(code, description, severity)")
@@ -89,7 +89,7 @@ export default async function DossierDetailPage({ params }: { params: Promise<Pa
     }),
     pieces: (pieces ?? [])
       .filter((p) => p.status !== "manquante" || reallyMissing(pieces ?? []).includes(p))
-      .map((p) => ({ id: p.id, name: p.original_filename || pieceLabel(p.kind), status: p.status, reason: p.quarantine_reason })),
+      .map((p) => ({ id: p.id, name: p.original_filename || pieceLabel(p.kind), status: p.status, reason: p.quarantine_reason, generated: p.kind === "projet_statuts" && !!p.storage_path })),
     associes: (associes ?? []).map((a) => ({ name: `${a.prenom ?? ""} ${a.nom ?? ""}`.trim(), apport: a.apport_eur, dirigeant: a.est_dirigeant })),
     events: (events ?? []).map((e) => ({
       at: e.created_at,

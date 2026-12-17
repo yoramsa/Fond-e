@@ -54,6 +54,8 @@ export async function saveInformationsAction(dossierId: string, formData: FormDa
     user.id,
     false
   );
+  const nom = get("societe_nom");
+  if (nom) await supabase.from("dossiers").update({ societe_nom: nom }).eq("id", dossierId);
   await evaluateRules(supabase, dossierId);
   await reconcile(supabase, dossierId);
   revalidatePath("/cabinet", "layout");
