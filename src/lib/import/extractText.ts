@@ -8,13 +8,15 @@ export type ExtractedText = {
 
 function stripXmlTags(xml: string): string {
   return xml
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<\/(w:p|si)>/g, "\n")
+    .replace(/<[^>]+>/g, "")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&apos;/g, "'")
     .replace(/&quot;/g, '"')
-    .replace(/\s+/g, " ")
+    .replace(/[ \t\u00a0]+/g, " ")
+    .replace(/ *\n[\s]*/g, "\n")
     .trim();
 }
 

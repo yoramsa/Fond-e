@@ -3,244 +3,206 @@ import { notFound } from "next/navigation";
 import SubmitButton from "@/components/cabinet/SubmitButton";
 import { createClient } from "@/lib/supabase/server";
 import { FACT_KEYS } from "@/lib/facts/schema";
-import { saveSocieteAction, saveCapitalAction, saveAssocieAction } from "./actions";
+import { ASSOCIE_KEYS, type Proposal } from "@/lib/extract/fields";
+import { loadProposals } from "@/lib/extract/load";
+import { saveInformationsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-type Params = { id: string };
+type Field = { name: string; label: string; key?: string; type?: string; derived?: string; wide?: boolean };
+type Resolved = { value: string; origin: "valide" | "piece" | "deduit" | "vide"; hint?: string; conflict?: Proposal["conflict"] };
 
-export default async function InformationsDossierPage({ params }: { params: Promise<Params> }) {
+const GROUPS: { title: string; fields: Field[] }[] = [
+  {
+    title: "Société et siège",
+    fields: [
+      { name: "societe_nom", label: "Nom de la société", key: FACT_KEYS.SOCIETE_NOM, wide: true },
+      { name: "societe_activite", label: "Activité", key: FACT_KEYS.SOCIETE_ACTIVITE, wide: true },
+      { name: "siege_adresse", label: "Adresse du siège", key: FACT_KEYS.SIEGE_ADRESSE, wide: true },
+      { name: "siege_code_postal", label: "Code postal", key: FACT_KEYS.SIEGE_CODE_POSTAL },
+      { name: "siege_ville", label: "Ville", key: FACT_KEYS.SIEGE_VILLE },
+      { name: "cloture_exercice", label: "Clôture de l'exercice", key: FACT_KEYS.CLOTURE_EXERCICE },
+    ],
+  },
+  {
+    title: "Capital",
+    fields: [
+      { name: "capital_montant", label: "Capital social (€)", key: FACT_KEYS.CAPITAL_MONTANT, type: "number" },
+      { name: "capital_libere", label: "Capital libéré (€)", key: FACT_KEYS.CAPITAL_LIBERE, type: "number" },
+      { name: "capital_nombre_actions", label: "Nombre d'actions", key: FACT_KEYS.CAPITAL_NOMBRE_ACTIONS, type: "number" },
+      { name: "capital_valeur_nominale", label: "Valeur nominale (€)", key: FACT_KEYS.CAPITAL_VALEUR_NOMINALE, type: "number" },
+    ],
+  },
+  {
+    title: "Associé unique et président",
+    fields: [
+      { name: "prenom", label: "Prénom", key: ASSOCIE_KEYS.PRENOM },
+      { name: "nom", label: "Nom", key: ASSOCIE_KEYS.NOM },
+      { name: "date_naissance", label: "Date de naissance", key: ASSOCIE_KEYS.NAISSANCE_DATE, type: "date" },
+      { name: "lieu_naissance", label: "Lieu de naissance", key: ASSOCIE_KEYS.NAISSANCE_LIEU },
+      { name: "nationalite", label: "Nationalité", key: ASSOCIE_KEYS.NATIONALITE },
+      { name: "adresse", label: "Adresse personnelle", wide: true },
+      { name: "code_postal", label: "Code postal" },
+      { name: "ville", label: "Ville" },
+      { name: "apport_eur", label: "Apport (€)", type: "number" },
+      { name: "president_nom", label: "Président", key: FACT_KEYS.PRESIDENT_NOM },
+    ],
+  },
+];
+
+export default async function InformationsDossierPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
 
-  const { data: dossier } = await supabase.from("dossiers").select("id, ref, societe_nom, forme").eq("id", id).maybeSingle();
+  const { data: dossier } = await supabase.from("dossiers").select("id, ref, societe_nom, nature").eq("id", id).maybeSingle();
   if (!dossier) notFound();
 
-  const [{ data: facts }, { data: associe }, { data: results }] = await Promise.all([
-    supabase.from("dossier_facts").select("field_key, normalized_value").eq("dossier_id", id),
+  const [{ data: facts }, { data: associe }, proposals] = await Promise.all([
+    supabase.from("dossier_facts").select("field_key, normalized_value, validation_status").eq("dossier_id", id),
     supabase.from("associes").select("*").eq("dossier_id", id).eq("position", 0).maybeSingle(),
-    supabase.from("dossier_rule_results").select("message").eq("dossier_id", id).eq("status", "non_conforme"),
+    loadProposals(supabase, id),
   ]);
 
-  const f: Record<string, string> = {};
-  for (const row of facts ?? []) f[row.field_key] = row.normalized_value ?? "";
+  const valid = new Map((facts ?? []).filter((f) => f.validation_status === "valide").map((f) => [f.field_key, f.normalized_value ?? ""]));
+  const associeValue: Record<string, unknown> = {
+    prenom: associe?.prenom,
+    nom: associe?.nom,
+    date_naissance: associe?.date_naissance,
+    lieu_naissance: associe?.lieu_naissance,
+    nationalite: associe?.nationalite,
+    adresse: associe?.adresse,
+    code_postal: associe?.code_postal,
+    ville: associe?.ville,
+    apport_eur: associe?.apport_eur,
+  };
 
-  const has = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== "";
-  const missingSociete = [
-    !has(f[FACT_KEYS.SOCIETE_NOM] ?? dossier.societe_nom) && "nom de la société",
-    !has(f[FACT_KEYS.SOCIETE_ACTIVITE]) && "activité",
-    !has(f[FACT_KEYS.SIEGE_ADRESSE]) && "adresse du siège",
-    !has(f[FACT_KEYS.SIEGE_CODE_POSTAL]) && "code postal du siège",
-    !has(f[FACT_KEYS.SIEGE_VILLE]) && "ville du siège",
-    !has(f[FACT_KEYS.CLOTURE_EXERCICE]) && "clôture d'exercice",
-  ].filter(Boolean) as string[];
-  const missingCapital = [
-    !has(f[FACT_KEYS.CAPITAL_MONTANT]) && "capital social",
-    !has(f[FACT_KEYS.CAPITAL_LIBERE]) && "capital libéré",
-    !has(f[FACT_KEYS.CAPITAL_NOMBRE_ACTIONS]) && "nombre d'actions",
-    !has(f[FACT_KEYS.CAPITAL_VALEUR_NOMINALE]) && "valeur nominale",
-    !has(f[FACT_KEYS.PRESIDENT_NOM]) && "président",
-  ].filter(Boolean) as string[];
-  const missingAssocie = [
-    !has(associe?.prenom) && "prénom",
-    !has(associe?.nom) && "nom",
-    !has(associe?.date_naissance) && "date de naissance",
-    !has(associe?.lieu_naissance) && "lieu de naissance",
-    !has(associe?.nationalite) && "nationalité",
-    !has(associe?.adresse) && "adresse",
-    !has(associe?.code_postal) && "code postal",
-    !has(associe?.ville) && "ville",
-    !has(associe?.apport_eur) && "apport",
-  ].filter(Boolean) as string[];
-  const groups = [
-    { label: "Société et siège", missing: missingSociete },
-    { label: "Capital", missing: missingCapital },
-    { label: "Associé unique", missing: missingAssocie },
-  ].filter((g) => g.missing.length > 0);
-  const anomalies = (results ?? []).map((r) => r.message).filter(Boolean);
+  const full = proposals.get(ASSOCIE_KEYS.NOM_COMPLET)?.value ?? proposals.get(FACT_KEYS.PRESIDENT_NOM)?.value ?? "";
+  const resolved = new Map<string, Resolved>();
+  const resolve = (f: Field): Resolved => {
+    const saved = f.name in associeValue ? associeValue[f.name] : f.key ? valid.get(f.key) : undefined;
+    if (saved !== undefined && saved !== null && String(saved).trim() !== "") return { value: String(saved), origin: "valide" };
+    const p = f.key ? proposals.get(f.key) : undefined;
+    if (p?.conflict.length) return { value: "", origin: "piece", conflict: p.conflict };
+    if (p) return { value: p.value, origin: "piece", hint: `Trouvé dans ${p.sources.join(", ")}` };
+    const got = (name: string) => resolved.get(name)?.value ?? "";
+    const derived: Record<string, string> = {
+      societe_nom: dossier.societe_nom ?? "",
+      societe_activite: dossier.nature ?? "",
+      cloture_exercice: "31 décembre",
+      prenom: full.split(" ")[0] ?? "",
+      nom: full.split(" ").slice(1).join(" "),
+      apport_eur: got("capital_montant"),
+      president_nom: `${got("prenom")} ${got("nom")}`.trim(),
+      capital_nombre_actions:
+        got("capital_montant") && got("capital_valeur_nominale") ? String(Number(got("capital_montant")) / Number(got("capital_valeur_nominale"))) : "",
+    };
+    const reasons: Record<string, string> = {
+      societe_nom: "Saisi à la création du dossier",
+      societe_activite: "Saisi à la création du dossier",
+      cloture_exercice: "Valeur habituelle, à confirmer",
+      prenom: "Lu dans la fiche client",
+      nom: "Lu dans la fiche client",
+      apport_eur: "Associé unique : apport égal au capital",
+      president_nom: "Associé unique : président",
+      capital_nombre_actions: "Capital ÷ valeur nominale",
+    };
+    const value = derived[f.name];
+    return value ? { value, origin: "deduit", hint: reasons[f.name] } : { value: "", origin: "vide" };
+  };
+  for (let pass = 0; pass < 2; pass++) for (const g of GROUPS) for (const f of g.fields) resolved.set(f.name, resolve(f));
+
+  const all = GROUPS.flatMap((g) => g.fields);
+  const conflicts = all.filter((f) => resolved.get(f.name)?.conflict);
+  const missing = all.filter((f) => resolved.get(f.name)?.origin === "vide");
+  const toCheck = all.filter((f) => ["piece", "deduit"].includes(resolved.get(f.name)!.origin) && !resolved.get(f.name)!.conflict);
+  const beneficiaire = valid.get(FACT_KEYS.BENEFICIAIRE_EFFECTIF_INFOS);
 
   return (
-        <div className="page">
-          <Link href={`/cabinet/dossiers/${id}`} className="back">
-            ← {dossier.societe_nom || dossier.ref}
-          </Link>
-          <header className="page-head">
-            <h1>Informations du dossier</h1>
-            <p>Saisie manuelle : Légalgo n&apos;extrait pas encore les données des pièces.</p>
-          </header>
+    <div className="page">
+      <Link href={`/cabinet/dossiers/${id}`} className="back">
+        ← {dossier.societe_nom || dossier.ref}
+      </Link>
+      <header className="page-head">
+        <h1>Informations du dossier</h1>
+        <p>Légalgo a prérempli ce qu&apos;il a lu dans les pièces Word et Excel. Vérifiez, complétez, puis validez.</p>
+      </header>
 
-          <section className="blockers">
-            <h2>À traiter en priorité</h2>
-            {groups.length === 0 && anomalies.length === 0 ? (
-              <p>Aucune information manquante ni anomalie signalée.</p>
-            ) : (
-              <ul>
-                {anomalies.map((m, i) => (
-                  <li key={`a${i}`}>
-                    <strong>Anomalie</strong>
-                    <span>{m}</span>
-                  </li>
-                ))}
-                {groups.map((g) => (
-                  <li key={g.label}>
-                    <strong>{g.label} : à compléter</strong>
-                    <span>{g.missing.join(", ")}</span>
-                  </li>
-                ))}
-              </ul>
+      {(conflicts.length > 0 || missing.length > 0 || toCheck.length > 0) && (
+        <section className="blockers">
+          <ul>
+            {conflicts.map((f) => (
+              <li key={f.name}>
+                <strong>{f.label} : les pièces se contredisent</strong>
+                <span>{resolved.get(f.name)!.conflict!.map((c) => `${c.value} (${c.sources.join(", ")})`).join(" ou ")}</span>
+              </li>
+            ))}
+            {missing.length > 0 && (
+              <li>
+                <strong>À compléter</strong>
+                <span>{missing.map((f) => f.label).join(", ")}</span>
+              </li>
             )}
-          </section>
+            {toCheck.length > 0 && (
+              <li>
+                <strong>{toCheck.length} information(s) préremplie(s) à vérifier</strong>
+                <span>Surlignées en jaune ci-dessous.</span>
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
 
-          <details className="fold" open={missingSociete.length > 0}>
-            <summary>Société et siège</summary>
-            <form
-              action={async (formData: FormData) => {
-                "use server";
-                await saveSocieteAction(id, formData);
-              }}
-              className="cab-import-form"
-            >
+      <form action={saveInformationsAction.bind(null, id)} className="info-form">
+        {GROUPS.map((g) => (
+          <fieldset key={g.title}>
+            <legend>{g.title}</legend>
+            {g.title.startsWith("Associé") && (
               <div className="f">
-                <label htmlFor="societe_nom">Nom de la société</label>
-                <input id="societe_nom" name="societe_nom" type="text" defaultValue={f[FACT_KEYS.SOCIETE_NOM] ?? dossier.societe_nom ?? ""} />
+                <label htmlFor="civilite">Civilité</label>
+                <select id="civilite" name="civilite" defaultValue={associe?.civilite ?? "M"}>
+                  <option value="M">M.</option>
+                  <option value="Mme">Mme</option>
+                </select>
               </div>
-              <div className="f">
-                <label htmlFor="societe_activite">Activité (objet social)</label>
-                <input id="societe_activite" name="societe_activite" type="text" defaultValue={f[FACT_KEYS.SOCIETE_ACTIVITE] ?? ""} />
-              </div>
-              <div className="f">
-                <label htmlFor="siege_adresse">Adresse du siège</label>
-                <input id="siege_adresse" name="siege_adresse" type="text" defaultValue={f[FACT_KEYS.SIEGE_ADRESSE] ?? ""} />
-              </div>
-              <div style={{ display: "flex", gap: 16 }}>
-                <div className="f" style={{ flex: 1 }}>
-                  <label htmlFor="siege_code_postal">Code postal</label>
-                  <input id="siege_code_postal" name="siege_code_postal" type="text" defaultValue={f[FACT_KEYS.SIEGE_CODE_POSTAL] ?? ""} />
+            )}
+            {g.fields.map((f) => {
+              const r = resolved.get(f.name)!;
+              const state = r.conflict ? "conflict" : r.origin === "piece" || r.origin === "deduit" ? "proposed" : r.origin === "vide" ? "empty" : "";
+              return (
+                <div key={f.name} className={`f ${state} ${f.wide ? "wide" : ""}`}>
+                  <label htmlFor={f.name}>{f.label}</label>
+                  <input
+                    id={f.name}
+                    name={f.name}
+                    type={f.type ?? "text"}
+                    step={f.type === "number" ? "any" : undefined}
+                    defaultValue={r.value}
+                    list={r.conflict ? `${f.name}-choix` : undefined}
+                    placeholder={r.conflict ? `Choisir : ${r.conflict.map((c) => c.value).join(" ou ")}` : undefined}
+                  />
+                  {r.conflict && (
+                    <datalist id={`${f.name}-choix`}>
+                      {r.conflict.map((c) => (
+                        <option key={c.value} value={c.value} />
+                      ))}
+                    </datalist>
+                  )}
+                  {r.hint && <small>{r.hint}</small>}
                 </div>
-                <div className="f" style={{ flex: 2 }}>
-                  <label htmlFor="siege_ville">Ville</label>
-                  <input id="siege_ville" name="siege_ville" type="text" defaultValue={f[FACT_KEYS.SIEGE_VILLE] ?? ""} />
-                </div>
-              </div>
-              <div className="f">
-                <label htmlFor="cloture_exercice">Date de clôture d&apos;exercice</label>
-                <input id="cloture_exercice" name="cloture_exercice" type="text" placeholder="31 décembre" defaultValue={f[FACT_KEYS.CLOTURE_EXERCICE] ?? ""} />
-              </div>
-              <SubmitButton className="btn">
-                Enregistrer la société et le siège
-              </SubmitButton>
-            </form>
-          </details>
-
-          <details className="fold" open={missingCapital.length > 0}>
-            <summary>Capital</summary>
-            <form
-              action={async (formData: FormData) => {
-                "use server";
-                await saveCapitalAction(id, formData);
-              }}
-              className="cab-import-form"
-            >
-              <div style={{ display: "flex", gap: 16 }}>
-                <div className="f" style={{ flex: 1 }}>
-                  <label htmlFor="capital_montant">Capital social (€)</label>
-                  <input id="capital_montant" name="capital_montant" type="number" min="0" step="0.01" defaultValue={f[FACT_KEYS.CAPITAL_MONTANT] ?? ""} />
-                </div>
-                <div className="f" style={{ flex: 1 }}>
-                  <label htmlFor="capital_libere">Capital libéré (€)</label>
-                  <input id="capital_libere" name="capital_libere" type="number" min="0" step="0.01" defaultValue={f[FACT_KEYS.CAPITAL_LIBERE] ?? ""} />
-                </div>
-              </div>
-              <div style={{ display: "flex", gap: 16 }}>
-                <div className="f" style={{ flex: 1 }}>
-                  <label htmlFor="capital_nombre_actions">Nombre d&apos;actions</label>
-                  <input id="capital_nombre_actions" name="capital_nombre_actions" type="number" min="0" step="1" defaultValue={f[FACT_KEYS.CAPITAL_NOMBRE_ACTIONS] ?? ""} />
-                </div>
-                <div className="f" style={{ flex: 1 }}>
-                  <label htmlFor="capital_valeur_nominale">Valeur nominale par action (€)</label>
-                  <input id="capital_valeur_nominale" name="capital_valeur_nominale" type="number" min="0" step="0.01" defaultValue={f[FACT_KEYS.CAPITAL_VALEUR_NOMINALE] ?? ""} />
-                </div>
-              </div>
-              <div className="f">
-                <label htmlFor="president_nom">Président désigné</label>
-                <input id="president_nom" name="president_nom" type="text" defaultValue={f[FACT_KEYS.PRESIDENT_NOM] ?? ""} />
-              </div>
-              <div className="f">
-                <label>
-                  <input type="checkbox" name="beneficiaire_effectif_disponible" defaultChecked={f[FACT_KEYS.BENEFICIAIRE_EFFECTIF_INFOS] === "oui"} style={{ width: "auto", minHeight: 0, marginRight: 8 }} />
-                  Informations du bénéficiaire effectif disponibles
-                </label>
-              </div>
-              <SubmitButton className="btn">
-                Enregistrer le capital
-              </SubmitButton>
-            </form>
-          </details>
-
-          <details className="fold" open={missingAssocie.length > 0}>
-            <summary>Associé unique et président</summary>
-            <p className="sub">Périmètre initial : SASU à associé unique, qui est aussi le président (voir <code>ARCHITECTURE.md</code>).</p>
-            <form
-              action={async (formData: FormData) => {
-                "use server";
-                await saveAssocieAction(id, formData);
-              }}
-              className="cab-import-form"
-            >
-              <div style={{ display: "flex", gap: 16 }}>
-                <div className="f" style={{ flex: 1 }}>
-                  <label htmlFor="civilite">Civilité</label>
-                  <select id="civilite" name="civilite" defaultValue={associe?.civilite ?? "M"}>
-                    <option value="M">M.</option>
-                    <option value="Mme">Mme</option>
-                  </select>
-                </div>
-                <div className="f" style={{ flex: 2 }}>
-                  <label htmlFor="prenom">Prénom</label>
-                  <input id="prenom" name="prenom" type="text" defaultValue={associe?.prenom ?? ""} />
-                </div>
-                <div className="f" style={{ flex: 2 }}>
-                  <label htmlFor="nom">Nom</label>
-                  <input id="nom" name="nom" type="text" defaultValue={associe?.nom ?? ""} />
-                </div>
-              </div>
-              <div style={{ display: "flex", gap: 16 }}>
-                <div className="f" style={{ flex: 1 }}>
-                  <label htmlFor="date_naissance">Date de naissance</label>
-                  <input id="date_naissance" name="date_naissance" type="date" defaultValue={associe?.date_naissance ?? ""} />
-                </div>
-                <div className="f" style={{ flex: 1 }}>
-                  <label htmlFor="lieu_naissance">Lieu de naissance</label>
-                  <input id="lieu_naissance" name="lieu_naissance" type="text" defaultValue={associe?.lieu_naissance ?? ""} />
-                </div>
-                <div className="f" style={{ flex: 1 }}>
-                  <label htmlFor="nationalite">Nationalité</label>
-                  <input id="nationalite" name="nationalite" type="text" defaultValue={associe?.nationalite ?? ""} />
-                </div>
-              </div>
-              <div className="f">
-                <label htmlFor="adresse">Adresse personnelle</label>
-                <input id="adresse" name="adresse" type="text" defaultValue={associe?.adresse ?? ""} />
-              </div>
-              <div style={{ display: "flex", gap: 16 }}>
-                <div className="f" style={{ flex: 1 }}>
-                  <label htmlFor="code_postal">Code postal</label>
-                  <input id="code_postal" name="code_postal" type="text" defaultValue={associe?.code_postal ?? ""} />
-                </div>
-                <div className="f" style={{ flex: 2 }}>
-                  <label htmlFor="ville">Ville</label>
-                  <input id="ville" name="ville" type="text" defaultValue={associe?.ville ?? ""} />
-                </div>
-                <div className="f" style={{ flex: 1 }}>
-                  <label htmlFor="apport_eur">Apport (€)</label>
-                  <input id="apport_eur" name="apport_eur" type="number" min="0" step="0.01" defaultValue={associe?.apport_eur ?? ""} />
-                </div>
-              </div>
-              <SubmitButton className="btn">
-                Enregistrer l&apos;associé
-              </SubmitButton>
-            </form>
-          </details>
+              );
+            })}
+            {g.title === "Capital" && (
+              <label className="check wide">
+                <input type="checkbox" name="beneficiaire_effectif_disponible" defaultChecked={beneficiaire !== "non"} />
+                Informations du bénéficiaire effectif disponibles
+              </label>
+            )}
+          </fieldset>
+        ))}
+        <div className="info-submit">
+          <SubmitButton className="btn">Valider et continuer</SubmitButton>
         </div>
+      </form>
+    </div>
   );
 }

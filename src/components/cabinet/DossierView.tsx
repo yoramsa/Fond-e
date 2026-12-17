@@ -42,9 +42,16 @@ const STATUS: Record<string, string> = {
   succes: "Réussi",
 };
 
-function TaskButtons({ task, mode, actions }: { task: TaskView; mode: WorkflowMode; actions: DossierActions }) {
+function TaskButtons({ task, mode, actions, dossierId }: { task: TaskView; mode: WorkflowMode; actions: DossierActions; dossierId: string }) {
   const need = needOf(task, mode);
   if (!need) return null;
+  if (need !== "echec" && waitingFor(task.code) === "informations") {
+    return (
+      <Link href={`/cabinet/dossiers/${dossierId}/informations`} className="btn sm">
+        Vérifier et valider les informations
+      </Link>
+    );
+  }
   if (task.kind === "validation_humaine") {
     if (need !== "valider") return null;
     return (
@@ -115,10 +122,12 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
             {next.detail && <p>{next.detail}</p>}
             {needsFiles && <AddPieces add={actions.addPieces} />}
             <div className="hero-buttons">
-              {!needsFiles && <TaskButtons task={nextTask} mode={dossier.mode} actions={actions} />}
-              <Link href={`/cabinet/dossiers/${dossier.id}/informations`} className="btn sm ghost">
-                {waitingFor(nextTask.code) === "informations" ? "Compléter les informations" : "Informations du dossier"}
-              </Link>
+              {!needsFiles && <TaskButtons task={nextTask} mode={dossier.mode} actions={actions} dossierId={dossier.id} />}
+              {waitingFor(nextTask.code) !== "informations" && (
+                <Link href={`/cabinet/dossiers/${dossier.id}/informations`} className="btn sm ghost">
+                  Informations du dossier
+                </Link>
+              )}
             </div>
           </>
         ) : (
@@ -181,7 +190,7 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
                   <li key={t.id}>
                     <span>{t.title}</span>
                     <span className={`tag ${t.status}`}>{STATUS[t.status] ?? t.status}</span>
-                    <TaskButtons task={t} mode={dossier.mode} actions={actions} />
+                    <TaskButtons task={t} mode={dossier.mode} actions={actions} dossierId={dossier.id} />
                   </li>
                 ))}
               </ul>

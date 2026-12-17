@@ -1,0 +1,125 @@
+// Mêmes clés que lib/facts/schema.ts (recopiées pour garder ce module sans dépendance, testable seul).
+const FACT_KEYS = {
+  SOCIETE_NOM: "societe.nom",
+  SOCIETE_ACTIVITE: "societe.activite",
+  SIEGE_ADRESSE: "siege.adresse",
+  SIEGE_CODE_POSTAL: "siege.code_postal",
+  SIEGE_VILLE: "siege.ville",
+  CAPITAL_MONTANT: "capital.montant",
+  CAPITAL_LIBERE: "capital.libere",
+  CAPITAL_NOMBRE_ACTIONS: "capital.nombre_actions",
+  CAPITAL_VALEUR_NOMINALE: "capital.valeur_nominale",
+  PRESIDENT_NOM: "president.nom",
+  CLOTURE_EXERCICE: "exercice.cloture",
+} as const;
+
+export const ASSOCIE_KEYS = {
+  PRENOM: "associe.0.prenom",
+  NOM: "associe.0.nom",
+  NAISSANCE_DATE: "associe.0.date_naissance",
+  NAISSANCE_LIEU: "associe.0.lieu_naissance",
+  NATIONALITE: "associe.0.nationalite",
+  NOM_COMPLET: "associe.0.nom_complet",
+} as const;
+
+export type Found = { key: string; value: string };
+export type PieceText = { id: string; name: string; kind: string; text: string };
+export type Proposal = { key: string; value: string; pieceId: string; sources: string[]; conflict: { value: string; sources: string[] }[] };
+
+const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const clean = (s: string) => s.trim().replace(/[\s.;,]+$/, "");
+const title = (s: string) => clean(s).toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (m) => m.toUpperCase());
+
+export function amount(raw: string): string | null {
+  const n = Number(raw.replace(/[\s\u00a0\u202f]/g, "").replace(/\.(?=\d{3}\b)/g, "").replace(",", "."));
+  return Number.isFinite(n) && n >= 0 ? String(n) : null;
+}
+
+const ADDRESS = /(\d{1,4}(?:\s?(?:bis|ter))?,?\s+(?:rue|avenue|av\.|boulevard|bd|place|all[ée]e|impasse|chemin|quai|route|cours|passage)\b[^,\n]*?),\s*(\d{5})\s+([\p{L}' -]+?)(?=[.,;\n]|$)/iu;
+const MONEY = /([\d][\d\s\u00a0\u202f.,]*)\s*(?:€|euros?\b)/i;
+
+/** Lit les informations utiles dans le texte d'une pièce, ligne par ligne, sans rien deviner. */
+export function extractFields(text: string, pieceKind: string): Found[] {
+  const out: Found[] = [];
+  const add = (key: string, value: string | null | undefined) => {
+    if (value && value.trim()) out.push({ key, value: value.trim() });
+  };
+  const identity = pieceKind.startsWith("identite");
+
+  const lines = text.split("\n").flatMap((l) => l.split(/(?<=\.)\s+(?=\p{Lu}[\p{L}' ]{1,40}\s*:)/u));
+  for (const line of lines) {
+    const l = fold(line);
+    const after = (re: RegExp) => {
+      const m = line.match(re);
+      return m ? clean(m[m.length - 1]) : null;
+    };
+
+    if (/^(societe|denomination( sociale)?)\s*:/.test(l)) add(FACT_KEYS.SOCIETE_NOM, after(/:\s*(.+)$/));
+    if (/^(activite|objet social)\s*:/.test(l)) add(FACT_KEYS.SOCIETE_ACTIVITE, after(/:\s*(.+)$/));
+
+    if (/siege|domiciliation/.test(l)) {
+      const m = line.match(ADDRESS);
+      if (m) {
+        add(FACT_KEYS.SIEGE_ADRESSE, clean(m[1]));
+        add(FACT_KEYS.SIEGE_CODE_POSTAL, m[2]);
+        add(FACT_KEYS.SIEGE_VILLE, title(m[3]));
+      }
+    }
+
+    if (/capital social\s*(:|de\b)/.test(l)) {
+      const m = line.slice(l.indexOf("capital social")).match(MONEY);
+      if (m) add(FACT_KEYS.CAPITAL_MONTANT, amount(m[1]));
+    }
+    if (pieceKind === "attestation_depot_capital" && /atteste|recu|depot/.test(l)) {
+      const m = line.match(MONEY);
+      if (m) add(FACT_KEYS.CAPITAL_LIBERE, amount(m[1]));
+    }
+    if (/nombre d.actions\s*:/.test(l)) add(FACT_KEYS.CAPITAL_NOMBRE_ACTIONS, amount(after(/:\s*([\d\s.,]+)/) ?? ""));
+    if (/valeur nominale[^:]*:/.test(l)) {
+      const m = line.slice(line.indexOf(":")).match(/([\d][\d\s.,]*)/);
+      if (m) add(FACT_KEYS.CAPITAL_VALEUR_NOMINALE, amount(m[1]));
+    }
+    if (/^(president|associe unique et president|president designe)\s*:/.test(l)) add(FACT_KEYS.PRESIDENT_NOM, title(after(/:\s*(.+)$/) ?? ""));
+    if (/^associe unique( et president)?\s*:/.test(l)) add(ASSOCIE_KEYS.NOM_COMPLET, title(after(/:\s*(.+)$/) ?? ""));
+    if (/cloture[^:]*:/.test(l)) add(FACT_KEYS.CLOTURE_EXERCICE, after(/:\s*(.+)$/));
+
+    if (identity) {
+      if (/^nom( de naissance)?\s*:/.test(l)) add(ASSOCIE_KEYS.NOM, title(after(/:\s*(.+)$/) ?? ""));
+      if (/^prenoms?\s*:/.test(l)) add(ASSOCIE_KEYS.PRENOM, title(after(/:\s*(.+)$/) ?? ""));
+      if (/^nationalite\s*:/.test(l)) add(ASSOCIE_KEYS.NATIONALITE, title(after(/:\s*(.+)$/) ?? ""));
+      const born = line.match(/n[ée]\(?e?\)?\s+le\s+(\d{2})[/.-](\d{2})[/.-](\d{4})(?:\s+[àa]\s+([\p{L}' -]+?))?(?=[.,;\n]|$)/iu);
+      if (born) {
+        add(ASSOCIE_KEYS.NAISSANCE_DATE, `${born[3]}-${born[2]}-${born[1]}`);
+        if (born[4]) add(ASSOCIE_KEYS.NAISSANCE_LIEU, title(born[4]));
+      }
+    }
+  }
+  return out;
+}
+
+/** Regroupe ce qui a été trouvé dans toutes les pièces ; des valeurs différentes pour un même champ sont signalées, jamais tranchées. */
+export function mergeProposals(pieces: PieceText[]): Map<string, Proposal> {
+  const byKey = new Map<string, Map<string, { pieceId: string; sources: string[] }>>();
+  for (const piece of pieces) {
+    for (const f of extractFields(piece.text, piece.kind)) {
+      const values = byKey.get(f.key) ?? new Map();
+      const norm = fold(f.value);
+      const entry = values.get(norm) ?? { pieceId: piece.id, sources: [], value: f.value };
+      if (!entry.sources.includes(piece.name)) entry.sources.push(piece.name);
+      values.set(norm, entry);
+      byKey.set(f.key, values);
+    }
+  }
+  const result = new Map<string, Proposal>();
+  for (const [key, values] of byKey) {
+    const list = [...values.values()] as { pieceId: string; sources: string[]; value: string }[];
+    result.set(key, {
+      key,
+      value: list[0].value,
+      pieceId: list[0].pieceId,
+      sources: list[0].sources,
+      conflict: list.length > 1 ? list.map((v) => ({ value: v.value, sources: v.sources })) : [],
+    });
+  }
+  return result;
+}

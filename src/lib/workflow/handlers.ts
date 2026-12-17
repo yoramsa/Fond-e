@@ -6,6 +6,8 @@ import { buildDossierSnapshot } from "../rules/engine";
 import { draftFromGoldenRecord } from "./draftFromGoldenRecord";
 import { generateStatutsSasuBuffer } from "../statutsSasu";
 import { piecesNeeded } from "../questionnaire";
+import { loadProposals } from "../extract/load";
+import { FACT_KEYS } from "../facts/schema";
 
 export type HandlerOutcome =
   | { outcome: "terminee"; detail: string }
@@ -80,9 +82,32 @@ export const TASK_HANDLERS: Record<string, (ctx: HandlerCtx) => Promise<HandlerO
   },
 
   async t2_extraction_informations({ supabase, dossierId }) {
-    const { count } = await supabase.from("dossier_facts").select("id", { count: "exact", head: true }).eq("dossier_id", dossierId);
-    if (!count) return { outcome: "en_attente", detail: "Aucune information extraite pour l'instant." };
-    return { outcome: "terminee", detail: `${count} champ(s) extrait(s) dans la source de données unique.` };
+    const proposals = await loadProposals(supabase, dossierId);
+    const { data: existing } = await supabase.from("dossier_facts").select("field_key").eq("dossier_id", dossierId);
+    const known = new Set((existing ?? []).map((f) => f.field_key));
+    const factKeys = new Set<string>(Object.values(FACT_KEYS));
+    let added = 0;
+    for (const p of proposals.values()) {
+      if (!factKeys.has(p.key) || known.has(p.key) || p.conflict.length > 0) continue;
+      await supabase.from("dossier_facts").insert({
+        dossier_id: dossierId,
+        field_key: p.key,
+        raw_value: p.value,
+        normalized_value: p.value,
+        source_piece_id: p.pieceId,
+        confidence: 0.8,
+        validation_status: "a_verifier",
+      });
+      added++;
+    }
+    const conflicts = [...proposals.values()].filter((p) => p.conflict.length > 0).length;
+    if (proposals.size === 0 && known.size === 0) {
+      return { outcome: "en_attente", detail: "Aucune information lisible dans les pièces (seuls Word et Excel sont lus) : à saisir par le cabinet." };
+    }
+    return {
+      outcome: "terminee",
+      detail: `${proposals.size} information(s) trouvée(s) dans les pièces${conflicts ? `, dont ${conflicts} contradictoire(s)` : ""}${added ? " : à vérifier et valider par le cabinet" : ""}.`,
+    };
   },
 
   async t2_verification_coherence({ supabase, dossierId }) {
@@ -107,10 +132,16 @@ export const TASK_HANDLERS: Record<string, (ctx: HandlerCtx) => Promise<HandlerO
     const { supabase, dossierId, cabinetId } = ctx;
     const summary = await evaluateRules(supabase, dossierId);
     if (summary.blockingCount > 0) {
+      const { count: unchecked } = await supabase
+        .from("dossier_facts")
+        .select("id", { count: "exact", head: true })
+        .eq("dossier_id", dossierId)
+        .eq("validation_status", "a_verifier");
+      if (unchecked) return { outcome: "en_attente", detail: "Informations préremplies depuis les pièces : à vérifier et valider par le cabinet." };
       const blocking = summary.results.filter((r) => r.status === "non_conforme" && r.severity === "bloquant");
       return {
         outcome: "en_attente",
-        detail: `Règle(s) bloquante(s) à corriger avant de générer les statuts : ${blocking.map((b) => b.ruleCode).join(", ")}.`,
+        detail: `À corriger avant de générer les statuts : ${blocking.map((b) => b.message).join(" ")}`,
       };
     }
 

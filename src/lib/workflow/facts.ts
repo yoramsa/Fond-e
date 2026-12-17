@@ -80,11 +80,13 @@ export async function upsertDossierFacts(
   supabase: SupabaseClient,
   dossierId: string,
   fields: Record<string, string>,
-  actorId: string
+  actorId: string,
+  recompute = true
 ): Promise<void> {
   for (const [fieldKey, value] of Object.entries(fields)) {
     await upsertDossierFact(supabase, dossierId, fieldKey, value, actorId);
   }
+  if (!recompute) return;
   await evaluateRules(supabase, dossierId);
   await reconcile(supabase, dossierId);
 }
@@ -114,7 +116,7 @@ export type AssocieUniqueInput = {
  * actuel — une modification ici n'est donc pas tracée champ par champ.
  * À ajouter si ce besoin de traçabilité est confirmé pour les associés.
  */
-export async function upsertAssocieUnique(supabase: SupabaseClient, dossierId: string, input: AssocieUniqueInput): Promise<void> {
+export async function upsertAssocieUnique(supabase: SupabaseClient, dossierId: string, input: AssocieUniqueInput, recompute = true): Promise<void> {
   const row = {
     dossier_id: dossierId,
     position: 0,
@@ -139,6 +141,7 @@ export async function upsertAssocieUnique(supabase: SupabaseClient, dossierId: s
     await supabase.from("associes").insert(row);
   }
 
+  if (!recompute) return;
   // La cohérence capital/associé dépend aussi de ce que représente
   // l'associé (ex. coherence_identites) : on relance les mêmes
   // recalculs que pour un changement de la source de données unique.
