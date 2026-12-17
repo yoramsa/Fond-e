@@ -3,6 +3,7 @@ import DossierView, { type DossierViewData } from "@/components/cabinet/DossierV
 import { createClient } from "@/lib/supabase/server";
 import { reconcile } from "@/lib/workflow/engine";
 import { pieceLabel } from "@/lib/questionnaire";
+import { reallyMissing } from "@/lib/workflow/view";
 import type { TaskKind, TaskStatus } from "@/lib/workflow/decisions";
 import { triggerTaskAction, validateTaskAction, setWorkflowModeAction, addPiecesAction } from "./actions";
 
@@ -86,7 +87,9 @@ export default async function DossierDetailPage({ params }: { params: Promise<Pa
       const rule = r.legal_rules as unknown as { description: string; severity: string };
       return { description: rule.description, severity: rule.severity, status: r.status, message: r.message };
     }),
-    pieces: (pieces ?? []).map((p) => ({ id: p.id, name: p.original_filename || pieceLabel(p.kind), status: p.status })),
+    pieces: (pieces ?? [])
+      .filter((p) => p.status !== "manquante" || reallyMissing(pieces ?? []).includes(p))
+      .map((p) => ({ id: p.id, name: p.original_filename || pieceLabel(p.kind), status: p.status, reason: p.quarantine_reason })),
     associes: (associes ?? []).map((a) => ({ name: `${a.prenom ?? ""} ${a.nom ?? ""}`.trim(), apport: a.apport_eur, dirigeant: a.est_dirigeant })),
     events: (events ?? []).map((e) => ({
       at: e.created_at,

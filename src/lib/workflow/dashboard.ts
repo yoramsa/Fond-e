@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { reconcile } from "./engine";
 import { needsReconcile, type TaskKind, type TaskStatus, type WorkflowMode } from "./decisions";
-import { summarizeDossier, type DashboardSummary, type TaskView } from "./view";
+import { summarizeDossier, reallyMissing, type DashboardSummary, type TaskView } from "./view";
 
 type StepRow = { id: string; dossier_id: string; status: string; workflow_step_definitions: { position: number; title: string } };
 type TaskRow = {
@@ -80,8 +80,8 @@ export async function getDashboardSummary(supabase: SupabaseClient, cabinetId: s
     graph = await loadGraph(supabase, ids);
   }
 
-  const [{ data: missing }, { data: rules }, { data: events }] = await Promise.all([
-    supabase.from("pieces").select("dossier_id").in("dossier_id", ids).eq("status", "manquante"),
+  const [{ data: pieces }, { data: rules }, { data: events }] = await Promise.all([
+    supabase.from("pieces").select("dossier_id, kind, status").in("dossier_id", ids),
     supabase.from("dossier_rule_results").select("dossier_id, legal_rules!inner(severity)").in("dossier_id", ids).eq("status", "non_conforme"),
     supabase
       .from("workflow_events")
@@ -124,7 +124,7 @@ export async function getDashboardSummary(supabase: SupabaseClient, cabinetId: s
           detail: allEvents.find((e) => e.dossier_id === d.id && e.task_code === t.workflow_task_definitions.code)?.detail ?? null,
         })
       ),
-      missingPieces: (missing ?? []).filter((p) => p.dossier_id === d.id).length,
+      missingPieces: reallyMissing((pieces ?? []).filter((p) => p.dossier_id === d.id)).length,
       blockingRules: (rules ?? []).filter(
         (r) => r.dossier_id === d.id && (r.legal_rules as unknown as { severity: string }).severity === "bloquant"
       ).length,

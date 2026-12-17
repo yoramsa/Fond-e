@@ -243,7 +243,8 @@ export async function processImport(supabase: SupabaseClient, params: ProcessImp
     const storagePath = `${cabinetId}/${dossierId}/${piece.id}/${sanitizeFilename(file.filename)}`;
     const { error: uploadError } = await supabase.storage.from("pieces").upload(storagePath, file.buffer, {
       contentType: CONTENT_TYPE_BY_REAL_TYPE[realType],
-      upsert: true,
+      // Chemin unique (identifiant de la pièce) : pas besoin d'écraser.
+      upsert: false,
     });
 
     if (uploadError) {

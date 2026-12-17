@@ -11,7 +11,7 @@ export type DossierViewData = {
   steps: StepView[];
   tasks: TaskView[];
   rules: { description: string; severity: string; status: string; message: string | null }[];
-  pieces: { id: string; name: string; status: string }[];
+  pieces: { id: string; name: string; status: string; reason?: string | null }[];
   associes: { name: string; apport: number | null; dirigeant: boolean }[];
   events: { at: string; title: string; status: string; actor: string; detail: string | null }[];
   connectors: { name: string; status: string; simulated: boolean }[];
@@ -199,6 +199,7 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
             <li key={p.id}>
               <span>{p.name}</span>
               <span className={`tag ${p.status}`}>{STATUS[p.status] ?? p.status}</span>
+              {p.reason && <small className="piece-reason">{p.reason}</small>}
             </li>
           ))}
         </ul>

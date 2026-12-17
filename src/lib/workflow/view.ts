@@ -99,3 +99,13 @@ export function waitingFor(code: string): WaitingFor | null {
   if (["t2_extraction_informations", "t2_preparation_projet_statuts", "t5_preparation_declaration_beneficiaires"].includes(code)) return "informations";
   return null;
 }
+
+/**
+ * Pièces attendues qui manquent vraiment : un contrat de domiciliation reçu
+ * vaut justificatif du siège, même si la ligne « manquante » existe encore.
+ */
+export function reallyMissing<T extends { kind: string; status: string }>(pieces: T[]): T[] {
+  const received = new Set(pieces.filter((p) => p.status === "recue").map((p) => p.kind));
+  if (received.has("contrat_domiciliation")) received.add("justificatif_siege");
+  return pieces.filter((p) => p.status === "manquante" && !received.has(p.kind));
+}

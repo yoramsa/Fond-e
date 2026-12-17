@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { needsReconcile } from "../../src/lib/workflow/decisions.ts";
-import { needOf, nextStepOf, summarizeDossier, type TaskView } from "../../src/lib/workflow/view.ts";
+import { needOf, nextStepOf, reallyMissing, summarizeDossier, type TaskView } from "../../src/lib/workflow/view.ts";
 
 const steps = [
   { id: "s1", position: 1, title: "Un", status: "bloquee" },
@@ -52,4 +52,10 @@ test("needsReconcile : rien à faire en mode assisté quand tout est déjà bloq
   assert.equal(needsReconcile({ ...snapshot, mode: "autonome" }), true);
   assert.equal(needsReconcile({ ...snapshot, steps: [{ id: "s1", status: "a_faire" }] }), true);
   assert.equal(needsReconcile({ ...snapshot, tasks: [] }), true);
+});
+
+test("reallyMissing : un contrat de domiciliation reçu couvre le justificatif du siège", () => {
+  const pieces = [{ kind: "justificatif_siege", status: "manquante" }, { kind: "contrat_domiciliation", status: "recue" }];
+  assert.equal(reallyMissing(pieces).length, 0);
+  assert.equal(reallyMissing([pieces[0]]).length, 1);
 });
