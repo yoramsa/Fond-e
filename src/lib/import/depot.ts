@@ -12,9 +12,16 @@ export async function cabinetContext(supabase: SupabaseClient) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Session expirée : reconnectez-vous.");
-  const { data: membership } = await supabase.from("cabinet_members").select("cabinet_id").eq("user_id", user.id).eq("active", true).maybeSingle();
+  const { data: membership } = await supabase
+    .from("cabinet_members")
+    .select("cabinet_id, role, cabinets(is_demo)")
+    .eq("user_id", user.id)
+    .eq("active", true)
+    .maybeSingle();
   if (!membership) throw new Error("Aucun cabinet associé à ce compte.");
-  return { userId: user.id, cabinetId: membership.cabinet_id as string };
+  const cab = membership.cabinets as unknown as { is_demo: boolean } | { is_demo: boolean }[] | null;
+  const isDemo = Boolean(Array.isArray(cab) ? cab[0]?.is_demo : cab?.is_demo);
+  return { userId: user.id, cabinetId: membership.cabinet_id as string, isDemo, isAdmin: membership.role === "admin" };
 }
 
 export function depotPrefix(cabinetId: string, dossierId: string) {

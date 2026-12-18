@@ -69,7 +69,7 @@ function NextButtons({ task, data, actions }: { task: TaskView; data: DossierVie
           </a>
         )}
         <form action={actions.validate.bind(null, task.id, true, undefined)}>
-          <SubmitButton>{yes}</SubmitButton>
+          <SubmitButton pendingText="Enregistrement…">{yes}</SubmitButton>
         </form>
         <form action={actions.validate.bind(null, task.id, false, no)}>
           <SubmitButton className="btn sm ghost">{no}</SubmitButton>
@@ -89,9 +89,10 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
   const next = nextStepOf(steps, tasks, dossier.mode);
   const nextTask = next ? tasks.find((t) => t.id === next.taskId)! : null;
   const done = ordered.filter((t) => t.status === "terminee");
-  const finished = done.length === tasks.length && tasks.length > 0;
+  const skipped = ordered.filter((t) => t.status === "non_applicable");
+  const finished = done.length + skipped.length === tasks.length && tasks.length > 0;
   const byLegalgo = done.filter((t) => t.kind !== "validation_humaine" && present(t.code).reality !== "non_disponible").slice(-4).reverse();
-  const upcoming = ordered.filter((t) => t.status !== "terminee" && t.id !== nextTask?.id).slice(0, 3);
+  const upcoming = ordered.filter((t) => t.status !== "terminee" && t.status !== "non_applicable" && t.id !== nextTask?.id).slice(0, 3);
   const simulated = done.some((t) => present(t.code).reality === "simule");
   const outside = done.filter((t) => present(t.code).reality === "non_disponible");
   const statuts = data.pieces.find((p) => p.generated);
@@ -238,7 +239,10 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
 
       <details className="fold">
         <summary>
-          Détail technique des {tasks.length} tâches <span>{done.length} passées</span>
+          Détail technique des {tasks.length} tâches{" "}
+          <span>
+            {done.length} faites{skipped.length ? ` · ${skipped.length} sans objet` : ""}
+          </span>
         </summary>
         <p className="muted small">
           « Simulé » : démarche externe non réellement effectuée. « Hors Légalgo » : pas encore pris en charge, à faire par le cabinet. « Sans objet » : ne
@@ -251,13 +255,13 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
               <summary>
                 {s.position}. {s.title}
                 <span>
-                  {stepTasks.filter((t) => t.status === "terminee").length}/{stepTasks.length}
+                  {stepTasks.filter((t) => t.status === "terminee" || t.status === "non_applicable").length}/{stepTasks.length}
                 </span>
               </summary>
               <ul className="tasks">
                 {stepTasks.map((t) => {
                   const st = statusLabel(t.code, t.status);
-                  const hint = t.status === "terminee" ? REALITY_HINT[present(t.code).reality] : "";
+                  const hint = t.status === "terminee" ? REALITY_HINT[present(t.code).reality] : t.status === "non_applicable" ? t.detail ?? REALITY_HINT.sans_objet : "";
                   return (
                     <li key={t.id}>
                       <span>{t.title}</span>

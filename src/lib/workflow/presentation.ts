@@ -63,7 +63,7 @@ const P: Record<string, Presentation> = {
   t6_suivi_instruction_greffe: { actor: "organisme", who: "Greffe", todo: "Le greffe examine le dossier.", done: "Instruction du greffe suivie.", reality: "simule" },
   t6_detection_demande_pieces: { actor: "legalgo", todo: "Légalgo surveille les demandes du greffe.", done: "Aucune demande de pièces du greffe.", reality: "simule" },
   t6_analyse_motifs_rejet: { actor: "legalgo", todo: "Légalgo analyse un éventuel rejet.", done: "Aucun rejet à analyser.", reality: "simule" },
-  t6_preparation_corrections: { actor: "cabinet", todo: "Confirmez qu'aucune correction n'est demandée par le greffe.", done: "Aucune correction demandée par le greffe.", reality: "simule" },
+  t6_preparation_corrections: { actor: "cabinet", todo: "Préparez les corrections demandées par le greffe.", done: "Aucune correction demandée par le greffe.", reality: "simule" },
   t6_nouvelle_soumission: { actor: "organisme", who: "INPI (Guichet unique)", todo: "Nouvelle soumission si nécessaire.", done: "Aucune nouvelle soumission nécessaire.", reality: "simule" },
   t7_recuperation_kbis: { actor: "organisme", who: "Greffe", todo: "Récupération du Kbis.", done: "Kbis récupéré.", reality: "simule" },
   t7_recuperation_justificatifs_be: { actor: "organisme", who: "Greffe", todo: "Récupération des justificatifs du bénéficiaire effectif.", done: "Justificatifs du bénéficiaire effectif récupérés.", reality: "simule" },
@@ -85,6 +85,7 @@ export function actorLabel(code: string): string {
 /** Libellé de statut concret pour une tâche (jamais « À faire » ou « En attente » seuls). */
 export function statusLabel(code: string, status: string): { label: string; tone: string } {
   const p = present(code);
+  if (status === "non_applicable") return { label: "Sans objet", tone: "sans_objet" };
   if (status === "terminee") return { label: REALITY_LABEL[p.reality], tone: p.reality === "reel" ? "terminee" : p.reality };
   if (status === "echec") return { label: "Erreur", tone: "echec" };
   if (status === "en_cours") return { label: "En cours", tone: "en_cours" };

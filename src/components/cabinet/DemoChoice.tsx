@@ -10,9 +10,9 @@ export default function DemoChoice({ compact = false }: { compact?: boolean }) {
       <div className="demo-grid">
         <div>
           <strong>SASU complète</strong>
-          <span>Tous les documents, sans erreur : le dossier va jusqu&apos;aux statuts.</span>
+          <span>Scan, photo, PDF, Word et Excel aux noms quelconques, sans erreur : le dossier va jusqu&apos;aux statuts.</span>
           <form action={createDemoDossierAction.bind(null, "complet")}>
-            <SubmitButton className="btn sm">Créer ce dossier</SubmitButton>
+            <SubmitButton className="btn sm" pendingText="Création du dossier…">Créer ce dossier</SubmitButton>
           </form>
           <a href="/demo/legalgo-demo-sasu-complet.zip" download>
             ou télécharger le ZIP pour l&apos;importer vous-même
@@ -20,9 +20,9 @@ export default function DemoChoice({ compact = false }: { compact?: boolean }) {
         </div>
         <div>
           <strong>SASU incomplète</strong>
-          <span>Une pièce manquante et des incohérences volontaires à résoudre.</span>
+          <span>Une pièce manquante, une photo floue illisible et des incohérences volontaires à résoudre.</span>
           <form action={createDemoDossierAction.bind(null, "incomplet")}>
-            <SubmitButton className="btn sm">Créer ce dossier</SubmitButton>
+            <SubmitButton className="btn sm" pendingText="Création du dossier…">Créer ce dossier</SubmitButton>
           </form>
           <a href="/demo/legalgo-demo-sasu-incomplet.zip" download>
             ou télécharger le ZIP pour l&apos;importer vous-même

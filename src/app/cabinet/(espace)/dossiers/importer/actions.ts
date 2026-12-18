@@ -11,9 +11,12 @@ import { cabinetContext, depotPrefix, processDepot, markDemoIfFictitious, type D
 
 export type CreateResult = { ok: true; dossierId: string; prefix: string } | { ok: false; error: string };
 
-async function createDossier(name: string, email: string, activite: string, isDemo: boolean) {
+async function createDossier(name: string, email: string, activite: string, fictitious: boolean) {
   const supabase = await createClient();
-  const { cabinetId } = await cabinetContext(supabase);
+  const { cabinetId, isDemo: demoCabinet } = await cabinetContext(supabase);
+  if (fictitious && !demoCabinet) throw new Error("Les dossiers fictifs se créent dans l'espace de démonstration.");
+  // Dans l'espace de démonstration, tout dossier est fictif et effaçable.
+  const isDemo = demoCabinet || fictitious;
   const { data, error } = await supabase
     .from("dossiers")
     .insert({
@@ -96,4 +99,26 @@ export async function resetDemoAction() {
   }
   revalidatePath("/cabinet", "layout");
   redirect("/cabinet");
+}
+
+export type InviteState = { message: string | null; error: string | null; link: string | null };
+
+/** Invite une personne dans l'espace de démonstration (réservé aux administrateurs d'un cabinet réel). */
+export async function inviteDemoAction(_prev: InviteState, formData: FormData): Promise<InviteState> {
+  const supabase = await createClient();
+  const { isAdmin, isDemo } = await cabinetContext(supabase);
+  if (!isAdmin || isDemo) return { message: null, error: "Seul un administrateur du cabinet peut inviter.", link: null };
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { message: null, error: "Adresse e-mail invalide.", link: null };
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
+  try {
+    const { inviteToDemo } = await import("@/lib/auth/demoAccess");
+    const { sent, link } = await inviteToDemo(email, String(formData.get("name") ?? "").trim(), origin);
+    return sent
+      ? { message: `Invitation envoyée à ${email}.`, error: null, link: null }
+      : { message: `L'e-mail n'a pas pu partir : transmettez vous-même ce lien personnel à ${email} (valable 24 h).`, error: null, link };
+  } catch (err) {
+    return { message: null, error: err instanceof Error ? err.message : "Invitation impossible.", link: null };
+  }
 }

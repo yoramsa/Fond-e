@@ -57,3 +57,11 @@ test("adresse personnelle, apport, nationalité de l'associé", () => {
   assert.deepEqual([r["associe.0.adresse"], r["associe.0.code_postal"], r["associe.0.ville"], r["associe.0.apport"], r["associe.0.nationalite"]], ["8 rue de Rivoli", "75004", "Paris", "5000", "Française"]);
   assert.equal(r["siege.adresse"], undefined);
 });
+
+test("carte d'identité lue par OCR (format réel)", () => {
+  const r = get("CARTE NATIONALE D'IDENTITÉ\nNom : MARTIN\nPrénom(s) : Thomas\nSexe : M\nPHOTO Nationalité : Française\nNé(e) le : 12.05.1985\nLieu de naissance : LYON (69)", "identite");
+  assert.deepEqual(
+    [r["associe.0.nom"], r["associe.0.prenom"], r["associe.0.nationalite"], r["associe.0.date_naissance"], r["associe.0.lieu_naissance"]],
+    ["Martin", "Thomas", "Française", "1985-05-12", "Lyon"]
+  );
+});

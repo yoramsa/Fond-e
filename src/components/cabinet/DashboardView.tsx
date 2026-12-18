@@ -17,7 +17,30 @@ export function needingAttention(rows: DossierRow[]) {
     .sort((a, b) => RANK[a.next!.need] - RANK[b.next!.need]);
 }
 
-function Welcome() {
+export function DemoBanner() {
+  return (
+    <p className="demo-banner" role="note">
+      <strong>Espace de démonstration</strong> Données fictives uniquement, séparées des dossiers réels. Rien n&apos;est envoyé au greffe ni à l&apos;INPI.
+    </p>
+  );
+}
+
+function Welcome({ isDemo }: { isDemo: boolean }) {
+  if (isDemo)
+    return (
+      <div className="page">
+        <DemoBanner />
+        <header className="page-head">
+          <h1>Bienvenue dans la démonstration Légalgo</h1>
+          <p>Lancez un dossier fictif en un clic : Légalgo lit les documents (PDF, scans, photos, Word, Excel), signale ce qui manque et prépare les statuts.</p>
+        </header>
+        <DemoChoice compact />
+        <p className="muted">
+          Vous avez un dossier anonymisé ?{" "}
+          <Link href="/cabinet/dossiers/importer">Importez-le ici</Link>.
+        </p>
+      </div>
+    );
   return (
     <div className="page">
       <header className="page-head">
@@ -50,14 +73,23 @@ function Welcome() {
           </Link>
         </div>
       </section>
-      <DemoChoice compact />
     </div>
   );
 }
 
-export default function DashboardView({ firstName, summary }: { firstName: string; summary: DashboardSummary }) {
+export default function DashboardView({
+  firstName,
+  summary,
+  isDemo = false,
+  isAdmin = false,
+}: {
+  firstName: string;
+  summary: DashboardSummary;
+  isDemo?: boolean;
+  isAdmin?: boolean;
+}) {
   const { rows, recent } = summary;
-  if (rows.length === 0) return <Welcome />;
+  if (rows.length === 0) return <Welcome isDemo={isDemo} />;
 
   const todo = needingAttention(rows);
   const [first, ...others] = todo;
@@ -67,6 +99,7 @@ export default function DashboardView({ firstName, summary }: { firstName: strin
 
   return (
     <div className="page">
+      {isDemo && <DemoBanner />}
       <header className="page-head">
         <h1>Bonjour {firstName}</h1>
         <p>
@@ -171,6 +204,12 @@ export default function DashboardView({ firstName, summary }: { firstName: strin
             </ul>
           </section>
 
+          {!isDemo && isAdmin && (
+            <p className="muted small">
+              <Link href="/cabinet/demonstration">Inviter quelqu&apos;un dans l&apos;espace de démonstration</Link>
+            </p>
+          )}
+          {isDemo && <DemoChoice compact />}
           {demos > 0 && (
             <section className="demo-reset">
               <h2>Démonstration</h2>
@@ -178,7 +217,7 @@ export default function DashboardView({ firstName, summary }: { firstName: strin
                 {demos} dossier{demos > 1 ? "s" : ""} fictif{demos > 1 ? "s" : ""}. Recommencer efface ces dossiers fictifs (et uniquement eux).
               </p>
               <form action={resetDemoAction}>
-                <SubmitButton className="btn sm alt">Recommencer la démonstration</SubmitButton>
+                <SubmitButton className="btn sm alt" pendingText="Effacement des dossiers fictifs…">Recommencer la démonstration</SubmitButton>
               </form>
             </section>
           )}

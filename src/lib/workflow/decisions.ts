@@ -5,12 +5,15 @@
  */
 
 export type TaskKind = "auto" | "validation_humaine" | "attente_externe";
-export type TaskStatus = "a_faire" | "en_cours" | "bloquee" | "terminee" | "echec";
+export type TaskStatus = "a_faire" | "en_cours" | "bloquee" | "terminee" | "echec" | "non_applicable";
+
+/** Une tâche close : réalisée, ou sans objet pour ce dossier (jamais confondue avec « réalisée »). */
+export const isClosed = (s: TaskStatus | undefined) => s === "terminee" || s === "non_applicable";
 export type WorkflowMode = "assiste" | "autonome";
 
 /** Une tâche est prête quand toutes ses dépendances sont "terminee". */
 export function isReady(dependsOn: string[], statusByCode: Record<string, TaskStatus | undefined>): boolean {
-  return dependsOn.every((code) => statusByCode[code] === "terminee");
+  return dependsOn.every((code) => isClosed(statusByCode[code]));
 }
 
 export type NextAction =
@@ -24,7 +27,7 @@ export type NextAction =
  * dont les dépendances ne sont pas satisfaites (le moteur filtre avant).
  */
 export function decideReadyTask(kind: TaskKind, mode: WorkflowMode, currentStatus: TaskStatus): NextAction {
-  if (currentStatus === "terminee" || currentStatus === "en_cours") return { action: "none" };
+  if (isClosed(currentStatus) || currentStatus === "en_cours") return { action: "none" };
 
   if (kind === "validation_humaine") {
     // Jamais exécutée automatiquement, quel que soit le mode : seule une
@@ -41,9 +44,9 @@ export function decideReadyTask(kind: TaskKind, mode: WorkflowMode, currentStatu
 /** Statut agrégé d'une étape à partir du statut de ses tâches. */
 export function aggregateStepStatus(taskStatuses: TaskStatus[]): "a_faire" | "en_cours" | "bloquee" | "terminee" {
   if (taskStatuses.length === 0) return "a_faire";
-  if (taskStatuses.every((s) => s === "terminee")) return "terminee";
+  if (taskStatuses.every((s) => isClosed(s))) return "terminee";
   if (taskStatuses.some((s) => s === "bloquee" || s === "echec")) return "bloquee";
-  if (taskStatuses.some((s) => s === "terminee" || s === "en_cours")) return "en_cours";
+  if (taskStatuses.some((s) => isClosed(s) || s === "en_cours")) return "en_cours";
   return "a_faire";
 }
 

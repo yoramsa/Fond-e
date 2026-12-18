@@ -7,7 +7,7 @@ export default function TaskRun({ run, label }: { run: () => Promise<{ message: 
   const [state, action] = useActionState(run, { message: null });
   return (
     <form action={action} className="task-run">
-      <SubmitButton>{label}</SubmitButton>
+      <SubmitButton pendingText="Légalgo traite cette étape…">{label}</SubmitButton>
       {state.message && (
         <p role="status" className="task-msg">
           {state.message}

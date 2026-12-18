@@ -2,7 +2,7 @@
 // (lib/workflow/decisions.ts). Purs : aucune base de données requise.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isReady, decideReadyTask, aggregateStepStatus } from "../../src/lib/workflow/decisions.ts";
+import { isReady, isClosed, decideReadyTask, aggregateStepStatus } from "../../src/lib/workflow/decisions.ts";
 
 test("isReady : vraie sans dépendance", () => {
   assert.equal(isReady([], {}), true);
@@ -70,4 +70,14 @@ test("aggregateStepStatus : a_faire quand rien n'a démarré", () => {
 
 test("aggregateStepStatus : a_faire par défaut sans tâche", () => {
   assert.equal(aggregateStepStatus([]), "a_faire");
+});
+
+test("une tâche sans objet ferme la dépendance mais n'est pas une tâche faite", () => {
+  assert.equal(isClosed("non_applicable"), true);
+  assert.equal(isClosed("terminee"), true);
+  assert.equal(isClosed("bloquee"), false);
+  assert.equal(isReady(["t6_nouvelle_soumission"], { t6_nouvelle_soumission: "non_applicable" }), true);
+  assert.equal(isReady(["t6_nouvelle_soumission"], { t6_nouvelle_soumission: "a_faire" }), false);
+  assert.equal(aggregateStepStatus(["terminee", "non_applicable"]), "terminee");
+  assert.deepEqual(decideReadyTask("auto", "autonome", "non_applicable"), { action: "none" });
 });

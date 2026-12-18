@@ -64,3 +64,30 @@ export async function setWorkflowModeAction(dossierId: string, mode: "assiste" |
   if (error) throw new Error(error.message);
   revalidatePath("/cabinet", "layout");
 }
+
+/** Lit le prochain lot de PDF / photos en attente et renvoie l'état de chaque document. */
+export async function analyseNextAction(dossierId: string) {
+  const { supabase } = await requireCabinetUser();
+  const { analyzePending, documentStates } = await import("@/lib/import/analyze");
+  const { remaining } = await analyzePending(supabase, dossierId, 6_000);
+  if (remaining === 0) {
+    const { markDemoIfFictitious } = await import("@/lib/import/depot");
+    await markDemoIfFictitious(supabase, dossierId);
+    await reconcile(supabase, dossierId);
+    revalidatePath(`/cabinet/dossiers/${dossierId}`, "layout");
+  }
+  return { remaining, docs: await documentStates(supabase, dossierId) };
+}
+
+/** Le cabinet choisit de se passer d'un document illisible. */
+export async function ignorePieceAction(dossierId: string, pieceId: string) {
+  const { supabase } = await requireCabinetUser();
+  await supabase
+    .from("pieces")
+    .update({ status: "quarantaine", quarantine_reason: "Illisible, écarté par le cabinet." })
+    .eq("id", pieceId)
+    .eq("dossier_id", dossierId)
+    .eq("status", "illisible");
+  await reconcile(supabase, dossierId);
+  revalidatePath(`/cabinet/dossiers/${dossierId}`, "layout");
+}

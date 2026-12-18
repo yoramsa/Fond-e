@@ -14,7 +14,7 @@ export const getCabinetSession = cache(async () => {
 
   const { data: member } = await supabase
     .from("cabinet_members")
-    .select("full_name, role, cabinet_id, cabinets(name)")
+    .select("full_name, role, cabinet_id, cabinets(name, is_demo)")
     .eq("user_id", user?.id ?? "")
     .maybeSingle();
 
@@ -23,5 +23,7 @@ export const getCabinetSession = cache(async () => {
     cabinetId: (member?.cabinet_id as string | undefined) ?? null,
     fullName: (member?.full_name as string | undefined) ?? "",
     cabinetName: (member as unknown as { cabinets?: { name: string } } | null)?.cabinets?.name ?? "Cabinet",
+    isDemo: Boolean((member as unknown as { cabinets?: { is_demo: boolean } } | null)?.cabinets?.is_demo),
+    isAdmin: member?.role === "admin",
   };
 });

@@ -17,8 +17,24 @@ const nextConfig: NextConfig = {
   // Le modèle Word des statuts SASU (src/lib/statutsSasu.ts) est lu avec
   // fs.readFileSync à l'exécution : un chemin dynamique, donc invisible
   // au traçage de fichiers de Next.js sans cette inclusion explicite.
+  // Lecture des documents (PDF, scans, photos) sur le serveur : ces paquets
+  // chargent des fichiers (wasm, worker, binaire natif) par des chemins
+  // dynamiques, ils restent donc hors du bundle et sont copiés tels quels.
+  serverExternalPackages: ["pdfjs-dist", "tesseract.js", "tesseract.js-core", "sharp", "@napi-rs/canvas"],
   outputFileTracingIncludes: {
     "/**": ["./src/lib/templates/**"],
+    "/cabinet/**": [
+      "./node_modules/tesseract.js/**",
+      "./node_modules/tesseract.js-core/**",
+      "./node_modules/pdfjs-dist/legacy/build/**",
+      "./node_modules/pdfjs-dist/standard_fonts/**",
+    ],
+    "/api/worker": [
+      "./node_modules/tesseract.js/**",
+      "./node_modules/tesseract.js-core/**",
+      "./node_modules/pdfjs-dist/legacy/build/**",
+      "./node_modules/pdfjs-dist/standard_fonts/**",
+    ],
   },
 };
 

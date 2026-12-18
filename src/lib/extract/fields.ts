@@ -100,12 +100,20 @@ export function extractFields(text: string, pieceKind: string): Found[] {
     if (/^associee? unique( et presidente?)?\s*:/.test(l)) add(ASSOCIE_KEYS.NOM_COMPLET, title(after(/:\s*(.+)$/) ?? ""));
     if (/cloture[^:]*:/.test(l)) add(FACT_KEYS.CLOTURE_EXERCICE, after(/:\s*(.+)$/));
 
-    if (/^nationalite\s*:/.test(l)) add(ASSOCIE_KEYS.NATIONALITE, title(after(/:\s*(.+)$/) ?? ""));
+    const nat = l.match(/(?:^|\s)nationalite\s*:\s*([a-z' -]+)/);
+    if (nat) add(ASSOCIE_KEYS.NATIONALITE, title(line.slice(line.length - nat[1].length).trim()));
     if (identity) {
-      if (/^nom( de naissance)?\s*:/.test(l)) add(ASSOCIE_KEYS.NOM, title(after(/:\s*(.+)$/) ?? ""));
-      if (/^prenoms?\s*:/.test(l)) add(ASSOCIE_KEYS.PRENOM, title(after(/:\s*(.+)$/) ?? ""));
-      if (false && /^nationalite\s*:/.test(l)) add(ASSOCIE_KEYS.NATIONALITE, title(after(/:\s*(.+)$/) ?? ""));
-      const born = line.match(/[nN][ée]\(?e?\)?\s+le\s+(\d{2})[/.-](\d{2})[/.-](\d{4})(?:\s+[àa]\s+([\p{L}' -]+?))?(?=\s+\p{Lu}{2,}\b|[.,;\n]|$)/u);
+      const field = (re: RegExp) => {
+        const m = l.match(re);
+        return m ? clean(line.slice(m.index! + m[0].length)) : null;
+      };
+      const nom = field(/(?:^|\s)nom(?: de naissance)?(?: \/ surname)?\s*:\s*/);
+      if (nom) add(ASSOCIE_KEYS.NOM, title(nom.split(/\s{2,}|\s+(?=pr[ée]nom)/i)[0]));
+      const prenom = field(/(?:^|\s)prenoms?(?:\(s\))?\s*:\s*/);
+      if (prenom) add(ASSOCIE_KEYS.PRENOM, title(prenom.split(/[,\s]+/)[0]));
+      const lieu = field(/lieu de naissance\s*:\s*/);
+      if (lieu) add(ASSOCIE_KEYS.NAISSANCE_LIEU, title(lieu.replace(/\(\s*\d+\s*\)/g, "").trim()));
+      const born = line.match(/[nN][ée]\(?e?\)?\s+le\s*:?\s*(\d{2})[/.-](\d{2})[/.-](\d{4})(?:\s+[àa]\s+([\p{L}' -]+?))?(?=\s+\p{Lu}{2,}\b|\s*\(|[.,;\n]|$)/u);
       if (born) {
         add(ASSOCIE_KEYS.NAISSANCE_DATE, `${born[3]}-${born[2]}-${born[1]}`);
         if (born[4]) add(ASSOCIE_KEYS.NAISSANCE_LIEU, title(born[4]));

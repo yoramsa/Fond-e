@@ -87,7 +87,7 @@ export default function NewDossier() {
       <h2>2. Les documents à déposer</h2>
       <p className="muted">
         Déposez ce que vous avez, même si le dossier est incomplet : Légalgo indique ensuite ce qui manque. Vous n&apos;avez rien à recopier : les informations sont
-        lues dans les fichiers Word et Excel. Les PDF et photos sont classés, mais leur contenu reste à vérifier par vous.
+        lues dans les PDF, les scans, les photos et les fichiers Word et Excel, quel que soit le nom du fichier.
       </p>
       <ul className="doc-guide">
         {SASU_DOCS.map((d) => (

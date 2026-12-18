@@ -14,15 +14,19 @@
     "test:unit": "node --experimental-strip-types --test"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.0.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
     "docxtemplater": "^3.71.1",
     "next": "16.4.4",
+    "pdfjs-dist": "^6.2.108",
     "pizzip": "^3.3.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "resend": "^6.37.0",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "sharp": "^0.35.4",
+    "tesseract.js": "^6.0.1"
   },
   "devDependencies": {
     "@types/node": "^20",

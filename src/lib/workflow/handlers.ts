@@ -12,13 +12,28 @@ import { FACT_KEYS } from "../facts/schema";
 export type HandlerOutcome =
   | { outcome: "terminee"; detail: string }
   | { outcome: "en_attente"; detail: string }
-  | { outcome: "echec"; detail: string };
+  | { outcome: "echec"; detail: string }
+  | { outcome: "non_applicable"; detail: string };
 
 export type HandlerCtx = {
   supabase: SupabaseClient;
   dossierId: string;
   cabinetId: string;
   actorId: string | null;
+};
+
+function notApplicable(note: string) {
+  return async (): Promise<HandlerOutcome> => ({ outcome: "non_applicable", detail: note });
+}
+
+/**
+ * Validations humaines qui ne s'appliquent pas à ce dossier : elles passent
+ * « sans objet » au lieu d'attendre une validation inutile du cabinet.
+ */
+export const NOT_APPLICABLE: Record<string, (ctx: HandlerCtx) => Promise<string | null>> = {
+  async t6_preparation_corrections() {
+    return "Le greffe n'a demandé aucune correction (instruction simulée).";
+  },
 };
 
 function genericAutoComplete(note: string) {
@@ -55,7 +70,18 @@ export const TASK_HANDLERS: Record<string, (ctx: HandlerCtx) => Promise<HandlerO
   async t1_collecte_classement_pieces({ supabase, dossierId }) {
     const { total, aClasser } = await countPieces(supabase, dossierId);
     if (total === 0) return { outcome: "en_attente", detail: "Aucune pièce à classer." };
-    if (aClasser > 0) return { outcome: "en_attente", detail: `${aClasser} pièce(s) encore en attente de classification.` };
+    const { data: toRead } = await supabase
+      .from("pieces")
+      .select("id, document_text_extracts(piece_id)")
+      .eq("dossier_id", dossierId)
+      .eq("ocr_requis", true)
+      .not("status", "in", "(quarantaine,doublon)");
+    const reading = (toRead ?? []).filter((p) => {
+      const raw = p.document_text_extracts as unknown;
+      return !(Array.isArray(raw) ? raw.length : raw);
+    }).length;
+    if (reading > 0) return { outcome: "en_attente", detail: `Lecture de ${reading} document(s) PDF ou photo en cours.` };
+    if (aClasser > 0) return { outcome: "en_attente", detail: `${aClasser} document(s) dont le type n'a pas été reconnu : à préciser par le cabinet.` };
     return { outcome: "terminee", detail: `${total} pièce(s) classée(s).` };
   },
 
@@ -174,9 +200,7 @@ export const TASK_HANDLERS: Record<string, (ctx: HandlerCtx) => Promise<HandlerO
     return { outcome: "terminee", detail: "Projet de statuts généré à partir de la source de données unique." };
   },
 
-  t2_preparation_actes_complementaires: genericAutoComplete(
-    "Aucun acte complémentaire requis pour une SASU à associé unique sans activité réglementée (périmètre initial) — à étendre pour les autres formes/situations."
-  ),
+  t2_preparation_actes_complementaires: notApplicable("SASU à associé unique sans activité réglementée : aucun acte complémentaire."),
 
   t4_mise_au_net_statuts: genericAutoComplete(
     "Statuts définitifs = projet de statuts de l'étape 2 (aucune modification manuelle enregistrée cette phase)."
@@ -215,7 +239,8 @@ export const TASK_HANDLERS: Record<string, (ctx: HandlerCtx) => Promise<HandlerO
   },
 
   t6_detection_demande_pieces: genericAutoComplete("Aucune demande de pièces du greffe à détecter (connecteur simulé)."),
-  t6_analyse_motifs_rejet: genericAutoComplete("Aucun motif de rejet à analyser (connecteur simulé)."),
+  t6_analyse_motifs_rejet: notApplicable("Aucun rejet du greffe : rien à analyser (instruction simulée)."),
+  t6_nouvelle_soumission: notApplicable("Aucune correction demandée : pas de nouvelle soumission (instruction simulée)."),
 
   t7_recuperation_justificatifs_be: genericAutoComplete("Justificatifs bénéficiaires effectifs récupérés (connecteur simulé)."),
   t7_livraison_documents: genericAutoComplete("Documents définitifs disponibles livrés au cabinet."),

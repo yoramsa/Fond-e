@@ -6,19 +6,19 @@ export const SASU_DOCS: DocGuide[] = [
     title: "Pièce d'identité de l'associé",
     why: "Carte d'identité ou passeport en cours de validité.",
     read: "Nom, prénom, date et lieu de naissance, nationalité.",
-    example: "/demo/exemples/piece-identite.docx",
+    example: "/demo/exemples/piece-identite-scan.pdf",
   },
   {
     title: "Fiche client ou instructions du client",
     why: "Le document où le client décrit son projet.",
     read: "Nom de la société, activité, adresse personnelle, apport.",
-    example: "/demo/exemples/fiche-client.docx",
+    example: "/demo/exemples/fiche-client.pdf",
   },
   {
     title: "Justificatif du siège",
     why: "Contrat de domiciliation, bail ou justificatif de domicile si le siège est chez le dirigeant.",
     read: "Adresse du siège.",
-    example: "/demo/exemples/contrat-domiciliation.docx",
+    example: "/demo/exemples/contrat-domiciliation-photo.jpg",
   },
   {
     title: "Répartition du capital",
@@ -30,7 +30,7 @@ export const SASU_DOCS: DocGuide[] = [
     title: "Attestation de dépôt des fonds",
     why: "Remise par la banque une fois le capital déposé.",
     read: "Montant déposé.",
-    example: "/demo/exemples/attestation-depot-capital.docx",
+    example: "/demo/exemples/attestation-depot-capital.pdf",
     optional: true,
   },
 ];

@@ -255,7 +255,8 @@ export async function processImport(supabase: SupabaseClient, params: ProcessImp
 
     await supabase.from("pieces").update({ storage_path: storagePath, content_type: CONTENT_TYPE_BY_REAL_TYPE[realType] }).eq("id", piece.id);
 
-    if (extracted.text !== null || extracted.method === "ocr_non_disponible") {
+    // PDF et images : le texte est lu ensuite par analyzePending (OCR), hors de cette requête.
+    if (extracted.text !== null) {
       await supabase.from("document_text_extracts").insert({ piece_id: piece.id, extracted_text: extracted.text, extraction_method: extracted.method });
     }
 
@@ -264,8 +265,9 @@ export async function processImport(supabase: SupabaseClient, params: ProcessImp
       pieceId: piece.id,
       status,
       kind: resolvedKind,
-      detail:
-        status === "recue"
+      detail: extracted.method === "ocr_non_disponible"
+        ? "En attente de lecture (PDF ou image)."
+        : status === "recue"
           ? `Classé automatiquement : ${resolvedKind} (confiance ${Math.round(classification.confidence * 100)}%).`
           : `Classification incertaine (${resolvedKind}, confiance ${Math.round(classification.confidence * 100)}%) — à confirmer manuellement.`,
     });
