@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { NEED_LABEL, type DashboardSummary, type DossierRow } from "@/lib/workflow/view";
+import type { DashboardSummary, DossierRow } from "@/lib/workflow/view";
+import { present, actorLabel } from "@/lib/workflow/presentation";
+import { resetDemoAction } from "@/app/cabinet/(espace)/dossiers/importer/actions";
+import DemoChoice from "./DemoChoice";
+import SubmitButton from "./SubmitButton";
 import Progress from "./Progress";
 
 const time = (iso: string) =>
@@ -8,49 +12,91 @@ const time = (iso: string) =>
 const RANK = { echec: 0, valider: 1, debloquer: 2, lancer: 3 };
 
 export function needingAttention(rows: DossierRow[]) {
-  return rows.filter((r) => !r.done && r.next).sort((a, b) => RANK[a.next!.need] - RANK[b.next!.need]);
+  return rows
+    .filter((r) => !r.done && r.next && (r.next.need === "echec" || present(r.next.code).actor === "cabinet"))
+    .sort((a, b) => RANK[a.next!.need] - RANK[b.next!.need]);
+}
+
+function Welcome() {
+  return (
+    <div className="page">
+      <header className="page-head">
+        <h1>Bienvenue sur Légalgo</h1>
+        <p>Légalgo prépare les formalités de création de société de vos clients, du dépôt des documents jusqu&apos;aux statuts.</p>
+      </header>
+      <ol className="how">
+        <li>
+          <b>1</b>
+          <strong>Vous déposez les documents du client</strong>
+          <span>Pièce d&apos;identité, justificatif du siège, informations sur le capital… même incomplets.</span>
+        </li>
+        <li>
+          <b>2</b>
+          <strong>Légalgo les lit et vérifie le dossier</strong>
+          <span>Il trouve les informations, signale ce qui manque et ce qui ne concorde pas.</span>
+        </li>
+        <li>
+          <b>3</b>
+          <strong>Vous validez, Légalgo prépare les actes</strong>
+          <span>Il vous sollicite seulement quand une décision vous revient.</span>
+        </li>
+      </ol>
+      <section className="hero-next">
+        <h2>Par où commencer ?</h2>
+        <p>Créez un dossier avec les documents d&apos;un client, ou découvrez Légalgo avec un dossier fictif.</p>
+        <div className="hero-buttons">
+          <Link className="btn yellow" href="/cabinet/dossiers/importer">
+            Créer un premier dossier
+          </Link>
+        </div>
+      </section>
+      <DemoChoice compact />
+    </div>
+  );
 }
 
 export default function DashboardView({ firstName, summary }: { firstName: string; summary: DashboardSummary }) {
   const { rows, recent } = summary;
+  if (rows.length === 0) return <Welcome />;
+
   const todo = needingAttention(rows);
   const [first, ...others] = todo;
-  const running = rows.filter((r) => r.running);
+  const waiting = rows.filter((r) => !r.done && r.next && !todo.includes(r));
   const active = rows.filter((r) => !r.done).length;
+  const demos = rows.filter((r) => r.demo).length;
 
   return (
     <div className="page">
       <header className="page-head">
         <h1>Bonjour {firstName}</h1>
         <p>
-          {active} dossier{active > 1 ? "s" : ""} en cours · {todo.length} à traiter
+          {active} dossier{active > 1 ? "s" : ""} en cours · {todo.length} attend{todo.length > 1 ? "ent" : ""} votre intervention
         </p>
       </header>
 
       {first ? (
         <section className="hero-next" aria-labelledby="next-title">
-          <p className="kicker">Prochaine action · {first.name}</p>
-          <h2 id="next-title">{first.next!.title}</h2>
-          <p>{first.next!.detail && first.next!.need !== "valider" ? first.next!.detail : NEED_LABEL[first.next!.need]}</p>
+          <p className="kicker">À vous · {first.name}</p>
+          <h2 id="next-title">{present(first.next!.code).todo}</h2>
           <Link className="btn yellow" href={`/cabinet/dossiers/${first.id}`}>
-            Traiter ce dossier
+            Ouvrir le dossier
           </Link>
         </section>
       ) : (
         <section className="hero-next">
-          <h2>{rows.length === 0 ? "Aucun dossier pour l'instant" : "Rien n'attend votre intervention"}</h2>
-          <p>{rows.length === 0 ? "Importez les pièces d'un client pour démarrer." : "Vos dossiers sont à jour."}</p>
+          <h2>Rien n&apos;attend votre intervention</h2>
+          <p>Légalgo continue seul sur vos dossiers, même quand vous n&apos;êtes pas connecté.</p>
           <Link className="btn yellow" href="/cabinet/dossiers/importer">
-            Importer un dossier
+            Nouveau dossier
           </Link>
         </section>
       )}
 
       <div className="columns">
         <section aria-labelledby="todo-title">
-          <h2 id="todo-title">Ensuite, besoin de vous</h2>
+          <h2 id="todo-title">Ensuite, à vous</h2>
           {others.length === 0 ? (
-            <p className="muted">Aucun autre dossier à traiter.</p>
+            <p className="muted">Aucun autre dossier ne vous attend.</p>
           ) : (
             <ul className="rows">
               {others.slice(0, 6).map((r) => (
@@ -58,46 +104,44 @@ export default function DashboardView({ firstName, summary }: { firstName: strin
                   <Link href={`/cabinet/dossiers/${r.id}`} className="row">
                     <span className="row-main">
                       <strong>{r.name}</strong>
-                      <span>{r.next!.title}</span>
+                      <span>{present(r.next!.code).todo}</span>
                     </span>
-                    <span className={`tag ${r.next!.need}`}>{NEED_LABEL[r.next!.need]}</span>
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-          {others.length > 6 && <Link href="/cabinet/dossiers" className="more">Voir les {todo.length} dossiers à traiter</Link>}
+
+          <h2>Attend quelqu&apos;un d&apos;autre</h2>
+          {waiting.length === 0 ? (
+            <p className="muted">Aucun dossier en attente du client ou d&apos;un organisme.</p>
+          ) : (
+            <ul className="rows">
+              {waiting.slice(0, 6).map((r) => (
+                <li key={r.id}>
+                  <Link href={`/cabinet/dossiers/${r.id}`} className="row">
+                    <span className="row-main">
+                      <strong>{r.name}</strong>
+                      <span>{present(r.next!.code).todo}</span>
+                    </span>
+                    <span className="tag a_faire">{actorLabel(r.next!.code)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <div className="stack">
-          <section aria-labelledby="now-title">
-            <h2 id="now-title">En ce moment</h2>
-            {running.length === 0 ? (
-              <p className="muted">Aucun traitement en cours. Légalgo avance les dossiers autonomes à l&apos;ouverture de l&apos;espace.</p>
-            ) : (
-              <ul className="rows">
-                {running.map((r) => (
-                  <li key={r.id} className="row">
-                    <span className="row-main">
-                      <strong>{r.name}</strong>
-                      <span>{r.running}</span>
-                    </span>
-                    <Progress current={r.stepPosition} count={r.stepCount} done={r.done} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
           <section aria-labelledby="done-title">
-            <h2 id="done-title">Déjà réalisé</h2>
+            <h2 id="done-title">Ce que Légalgo a fait récemment</h2>
             {recent.length === 0 ? (
-              <p className="muted">Aucune tâche terminée pour l&apos;instant.</p>
+              <p className="muted">Rien pour l&apos;instant.</p>
             ) : (
               <ul className="done-list">
                 {recent.map((w, i) => (
                   <li key={i}>
-                    <Link href={`/cabinet/dossiers/${w.dossierId}`}>{w.title}</Link>
+                    <Link href={`/cabinet/dossiers/${w.dossierId}`}>{present(w.code).done}</Link>
                     <span>
                       {w.dossierName} · {w.byLegalgo ? "Légalgo" : "vous"} · {time(w.at)}
                     </span>
@@ -105,7 +149,39 @@ export default function DashboardView({ firstName, summary }: { firstName: strin
                 ))}
               </ul>
             )}
+            <p className="muted small">Les dossiers en mode autonome avancent seuls, même quand personne n&apos;est connecté (vérification chaque minute).</p>
           </section>
+
+          <section aria-labelledby="progress-title">
+            <h2 id="progress-title">Vos dossiers</h2>
+            <ul className="rows">
+              {rows.slice(0, 6).map((r) => (
+                <li key={r.id}>
+                  <Link href={`/cabinet/dossiers/${r.id}`} className="row">
+                    <span className="row-main">
+                      <strong>
+                        {r.name} {r.demo && <span className="badge-demo">Démo</span>}
+                      </strong>
+                      <span>{r.done ? "Préparation terminée" : `Étape ${r.stepPosition} sur ${r.stepCount} · ${r.stepTitle}`}</span>
+                    </span>
+                    <Progress current={r.stepPosition} count={r.stepCount} done={r.done} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {demos > 0 && (
+            <section className="demo-reset">
+              <h2>Démonstration</h2>
+              <p className="muted">
+                {demos} dossier{demos > 1 ? "s" : ""} fictif{demos > 1 ? "s" : ""}. Recommencer efface ces dossiers fictifs (et uniquement eux).
+              </p>
+              <form action={resetDemoAction}>
+                <SubmitButton className="btn sm alt">Recommencer la démonstration</SubmitButton>
+              </form>
+            </section>
+          )}
         </div>
       </div>
     </div>

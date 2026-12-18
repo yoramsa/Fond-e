@@ -2,19 +2,24 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { NEED_LABEL, type DossierRow } from "@/lib/workflow/view";
+import type { DossierRow } from "@/lib/workflow/view";
+import { present, actorLabel } from "@/lib/workflow/presentation";
 import Progress from "./Progress";
 
 const FILTERS = [
   { id: "tous", label: "Tous", test: () => true },
-  { id: "a-traiter", label: "À traiter", test: (r: DossierRow) => !r.done && r.next !== null },
+  { id: "a-traiter", label: "À vous", test: (r: DossierRow) => !r.done && r.next !== null && present(r.next.code).actor === "cabinet" },
   { id: "termines", label: "Terminés", test: (r: DossierRow) => r.done },
 ] as const;
 
 function Status({ row }: { row: DossierRow }) {
-  if (row.done) return <span className="tag done">Terminé</span>;
-  if (row.next) return <span className={`tag ${row.next.need}`}>{NEED_LABEL[row.next.need]}</span>;
-  return <span className="tag">En cours</span>;
+  if (row.done) return <span className="tag done">Préparation terminée</span>;
+  if (row.next?.need === "echec") return <span className="tag echec">Erreur</span>;
+  if (row.next) {
+    const mine = present(row.next.code).actor === "cabinet";
+    return <span className={`tag ${mine ? "valider" : "a_faire"}`}>{mine ? "À vous" : `Attend : ${actorLabel(row.next.code)}`}</span>;
+  }
+  return <span className="tag en_cours">Légalgo y travaille</span>;
 }
 
 export default function DossierList({ rows, initialFilter, initialId }: { rows: DossierRow[]; initialFilter?: string; initialId?: string }) {
@@ -80,20 +85,20 @@ export default function DossierList({ rows, initialFilter, initialId }: { rows: 
               </p>
               <Progress current={selected.stepPosition} count={selected.stepCount} done={selected.done} />
               <p>
-                <strong>{selected.done ? "Dossier terminé" : selected.stepTitle}</strong>
+                <strong>{selected.done ? "Préparation terminée" : selected.stepTitle}</strong>
               </p>
               {selected.next && (
                 <div className="peek-next">
-                  <span className="kicker">Prochaine action</span>
-                  <strong>{selected.next.title}</strong>
-                  {selected.next.detail && <span>{selected.next.detail}</span>}
+                  <span className="kicker">À faire maintenant</span>
+                  <strong>{present(selected.next.code).todo}</strong>
+                  <span>{actorLabel(selected.next.code)}</span>
                 </div>
               )}
               {(selected.blockingRules > 0 || selected.missingPieces > 0) && (
                 <p className="alert">
                   {[
-                    selected.blockingRules > 0 && `${selected.blockingRules} anomalie(s) bloquante(s)`,
-                    selected.missingPieces > 0 && `${selected.missingPieces} pièce(s) manquante(s)`,
+                    selected.blockingRules > 0 && `${selected.blockingRules} point(s) bloquant(s)`,
+                    selected.missingPieces > 0 && `${selected.missingPieces} document(s) manquant(s)`,
                   ]
                     .filter(Boolean)
                     .join(" · ")}

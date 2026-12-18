@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { runTask, completeHumanValidation, reconcile } from "@/lib/workflow/engine";
-import { processImport } from "@/lib/import/processImport";
+import { cabinetContext, depotPrefix, processDepot, type DepotFile } from "@/lib/import/depot";
 
 async function requireCabinetUser() {
   const supabase = await createClient();
@@ -28,29 +28,25 @@ export async function triggerTaskAction(dossierId: string, dossierTaskId: string
       .maybeSingle();
     message = `${status === "echec" ? "Échec" : "Toujours en attente"} : ${data?.detail ?? "raison non précisée."}`;
   }
-  revalidatePath(`/cabinet/dossiers/${dossierId}`);
+  revalidatePath("/cabinet", "layout");
   return { message };
 }
 
-export async function addPiecesAction(dossierId: string, formData: FormData): Promise<{ message: string; ok: boolean }> {
-  const { supabase, userId } = await requireCabinetUser();
-  const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
-  if (files.length === 0) return { ok: false, message: "Choisissez au moins un fichier." };
-  const { data: dossier } = await supabase.from("dossiers").select("cabinet_id").eq("id", dossierId).maybeSingle();
-  if (!dossier) return { ok: false, message: "Dossier introuvable." };
+export async function depotPrefixAction(dossierId: string): Promise<string> {
+  const supabase = await createClient();
+  const { cabinetId } = await cabinetContext(supabase);
+  const { data } = await supabase.from("dossiers").select("id").eq("id", dossierId).eq("cabinet_id", cabinetId).maybeSingle();
+  if (!data) throw new Error("Dossier introuvable.");
+  return depotPrefix(cabinetId, dossierId);
+}
+
+export async function addDepotAction(dossierId: string, files: DepotFile[]): Promise<{ ok: boolean; message: string }> {
   try {
-    const inputs = await Promise.all(files.map(async (f) => ({ filename: f.name, buffer: Buffer.from(await f.arrayBuffer()) })));
-    const result = await processImport(supabase, {
-      dossierId,
-      cabinetId: dossier.cabinet_id as string,
-      actorId: userId,
-      files: inputs,
-      source: "upload_direct",
-    });
-    await reconcile(supabase, dossierId);
-    revalidatePath(`/cabinet/dossiers/${dossierId}`);
+    const supabase = await createClient();
+    const result = await processDepot(supabase, dossierId, files);
+    revalidatePath("/cabinet", "layout");
     const received = result.results.filter((r) => r.status === "recue").length;
-    return { ok: true, message: `${result.results.length} fichier(s) importé(s), dont ${received} classé(s) automatiquement.` };
+    return { ok: true, message: `${result.results.length} fichier(s) ajouté(s), dont ${received} reconnu(s).` };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "Échec de l'import." };
   }
@@ -59,12 +55,12 @@ export async function addPiecesAction(dossierId: string, formData: FormData): Pr
 export async function validateTaskAction(dossierId: string, dossierTaskId: string, approved: boolean, note?: string) {
   const { supabase, userId } = await requireCabinetUser();
   await completeHumanValidation(supabase, dossierId, dossierTaskId, userId, approved, note);
-  revalidatePath(`/cabinet/dossiers/${dossierId}`);
+  revalidatePath("/cabinet", "layout");
 }
 
 export async function setWorkflowModeAction(dossierId: string, mode: "assiste" | "autonome") {
   const { supabase } = await requireCabinetUser();
   const { error } = await supabase.from("dossiers").update({ workflow_mode: mode }).eq("id", dossierId);
   if (error) throw new Error(error.message);
-  revalidatePath(`/cabinet/dossiers/${dossierId}`);
+  revalidatePath("/cabinet", "layout");
 }

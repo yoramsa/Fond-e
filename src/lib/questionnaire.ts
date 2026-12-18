@@ -157,6 +157,16 @@ const KNOWN_PIECE_LABELS: Record<string, string> = {
   kbis: "Extrait Kbis de moins de 3 mois",
   identite_dirigeant: "Pièce d'identité du dirigeant",
   statuts: "Statuts à jour",
+  identite: "Pièce d'identité",
+  justificatif_domicile: "Justificatif de domicile",
+  contrat_domiciliation: "Contrat de domiciliation (siège)",
+  fiche_client: "Fiche client",
+  instructions_client: "Instructions du client",
+  document_bancaire: "Document bancaire",
+  tableau_capital: "Répartition du capital",
+  attestation_depot_capital: "Attestation de dépôt des fonds",
+  a_classer: "Type non reconnu",
+  projet_statuts: "Projet de statuts (préparé par Légalgo)",
 };
 
 /** Libellé lisible pour une pièce déjà enregistrée en base (colonne `kind`). */

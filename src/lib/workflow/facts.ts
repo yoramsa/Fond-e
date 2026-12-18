@@ -39,6 +39,14 @@ async function upsertDossierFact(
 
   if (existing) {
     if (existing.raw_value === trimmed && existing.validation_status === "valide") return;
+    if (existing.raw_value === trimmed) {
+      // Valeur lue dans une pièce, confirmée telle quelle : on garde sa source.
+      await supabase
+        .from("dossier_facts")
+        .update({ validation_status: "valide", validated_by: actorId, validated_at: new Date().toISOString() })
+        .eq("id", existing.id);
+      return;
+    }
     const admin = createAdminClient();
     await admin.from("dossier_fact_history").insert({
       dossier_fact_id: existing.id,

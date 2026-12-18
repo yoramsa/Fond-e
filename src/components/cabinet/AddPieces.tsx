@@ -1,24 +1,53 @@
 "use client";
 
-import { useActionState } from "react";
-import SubmitButton from "./SubmitButton";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ACCEPT, checkFiles, useDirectUpload } from "./useDirectUpload";
 
-type State = { message: string; ok: boolean } | null;
+type Actions = {
+  prefix: () => Promise<string>;
+  add: (files: { path: string; name: string }[]) => Promise<{ ok: boolean; message: string }>;
+};
 
-export default function AddPieces({ add }: { add: (formData: FormData) => Promise<{ message: string; ok: boolean }> }) {
-  const [state, action] = useActionState<State, FormData>((_previous, formData) => add(formData), null);
+/** Ajout de documents à un dossier existant, envoyés directement au stockage privé. */
+export default function AddPieces({ actions, label = "Ajouter des documents" }: { actions: Actions; label?: string }) {
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [state, setState] = useState<{ ok: boolean; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { progress, upload } = useDirectUpload();
+
+  async function send(list: FileList | null) {
+    const files = list ? Array.from(list) : [];
+    if (!files.length) return;
+    const problem = checkFiles(files);
+    if (problem) return setState({ ok: false, message: problem });
+    setBusy(true);
+    setState(null);
+    try {
+      const sent = await upload(await actions.prefix(), files);
+      const result = await actions.add(sent);
+      setState(result);
+      router.refresh();
+    } catch (err) {
+      setState({ ok: false, message: err instanceof Error ? err.message : "Échec de l'envoi." });
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
   return (
-    <form action={action} className="add-pieces">
-      <label>
-        Ajouter des pièces <span>PDF, JPG, PNG, DOCX, XLSX ou ZIP, 4 Mo au total</span>
-        <input type="file" name="files" multiple required accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx,.zip" />
-      </label>
-      <SubmitButton>Importer</SubmitButton>
+    <div className="add-pieces">
+      <button type="button" className="btn sm alt" disabled={busy} onClick={() => input.current?.click()}>
+        {busy ? (progress && progress.done < progress.total ? `Envoi ${progress.done + 1}/${progress.total}…` : "Analyse…") : label}
+      </button>
+      <input ref={input} type="file" multiple accept={ACCEPT} hidden onChange={(e) => send(e.target.files)} />
       {state && (
         <p role="status" className={state.ok ? "task-msg" : "task-msg ko"}>
           {state.message}
         </p>
       )}
-    </form>
+    </div>
   );
 }

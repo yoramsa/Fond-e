@@ -50,7 +50,7 @@ function groupBy<T extends { dossier_id: string }>(rows: T[]) {
 export async function getDashboardSummary(supabase: SupabaseClient, cabinetId: string): Promise<DashboardSummary> {
   const { data: dossiers } = await supabase
     .from("dossiers")
-    .select("id, ref, societe_nom, forme, client_email, workflow_mode, submitted_at")
+    .select("id, ref, societe_nom, forme, client_email, workflow_mode, submitted_at, is_demo")
     .eq("cabinet_id", cabinetId)
     .not("submitted_at", "is", null)
     .order("created_at", { ascending: false });
@@ -101,10 +101,11 @@ export async function getDashboardSummary(supabase: SupabaseClient, cabinetId: s
       dossier: {
         id: d.id,
         ref: d.ref,
-        name: d.societe_nom || d.ref,
+        name: d.societe_nom || "Nouveau dossier",
         forme: d.forme,
         client: d.client_email,
         mode: d.workflow_mode as WorkflowMode,
+        demo: d.is_demo,
       },
       steps: (freshSteps.get(d.id) ?? []).map((s) => ({
         id: s.id,
@@ -138,6 +139,7 @@ export async function getDashboardSummary(supabase: SupabaseClient, cabinetId: s
     .map((e) => ({
       dossierId: e.dossier_id,
       dossierName: nameById.get(e.dossier_id) ?? "",
+      code: e.task_code,
       title: titleByCode.get(e.task_code) ?? e.task_code,
       byLegalgo: e.actor !== "user",
       at: e.created_at,

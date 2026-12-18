@@ -51,3 +51,9 @@ test("texte lu d'un seul bloc (anciens imports) et mention parasite", () => {
   assert.equal(fiche["societe.nom"], "DEMO Horizon");
   assert.equal(fiche["associe.0.nom_complet"], "Thomas Martin");
 });
+
+test("adresse personnelle, apport, nationalité de l'associé", () => {
+  const r = get("Associé unique : Thomas Martin\nDomicile : 8 rue de Rivoli, 75004 Paris\nNationalité : française\nApport en numéraire : 5 000 euros", "fiche_client");
+  assert.deepEqual([r["associe.0.adresse"], r["associe.0.code_postal"], r["associe.0.ville"], r["associe.0.apport"], r["associe.0.nationalite"]], ["8 rue de Rivoli", "75004", "Paris", "5000", "Française"]);
+  assert.equal(r["siege.adresse"], undefined);
+});

@@ -15,7 +15,7 @@ export type TaskView = {
 /** Ce que le cabinet doit faire sur une tâche arrêtée. */
 export type Need = "echec" | "valider" | "lancer" | "debloquer";
 
-export type NextStep = { taskId: string; title: string; kind: TaskKind; need: Need; detail: string | null };
+export type NextStep = { taskId: string; code: string; title: string; kind: TaskKind; need: Need; detail: string | null };
 
 export type DossierRow = {
   id: string;
@@ -24,6 +24,7 @@ export type DossierRow = {
   forme: string | null;
   client: string | null;
   mode: WorkflowMode;
+  demo?: boolean;
   done: boolean;
   stepPosition: number | null;
   stepTitle: string | null;
@@ -34,7 +35,7 @@ export type DossierRow = {
   blockingRules: number;
 };
 
-export type RecentWork = { dossierId: string; dossierName: string; title: string; byLegalgo: boolean; at: string };
+export type RecentWork = { dossierId: string; dossierName: string; code: string; title: string; byLegalgo: boolean; at: string };
 export type DashboardSummary = { rows: DossierRow[]; recent: RecentWork[] };
 
 export const NEED_LABEL: Record<Need, string> = {
@@ -66,11 +67,11 @@ export function nextStepOf(steps: StepView[], tasks: TaskView[], mode: WorkflowM
     .filter((c): c is { t: TaskView; need: Need } => c.need !== null)
     .sort((a, b) => NEED_RANK[a.need] - NEED_RANK[b.need]);
   const first = candidates[0];
-  return first ? { taskId: first.t.id, title: first.t.title, kind: first.t.kind, need: first.need, detail: first.t.detail } : null;
+  return first ? { taskId: first.t.id, code: first.t.code, title: first.t.title, kind: first.t.kind, need: first.need, detail: first.t.detail } : null;
 }
 
 export function summarizeDossier(input: {
-  dossier: Pick<DossierRow, "id" | "ref" | "name" | "forme" | "client" | "mode">;
+  dossier: Pick<DossierRow, "id" | "ref" | "name" | "forme" | "client" | "mode" | "demo">;
   steps: StepView[];
   tasks: TaskView[];
   missingPieces: number;
@@ -106,6 +107,22 @@ export function waitingFor(code: string): WaitingFor | null {
  */
 export function reallyMissing<T extends { kind: string; status: string }>(pieces: T[]): T[] {
   const received = new Set(pieces.filter((p) => p.status === "recue").map((p) => p.kind));
-  if (received.has("contrat_domiciliation")) received.add("justificatif_siege");
+  if (received.has("contrat_domiciliation") || received.has("justificatif_domicile")) received.add("justificatif_siege");
+  if ([...received].some((k) => k.startsWith("identite"))) received.add("identite_associe_0");
   return pieces.filter((p) => p.status === "manquante" && !received.has(p.kind));
+}
+
+export type MissingDoc = { title: string; why: string; blocking: boolean };
+
+/** Documents indispensables à une création de SASU qui n'ont pas encore été reçus. */
+export function missingDocuments(pieces: { kind: string; status: string }[]): MissingDoc[] {
+  const ok = new Set(pieces.filter((p) => p.status === "recue").map((p) => p.kind));
+  const out: MissingDoc[] = [];
+  if (![...ok].some((k) => k.startsWith("identite")))
+    out.push({ title: "Pièce d'identité de l'associé", why: "Nécessaire pour identifier l'associé et le président.", blocking: true });
+  if (!ok.has("contrat_domiciliation") && !ok.has("justificatif_domicile") && !ok.has("justificatif_siege"))
+    out.push({ title: "Justificatif du siège", why: "Contrat de domiciliation, bail ou justificatif de domicile du dirigeant.", blocking: true });
+  if (!ok.has("attestation_depot_capital"))
+    out.push({ title: "Attestation de dépôt des fonds", why: "Remise par la banque : Légalgo en a besoin avant de rédiger les statuts.", blocking: true });
+  return out;
 }

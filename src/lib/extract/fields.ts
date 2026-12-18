@@ -20,6 +20,10 @@ export const ASSOCIE_KEYS = {
   NAISSANCE_LIEU: "associe.0.lieu_naissance",
   NATIONALITE: "associe.0.nationalite",
   NOM_COMPLET: "associe.0.nom_complet",
+  ADRESSE: "associe.0.adresse",
+  CODE_POSTAL: "associe.0.code_postal",
+  VILLE: "associe.0.ville",
+  APPORT: "associe.0.apport",
 } as const;
 
 export type Found = { key: string; value: string };
@@ -47,7 +51,7 @@ export function extractFields(text: string, pieceKind: string): Found[] {
   const identity = pieceKind.startsWith("identite");
 
   // Les intitulés connus commencent une nouvelle ligne, même si le texte a été lu d'un seul bloc.
-  const LABELS = /\s+(?=(?:nom|pr[ée]noms?|nationalit[ée]|soci[ée]t[ée]|d[ée]nomination(?: sociale)?|activit[ée]|objet social|pr[ée]sident|associ[ée] unique|capital social|nombre d.actions|valeur nominale|cl[ôo]ture|n[ée]\(?e?\)? le)(?!\p{L})[^:\n]{0,30}[:\d])/iu;
+  const LABELS = /\s+(?=(?:nom|pr[ée]noms?|nationalit[ée]|apport|domicile|demeurant|soci[ée]t[ée]|d[ée]nomination(?: sociale)?|activit[ée]|objet social|pr[ée]sidente?|associ[ée]e? unique|capital social|nombre d.actions|valeur nominale|cl[ôo]ture|n[ée]\(?e?\)? le)(?!\p{L})[^:\n]{0,30}[:\d])/iu;
   const lines = text.split("\n").flatMap((l) => l.split(LABELS)).flatMap((l) => l.split(/(?<=\.)\s+(?=\p{Lu}[\p{L}' ]{1,40}\s*:)/u));
   for (const line of lines) {
     const l = fold(line);
@@ -59,7 +63,14 @@ export function extractFields(text: string, pieceKind: string): Found[] {
     if (/^(societe|denomination( sociale)?)\s*:/.test(l)) add(FACT_KEYS.SOCIETE_NOM, after(/:\s*(.+)$/));
     if (/^(activite|objet social)\s*:/.test(l)) add(FACT_KEYS.SOCIETE_ACTIVITE, after(/:\s*(.+)$/));
 
-    if (/siege|domiciliation/.test(l)) {
+    if (/demeurant|^domicile\s*:|adresse personnelle/.test(l)) {
+      const m = line.match(ADDRESS);
+      if (m) {
+        add(ASSOCIE_KEYS.ADRESSE, clean(m[1]));
+        add(ASSOCIE_KEYS.CODE_POSTAL, m[2]);
+        add(ASSOCIE_KEYS.VILLE, title(m[3]));
+      }
+    } else if (/siege|domiciliation/.test(l)) {
       const m = line.match(ADDRESS);
       if (m) {
         add(FACT_KEYS.SIEGE_ADRESSE, clean(m[1]));
@@ -76,19 +87,24 @@ export function extractFields(text: string, pieceKind: string): Found[] {
       const m = line.match(MONEY);
       if (m) add(FACT_KEYS.CAPITAL_LIBERE, amount(m[1]));
     }
+    if (/^apport[^:]*:/.test(l)) {
+      const m = line.match(MONEY);
+      if (m) add(ASSOCIE_KEYS.APPORT, amount(m[1]));
+    }
     if (/nombre d.actions\s*:/.test(l)) add(FACT_KEYS.CAPITAL_NOMBRE_ACTIONS, amount(after(/:\s*([\d\s.,]+)/) ?? ""));
     if (/valeur nominale[^:]*:/.test(l)) {
       const m = line.slice(line.indexOf(":")).match(/([\d][\d\s.,]*)/);
       if (m) add(FACT_KEYS.CAPITAL_VALEUR_NOMINALE, amount(m[1]));
     }
-    if (/^(president|associe unique et president|president designe)\s*:/.test(l)) add(FACT_KEYS.PRESIDENT_NOM, title(after(/:\s*(.+)$/) ?? ""));
-    if (/^associe unique( et president)?\s*:/.test(l)) add(ASSOCIE_KEYS.NOM_COMPLET, title(after(/:\s*(.+)$/) ?? ""));
+    if (/^(presidente?|associee? unique et presidente?|president designe)\s*:/.test(l)) add(FACT_KEYS.PRESIDENT_NOM, title(after(/:\s*(.+)$/) ?? ""));
+    if (/^associee? unique( et presidente?)?\s*:/.test(l)) add(ASSOCIE_KEYS.NOM_COMPLET, title(after(/:\s*(.+)$/) ?? ""));
     if (/cloture[^:]*:/.test(l)) add(FACT_KEYS.CLOTURE_EXERCICE, after(/:\s*(.+)$/));
 
+    if (/^nationalite\s*:/.test(l)) add(ASSOCIE_KEYS.NATIONALITE, title(after(/:\s*(.+)$/) ?? ""));
     if (identity) {
       if (/^nom( de naissance)?\s*:/.test(l)) add(ASSOCIE_KEYS.NOM, title(after(/:\s*(.+)$/) ?? ""));
       if (/^prenoms?\s*:/.test(l)) add(ASSOCIE_KEYS.PRENOM, title(after(/:\s*(.+)$/) ?? ""));
-      if (/^nationalite\s*:/.test(l)) add(ASSOCIE_KEYS.NATIONALITE, title(after(/:\s*(.+)$/) ?? ""));
+      if (false && /^nationalite\s*:/.test(l)) add(ASSOCIE_KEYS.NATIONALITE, title(after(/:\s*(.+)$/) ?? ""));
       const born = line.match(/[nN][ée]\(?e?\)?\s+le\s+(\d{2})[/.-](\d{2})[/.-](\d{4})(?:\s+[àa]\s+([\p{L}' -]+?))?(?=\s+\p{Lu}{2,}\b|[.,;\n]|$)/u);
       if (born) {
         add(ASSOCIE_KEYS.NAISSANCE_DATE, `${born[3]}-${born[2]}-${born[1]}`);
