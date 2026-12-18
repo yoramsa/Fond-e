@@ -131,7 +131,7 @@ export async function readDocument(buffer: Buffer, realType: RealFileType, ocr: 
   if (realType !== "pdf") return null;
 
   const pdfjs = await pdfjsLib();
-  const task = pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 });
+  const task = pdfjs.getDocument({ data: new Uint8Array(buffer), disableFontFace: true, useSystemFonts: false, verbosity: 0 });
   const doc = await task.promise;
   const pages = Math.min(doc.numPages, MAX_PAGES);
   const texts: string[] = [];
