@@ -16,6 +16,13 @@ export const maxDuration = 60;
 
 const PIECE_STATUS: Record<string, string> = { recue: "Reconnu", a_classer: "Type à préciser", quarantaine: "Refusé", doublon: "Doublon" };
 
+function show(f: ResolvedField) {
+  const iso = f.type === "date" && f.value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+  if (f.type === "number" && f.name !== "capital_nombre_actions") return `${Number(f.value).toLocaleString("fr-FR")} €`;
+  return f.value;
+}
+
 function Input({ f, value }: { f: ResolvedField; value?: string }) {
   return (
     <div className={`f ${f.wide ? "wide" : ""}`}>
@@ -198,7 +205,7 @@ export default async function AnalysePage({ params }: { params: Promise<{ id: st
               {found.map((f) => (
                 <li key={f.name}>
                   <span className="k">{f.label}</span>
-                  <span className="v">{f.value}</span>
+                  <span className="v">{show(f)}</span>
                   <span className={`src ${f.origin}`}>
                     {f.origin === "valide" ? "Confirmé" : f.hint ?? ""}
                   </span>

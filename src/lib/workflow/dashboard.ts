@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { reconcile } from "./engine";
 import { needsReconcile, type TaskKind, type TaskStatus, type WorkflowMode } from "./decisions";
+import { present } from "./presentation";
 import { summarizeDossier, reallyMissing, type DashboardSummary, type TaskView } from "./view";
 
 type StepRow = { id: string; dossier_id: string; status: string; workflow_step_definitions: { position: number; title: string } };
@@ -133,8 +134,10 @@ export async function getDashboardSummary(supabase: SupabaseClient, cabinetId: s
   );
 
   const nameById = new Map(rows.map((r) => [r.id, r.name]));
+  const seen = new Set<string>();
   const recent = allEvents
-    .filter((e) => e.to_status === "terminee")
+    .filter((e) => e.to_status === "terminee" && present(e.task_code).reality !== "non_disponible")
+    .filter((e) => !seen.has(e.dossier_id + e.task_code) && seen.add(e.dossier_id + e.task_code))
     .slice(0, 5)
     .map((e) => ({
       dossierId: e.dossier_id,

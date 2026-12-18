@@ -279,3 +279,4 @@ button.row[aria-pressed="true"] { background: var(--tint); }
 .check input { width: 20px; height: 20px; }
 .demo-reset { display: grid; gap: 8px; }
 .add-pieces { display: grid; gap: 6px; justify-items: start; }
+@media (max-width: 600px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

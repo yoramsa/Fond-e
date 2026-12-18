@@ -61,7 +61,15 @@ export function findIssues(fields: ResolvedField[], rules: RuleResult[]): Issue[
     });
   }
 
-  const handled = new Set(["coherence_capital_actions", "liberation_capital", "justificatif_domiciliation", "justificatif_depot_capital"]);
+  const handled = new Set([
+    "coherence_capital_actions",
+    "liberation_capital",
+    "justificatif_domiciliation",
+    "justificatif_depot_capital",
+    "beneficiaire_effectif_disponible",
+    "statuts_signes_avant_publication",
+    "attestation_parution_avant_depot",
+  ]);
   const ruleFields: Record<string, string[]> = {
     capital_minimum: ["capital_montant"],
     president_designe: ["president_nom"],
