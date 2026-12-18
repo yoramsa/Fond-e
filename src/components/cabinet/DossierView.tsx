@@ -90,7 +90,7 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
   const nextTask = next ? tasks.find((t) => t.id === next.taskId)! : null;
   const done = ordered.filter((t) => t.status === "terminee");
   const finished = done.length === tasks.length && tasks.length > 0;
-  const byLegalgo = done.filter((t) => present(t.code).actor === "legalgo" || present(t.code).reality === "simule").slice(-4).reverse();
+  const byLegalgo = done.filter((t) => t.kind !== "validation_humaine" && present(t.code).reality !== "non_disponible").slice(-4).reverse();
   const upcoming = ordered.filter((t) => t.status !== "terminee" && t.id !== nextTask?.id).slice(0, 3);
   const simulated = done.some((t) => present(t.code).reality === "simule");
   const outside = done.filter((t) => present(t.code).reality === "non_disponible");
@@ -146,6 +146,9 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
             </p>
             <h2 id="next-title">{present(nextTask.code).todo}</h2>
             {engineDetail && <p>{engineDetail}</p>}
+            {nextTask.code === "t5_autorisation_depot_paiement" && (
+              <p>Le dépôt au Guichet unique et le paiement sont encore simulés : rien ne sera envoyé ni payé.</p>
+            )}
             <div className="hero-buttons">
               <NextButtons task={nextTask} data={data} actions={actions} />
             </div>
@@ -204,7 +207,8 @@ export default function DossierView({ data, actions }: { data: DossierViewData; 
             <ul className="plain-list">
               {upcoming.map((t) => (
                 <li key={t.id}>
-                  <Actor code={t.code} /> {present(t.code).todo}
+                  {present(t.code).reality === "non_disponible" ? <span className="actor">Hors Légalgo</span> : <Actor code={t.code} />} {present(t.code).todo}
+                  {present(t.code).reality === "simule" && <span className="tag simule">Simulé</span>}
                 </li>
               ))}
             </ul>

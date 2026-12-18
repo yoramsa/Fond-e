@@ -117,6 +117,16 @@ export default async function AnalysePage({ params }: { params: Promise<{ id: st
             </form>
           </div>
         )}
+        {!missionPending && !issues.length && !empty.length && toConfirm.length > 0 && (
+          <form action={save} className="hero-buttons">
+            {toConfirm.map((f) => (
+              <input key={f.name} type="hidden" name={f.name} value={f.value} />
+            ))}
+            <input type="hidden" name="beneficiaire_present" value="1" />
+            <input type="hidden" name="beneficiaire_effectif_disponible" value={resolved.beneficiaire === "non" ? "" : "1"} />
+            <SubmitButton>Tout est juste : confirmer les {toConfirm.length} informations</SubmitButton>
+          </form>
+        )}
         {!actionsNeeded.length && (
           <div className="hero-buttons">
             <Link href={`/cabinet/dossiers/${id}`} className="btn sm">
