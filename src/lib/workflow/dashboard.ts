@@ -129,7 +129,7 @@ export async function getDashboardSummary(supabase: SupabaseClient, cabinetId: s
         })
       ),
       missingPieces: reallyMissing((pieces ?? []).filter((p) => p.dossier_id === d.id)).length,
-      missing: missingDocuments((pieces ?? []).filter((p) => p.dossier_id === d.id)),
+      missing: missingDocuments((pieces ?? []).filter((p) => p.dossier_id === d.id)).map((m) => ({ title: m.title, kind: m.title.startsWith("Attestation") ? "attestation_depot_capital" : "autre" })),
       blockingRules: (rules ?? []).filter(
         (r) => r.dossier_id === d.id && (r.legal_rules as unknown as { severity: string }).severity === "bloquant"
       ).length,
