@@ -33,7 +33,7 @@ export default async function DossiersPage({ searchParams }: { searchParams: Pro
     <div className="lg-page wide">
       <div className="lg-head">
         <h1>Dossiers</h1>
-        <Link href="/cabinet/dossiers/importer" className="lg-btn primary">
+        <Link href="/cabinet/dossiers/importer" className="lg-btn primary lg-mobonly">
           <Icon n="plus" /> Nouveau dossier
         </Link>
       </div>
@@ -61,7 +61,7 @@ export default async function DossiersPage({ searchParams }: { searchParams: Pro
               {q || s !== "tous" ? (
                 <Link href="/cabinet/dossiers" className="lg-link">Réinitialiser la recherche et les filtres</Link>
               ) : (
-                <Link href="/cabinet/dossiers/importer" className="lg-btn primary">Créer le premier dossier</Link>
+                <Link href="/cabinet/dossiers/importer" className="lg-btn primary lg-mobonly">Créer le premier dossier</Link>
               )}
             </div>
           ) : (

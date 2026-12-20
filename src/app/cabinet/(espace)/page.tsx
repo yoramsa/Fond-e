@@ -42,7 +42,7 @@ export default async function AFaire({ searchParams }: { searchParams: Promise<{
             {auto > 0 ? `${auto} dossier${auto > 1 ? "s" : ""} avance${auto > 1 ? "nt" : ""} automatiquement` : "Aucun dossier ne progresse seul pour le moment"}
           </p>
         </div>
-        <Link href="/cabinet/dossiers/importer" className="lg-btn primary">
+        <Link href="/cabinet/dossiers/importer" className="lg-btn primary lg-mobonly">
           <Icon n="plus" /> Nouveau dossier
         </Link>
       </div>
