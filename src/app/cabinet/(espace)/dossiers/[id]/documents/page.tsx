@@ -6,6 +6,7 @@ import Viewer from "@/components/v2/Viewer";
 import { documentStates } from "@/lib/import/analyze";
 import { getCabinetSession } from "@/lib/supabase/session";
 import { withBack } from "@/lib/v2/backLink";
+import { docxToText } from "@/lib/v2/docxText";
 import { kindLabel } from "@/lib/v2/format";
 import { depotPrefixAction, addDepotAction } from "../actions";
 
@@ -50,6 +51,13 @@ export default async function Documents({ params, searchParams }: { params: Prom
     if (kind === "other") {
       const { data: ex } = await supabase.from("document_text_extracts").select("extracted_text, unreadable").eq("piece_id", sel.id).maybeSingle();
       text = ex && !ex.unreadable && ex.extracted_text ? String(ex.extracted_text).slice(0, 20000) : null;
+      if (!text && /\.docx$/i.test(name)) {
+        const { data: full } = await supabase.from("pieces").select("storage_path").eq("id", sel.id).eq("dossier_id", id).maybeSingle();
+        if (full?.storage_path) {
+          const { data: blob } = await supabase.storage.from("pieces").download(full.storage_path);
+          if (blob && blob.size < 8_000_000) text = docxToText(new Uint8Array(await blob.arrayBuffer()))?.slice(0, 40000) ?? null;
+        }
+      }
     }
     const back = sp.from === "actions" ? withBack(`/cabinet/dossiers/${id}/actions`, sp.b) : url({ d: undefined });
     viewer = (
@@ -60,8 +68,8 @@ export default async function Documents({ params, searchParams }: { params: Prom
           <div className="lg-card">
             {text ? (
               <>
-                <h2>Texte lu par Légalgo</h2>
-                <p className="lg-note">Aperçu du texte extrait du fichier (sans mise en page). L&apos;original reste disponible en téléchargement.</p>
+                <h2>Contenu du document</h2>
+                <p className="lg-note">Texte du fichier, affiché sans mise en page (titres, tableaux et mise en forme non reproduits). L&apos;original reste disponible en téléchargement.</p>
                 <div className="lg-text">{text}</div>
               </>
             ) : (
