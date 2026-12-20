@@ -142,7 +142,7 @@ export function classifyPiece(input: ClassificationInput): ClassificationResult 
 
   const text = input.extractedText ? normalize(input.extractedText) : "";
   if (text) {
-    let best: { kind: PieceKind; score: number; matched: string[] } | null = null;
+    let best: { kind: PieceKind; score: number; matched: Keyword[] } | null = null;
     for (const group of CONTENT_KEYWORD_GROUPS) {
       const matched = group.keywords.filter((k) => matches(text, k));
       if (matched.length === 0) continue;
