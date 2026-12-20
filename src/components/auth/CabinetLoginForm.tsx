@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -58,6 +59,11 @@ export default function CabinetLoginForm() {
       <button type="submit" className="btn" disabled={busy}>
         {busy ? "Connexion…" : "Se connecter"}
       </button>
+      <p style={{ marginTop: 12 }}>
+        <Link href="/cabinet/mot-de-passe-oublie" className="muted small">
+          Mot de passe oublié ?
+        </Link>
+      </p>
     </form>
   );
 }

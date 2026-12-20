@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "./env";
 
-const CABINET_PUBLIC_PATHS = ["/cabinet/connexion", "/cabinet/verification", "/cabinet/activation"];
+const CABINET_PUBLIC_PATHS = ["/cabinet/connexion", "/cabinet/verification", "/cabinet/activation", "/cabinet/mot-de-passe-oublie"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
