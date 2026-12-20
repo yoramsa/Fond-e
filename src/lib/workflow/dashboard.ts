@@ -48,13 +48,15 @@ function groupBy<T extends { dossier_id: string }>(rows: T[]) {
  * workflow. Seuls les dossiers qui ont réellement quelque chose à faire
  * avancer sont réconciliés ; les autres ne coûtent aucune requête de plus.
  */
-export async function getDashboardSummary(supabase: SupabaseClient, cabinetId: string): Promise<DashboardSummary> {
-  const { data: dossiers } = await supabase
+export async function getDashboardSummary(supabase: SupabaseClient, cabinetId: string, opts: { ids?: string[] } = {}): Promise<DashboardSummary> {
+  let query = supabase
     .from("dossiers")
     .select("id, ref, societe_nom, forme, client_email, workflow_mode, submitted_at, is_demo")
     .eq("cabinet_id", cabinetId)
     .not("submitted_at", "is", null)
     .order("created_at", { ascending: false });
+  if (opts.ids) query = query.in("id", opts.ids);
+  const { data: dossiers } = await query;
 
   const list = dossiers ?? [];
   if (list.length === 0) return { rows: [], recent: [] };
