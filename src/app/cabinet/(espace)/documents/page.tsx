@@ -87,7 +87,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
             <div className="lg-empty">
               <Icon n="doc" />
               <b>{term || t ? "Aucun document ne correspond" : "Aucun document pour le moment"}</b>
-              {term || t ? <Link href="/cabinet/documents" className="lg-link">Réinitialiser la recherche et les filtres</Link> : <Link href="/cabinet/dossiers/importer" className="lg-btn primary lg-mobonly">Importer des documents</Link>}
+              {term || t ? <Link href="/cabinet/documents" className="lg-link">Réinitialiser la recherche et les filtres</Link> : <Link href="/cabinet/dossiers/importer" className="lg-btn primary">Importer des documents</Link>}
             </div>
           ) : (
             [...groups.entries()].map(([id, g]) => (
