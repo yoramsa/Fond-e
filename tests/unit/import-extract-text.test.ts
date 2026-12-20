@@ -44,3 +44,27 @@ test("une image est documentée comme non océrisée", () => {
   assert.equal(result.method, "ocr_non_disponible");
   assert.equal(result.text, null);
 });
+
+function buildSheetXlsx(sheet: string, shared?: string): Buffer {
+  const zip = new PizZip();
+  zip.file("xl/workbook.xml", "<workbook/>");
+  if (shared) zip.file("xl/sharedStrings.xml", shared);
+  zip.file("xl/worksheets/sheet1.xml", `<worksheet><sheetData>${sheet}</sheetData></worksheet>`);
+  return zip.generate({ type: "nodebuffer" });
+}
+
+test("XLSX : un libellé et le nombre de la cellule voisine sont rapprochés", () => {
+  const sheet =
+    '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><v>1500</v></c></row>' +
+    '<row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2"><v>150</v></c></row>';
+  const shared = "<sst><si><t>Capital social</t></si><si><t>Nombre d'actions</t></si></sst>";
+  const text = extractNativeText(buildSheetXlsx(sheet, shared), "xlsx").text ?? "";
+  assert.match(text, /Capital social : 1500 euros/);
+  assert.match(text, /Nombre d'actions : 150/);
+});
+
+test("XLSX : les textes « en ligne » (sans chaînes partagées) sont lus", () => {
+  const sheet = '<row r="1"><c r="A1" t="inlineStr"><is><t>Capital social : 1500 euros</t></is></c></row>';
+  const text = extractNativeText(buildSheetXlsx(sheet), "xlsx").text ?? "";
+  assert.match(text, /Capital social : 1500 euros/);
+});

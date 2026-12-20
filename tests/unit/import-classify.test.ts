@@ -91,3 +91,30 @@ test("priorise le signal le plus fort quand plusieurs groupes de mots-clés matc
   assert.equal(result.kind, "statuts");
   assert.ok(result.confidence > 0.6);
 });
+
+test("une attestation de dépôt avec en-tête de banque et BIC reste une attestation", () => {
+  const result = classifyPiece({
+    filename: "scan.pdf",
+    extractedText: "Banque du Littoral\nBIC : FICTFR00XXX\nATTESTATION DE DÉPÔT DE FONDS\nNous attestons avoir reçu la somme de 1 500 euros.",
+    realType: "pdf",
+  });
+  assert.equal(result.kind, "attestation_depot_capital");
+});
+
+test("un mail client qui cite les statuts n'est pas classé comme statuts", () => {
+  const result = classifyPiece({
+    filename: "mail.docx",
+    extractedText: "Bonjour,\nMerci de bien vouloir préparer les statuts assez vite.",
+    realType: "docx",
+  });
+  assert.notEqual(result.kind, "statuts");
+});
+
+test("de vrais statuts restent classés statuts", () => {
+  const result = classifyPiece({
+    filename: "x.docx",
+    extractedText: "STATUTS — SASU\nEntre les soussignés :\nArticle 3 – Objet social",
+    realType: "docx",
+  });
+  assert.equal(result.kind, "statuts");
+});

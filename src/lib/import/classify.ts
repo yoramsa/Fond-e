@@ -35,7 +35,11 @@ function normalize(text: string): string {
     .replace(/[̀-ͯ]/g, "");
 }
 
-type KeywordGroup = { kind: PieceKind; keywords: string[]; weight: number };
+type Keyword = string | RegExp;
+type KeywordGroup = { kind: PieceKind; keywords: Keyword[]; weight: number };
+
+const matches = (text: string, k: Keyword) => (typeof k === "string" ? text.includes(normalize(k)) : k.test(text));
+const label = (k: Keyword) => (typeof k === "string" ? k : k.source);
 
 // Mots-clés recherchés dans le texte extrait du document. C'est le signal
 // principal de classification : le nom de fichier n'intervient qu'en appoint
@@ -52,8 +56,8 @@ const CONTENT_KEYWORD_GROUPS: KeywordGroup[] = [
       "passeport",
       "permis de conduire",
       "ne(e) le",
-      "nee le",
-      "ne le",
+      /\bnee le\b/,
+      /\bne le\b/,
       "n° cni",
       "n cni",
     ],
@@ -68,7 +72,7 @@ const CONTENT_KEYWORD_GROUPS: KeywordGroup[] = [
       "quittance de loyer",
       "attestation d'hebergement",
       "attestation d hebergement",
-      "edf",
+      /\bedf\b/,
       "engie",
     ],
   },
@@ -101,7 +105,7 @@ const CONTENT_KEYWORD_GROUPS: KeywordGroup[] = [
     kind: "statuts",
     weight: 1,
     keywords: [
-      "statuts",
+      /^\s*statuts\b/m,
       "societe par actions simplifiee",
       "article 1er",
       "objet social",
@@ -112,6 +116,9 @@ const CONTENT_KEYWORD_GROUPS: KeywordGroup[] = [
     kind: "attestation_depot_capital",
     weight: 1,
     keywords: [
+      "attestation de depot",
+      "depot de fonds",
+      "depot des fonds",
       "attestation de depot de fonds",
       "attestation de depot des fonds",
       "certificat du depositaire",
@@ -137,7 +144,7 @@ export function classifyPiece(input: ClassificationInput): ClassificationResult 
   if (text) {
     let best: { kind: PieceKind; score: number; matched: string[] } | null = null;
     for (const group of CONTENT_KEYWORD_GROUPS) {
-      const matched = group.keywords.filter((k) => text.includes(normalize(k)));
+      const matched = group.keywords.filter((k) => matches(text, k));
       if (matched.length === 0) continue;
       const score = matched.length * group.weight;
       if (!best || score > best.score) {
@@ -148,7 +155,7 @@ export function classifyPiece(input: ClassificationInput): ClassificationResult 
       return {
         kind: best.kind,
         confidence: Math.min(0.95, 0.5 + 0.15 * best.matched.length),
-        reasons: best.matched.map((m) => `mot-clé détecté : « ${m} »`),
+        reasons: best.matched.map((m) => `mot-clé détecté : « ${label(m)} »`),
       };
     }
   }
