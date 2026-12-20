@@ -23,7 +23,7 @@ export default function ChoiceForm({ action, choices, fields, links, laterHref }
               <b>{c.value}</b>
               <small>{c.sources.join(", ")}</small>
               {c.sources.map((s) => links[s] && (
-                <Link key={s} href={`/cabinet/documents?d=${links[s]}`} className="lg-link" style={{ minHeight: 32 }}>
+                <Link key={s} href={links[s]} className="lg-link" style={{ minHeight: 32 }}>
                   Voir le document
                 </Link>
               ))}

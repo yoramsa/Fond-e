@@ -14,6 +14,17 @@ import { FIELDS } from "@/lib/extract/dossierFields";
  * « tout confirmer ») : aucune n'est effacée si elle n'est pas dans le formulaire.
  */
 export async function saveFieldsAction(dossierId: string, returnTo: string, formData: FormData) {
+  try {
+    await saveFields(dossierId, formData);
+  } catch (err) {
+    const m = err instanceof Error ? err.message : "Enregistrement impossible.";
+    redirect(`${returnTo}${returnTo.includes("?") ? "&" : "?"}err=${encodeURIComponent(m.slice(0, 160))}`);
+  }
+  revalidatePath("/cabinet", "layout");
+  redirect(returnTo);
+}
+
+async function saveFields(dossierId: string, formData: FormData) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -49,6 +60,4 @@ export async function saveFieldsAction(dossierId: string, returnTo: string, form
 
   await evaluateRules(supabase, dossierId);
   await reconcile(supabase, dossierId);
-  revalidatePath("/cabinet", "layout");
-  redirect(returnTo);
 }

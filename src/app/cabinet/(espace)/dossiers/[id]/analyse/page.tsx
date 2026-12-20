@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import Ring from "@/components/v2/Ring";
 import Icon from "@/components/v2/Icon";
 import AnalysisLive from "@/components/v2/AnalysisLive";
-import { documentStates } from "@/lib/import/analyze";
+import { documentStates, isReading } from "@/lib/import/analyze";
 import { getCabinetSession } from "@/lib/supabase/session";
 import { getDossierActions } from "@/lib/v2/dossierActions";
 import { actionsLabel } from "@/lib/v2/buildActions";
@@ -14,9 +14,9 @@ export const maxDuration = 60;
 
 export default async function Analyse({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await getCabinetSession();
+  const { supabase, cabinetId } = await getCabinetSession();
   const states = await documentStates(supabase, id);
-  if (states.some((d) => d.state === "en_attente")) {
+  if (states.some(isReading)) {
     const { data: d } = await supabase.from("dossiers").select("id").eq("id", id).maybeSingle();
     if (!d) notFound();
     return (
@@ -26,7 +26,7 @@ export default async function Analyse({ params }: { params: Promise<{ id: string
       </div>
     );
   }
-  const info = await getDossierActions(supabase, id);
+  const info = await getDossierActions(supabase, id, { cabinetId: cabinetId ?? undefined });
   if (!info) notFound();
   const n = info.actions.length;
   const unreadable = states.filter((s) => s.state === "illisible").length;
@@ -52,7 +52,7 @@ export default async function Analyse({ params }: { params: Promise<{ id: string
               </li>
             ))}
           </ul>
-          <Link href={`/cabinet/dossiers/${id}/traiter`} className="lg-btn primary block">{actionsLabel(n)}</Link>
+          <Link href={`/cabinet/dossiers/${id}/actions`} className="lg-btn primary block">{actionsLabel(n)}</Link>
         </section>
       ) : (
         <section className="lg-card">

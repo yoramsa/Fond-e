@@ -7,7 +7,6 @@ export type ActionItem =
   | { id: string; kind: "conflit"; title: string; detail: string; fields: FieldInput[]; choices: ChoiceOption[] }
   | { id: string; kind: "incoherence"; title: string; detail: string; fields: FieldInput[] }
   | { id: string; kind: "saisie"; title: string; fields: FieldInput[] }
-  | { id: string; kind: "piece"; title: string; why: string }
   | { id: string; kind: "confirmer"; title: string; fields: FieldInput[] }
   | { id: string; kind: "valider"; title: string; taskId: string; todo: string }
   | { id: string; kind: "lancer"; title: string; taskId: string; todo: string }
@@ -22,19 +21,20 @@ export type BuildInput = {
   fields: FieldIn[];
   issues: IssueIn[];
   unreadable: { id: string; filename: string; reason: string | null }[];
-  missingDocs: { title: string; why: string }[];
   missionPendingTaskId: string | null;
-  next: { taskId: string; title: string; need: "echec" | "valider" | "lancer" | "debloquer"; detail: string | null; todo: string } | null;
+  next: { taskId: string; code: string; title: string; need: "echec" | "valider" | "lancer" | "debloquer"; detail: string | null; todo: string } | null;
   analysing: boolean;
+  awaitingThirdParty: boolean;
 };
 
 const toInput = (f: FieldIn): FieldInput => ({ name: f.name, label: f.label, type: f.type, value: f.value, hint: f.hint, wide: f.wide });
 
 /**
  * Ordre de traitement : ce qui bloque la lecture d'abord, puis les désaccords,
- * les informations absentes, les documents manquants et enfin les confirmations.
- * Tant que des documents n'ont pas été lus, aucune pièce n'est déclarée manquante
- * et aucune information n'est déclarée introuvable.
+ * les informations absentes et enfin les confirmations. Seules les interventions
+ * humaines réellement nécessaires sont listées : un document qu'un tiers doit encore
+ * fournir est une attente (voir situation.ts), jamais une action du cabinet.
+ * Tant que des documents n'ont pas été lus, aucune information n'est déclarée introuvable.
  */
 export function buildActions(input: BuildInput): ActionItem[] {
   const out: ActionItem[] = [];
@@ -65,17 +65,13 @@ export function buildActions(input: BuildInput): ActionItem[] {
     out.push({ id: `saisie:${g}`, kind: "saisie", title: `Informations introuvables : ${g.toLowerCase()}`, fields: empties.filter((f) => f.group === g).map(toInput) });
   }
 
-  for (const m of input.missingDocs) {
-    out.push({ id: `piece:${m.title}`, kind: "piece", title: `Document manquant : ${m.title}`, why: m.why });
-  }
-
   const toConfirm = input.fields.filter((f) => f.origin !== "vide" && f.origin !== "valide" && !f.conflict && !inIssue.has(f.name));
   if (toConfirm.length) {
     out.push({ id: "confirmer:lues", kind: "confirmer", title: `Confirmer ${toConfirm.length} information${toConfirm.length > 1 ? "s" : ""} lue${toConfirm.length > 1 ? "s" : ""}`, fields: toConfirm.map(toInput) });
   }
 
   const n = input.next;
-  if (n && n.need === "valider" && n.taskId !== input.missionPendingTaskId) out.push({ id: `valider:${n.taskId}`, kind: "valider", title: n.title, taskId: n.taskId, todo: n.todo });
+  if (n && n.need === "valider" && !input.awaitingThirdParty && n.taskId !== input.missionPendingTaskId) out.push({ id: `valider:${n.taskId}`, kind: "valider", title: n.title, taskId: n.taskId, todo: n.todo });
   if (n && n.need === "lancer") out.push({ id: `lancer:${n.taskId}`, kind: "lancer", title: n.title, taskId: n.taskId, todo: n.todo });
   if (n && n.need === "echec") out.push({ id: `echec:${n.taskId}`, kind: "echec", title: n.title, taskId: n.taskId, detail: n.detail });
   return out;

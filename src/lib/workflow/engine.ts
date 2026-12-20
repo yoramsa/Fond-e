@@ -299,6 +299,7 @@ export async function completeHumanValidation(
   if (!t) throw new Error("Tâche introuvable pour ce dossier.");
   const def = t.workflow_task_definitions;
   if (def.kind !== "validation_humaine") throw new Error("Cette tâche n'est pas une validation humaine.");
+  if (t.status === "terminee") return;
   if (!isReady(def.depends_on ?? [], statusByCode)) throw new Error("Les dépendances de cette tâche ne sont pas encore satisfaites.");
 
   if (approved) {

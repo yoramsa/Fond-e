@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { reconcile } from "./engine";
 import { needsReconcile, type TaskKind, type TaskStatus, type WorkflowMode } from "./decisions";
 import { present } from "./presentation";
-import { summarizeDossier, reallyMissing, type DashboardSummary, type TaskView } from "./view";
+import { summarizeDossier, reallyMissing, missingDocuments, type DashboardSummary, type TaskView } from "./view";
 
 type StepRow = { id: string; dossier_id: string; status: string; workflow_step_definitions: { position: number; title: string } };
 type TaskRow = {
@@ -129,6 +129,7 @@ export async function getDashboardSummary(supabase: SupabaseClient, cabinetId: s
         })
       ),
       missingPieces: reallyMissing((pieces ?? []).filter((p) => p.dossier_id === d.id)).length,
+      missing: missingDocuments((pieces ?? []).filter((p) => p.dossier_id === d.id)),
       blockingRules: (rules ?? []).filter(
         (r) => r.dossier_id === d.id && (r.legal_rules as unknown as { severity: string }).severity === "bloquant"
       ).length,

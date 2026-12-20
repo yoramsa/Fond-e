@@ -4,9 +4,9 @@ import Icon from "./Icon";
 import Nav from "./Nav";
 import ProfileMenu from "./ProfileMenu";
 
-type Props = { userName: string; cabinetName: string; isDemo: boolean; todo: number; children: React.ReactNode };
+type Props = { userName: string; cabinetName: string; isDemo: boolean; badge: React.ReactNode; children: React.ReactNode };
 
-export default function Shell({ userName, cabinetName, isDemo, todo, children }: Props) {
+export default function Shell({ userName, cabinetName, isDemo, badge, children }: Props) {
   return (
     <div className="lg">
       <aside className="lg-side">
@@ -16,7 +16,7 @@ export default function Shell({ userName, cabinetName, isDemo, todo, children }:
         <Link href="/cabinet/dossiers/importer" className="lg-btn primary block">
           <Icon n="plus" /> Nouveau dossier
         </Link>
-        <Nav variant="side" todo={todo} />
+        <Nav variant="side" badge={badge} />
         {isDemo && <span className="lg-pill demo" style={{ alignSelf: "start" }}>Démonstration · données fictives</span>}
         <ProfileMenu userName={userName} cabinetName={cabinetName} />
       </aside>
@@ -33,7 +33,7 @@ export default function Shell({ userName, cabinetName, isDemo, todo, children }:
         </span>
       </header>
       <main className="lg-main">{children}</main>
-      <Nav variant="bottom" todo={todo} />
+      <Nav variant="bottom" badge={badge} />
     </div>
   );
 }

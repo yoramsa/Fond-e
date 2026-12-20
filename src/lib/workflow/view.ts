@@ -33,6 +33,8 @@ export type DossierRow = {
   running: string | null;
   missingPieces: number;
   blockingRules: number;
+  open?: { code: string; status: string; kind: string }[];
+  missing?: { title: string; kind: string }[];
 };
 
 export type RecentWork = { dossierId: string; dossierName: string; code: string; title: string; byLegalgo: boolean; at: string };
@@ -76,6 +78,7 @@ export function summarizeDossier(input: {
   tasks: TaskView[];
   missingPieces: number;
   blockingRules: number;
+  missing?: { title: string; kind: string }[];
 }): DossierRow {
   const steps = [...input.steps].sort((a, b) => a.position - b.position);
   const current = steps.find((s) => s.status !== "terminee") ?? null;
@@ -89,6 +92,10 @@ export function summarizeDossier(input: {
     running: input.tasks.find((t) => t.status === "en_cours")?.title ?? null,
     missingPieces: input.missingPieces,
     blockingRules: input.blockingRules,
+    open: orderTasks(steps, input.tasks)
+      .filter((t) => t.status !== "terminee" && t.status !== "non_applicable")
+      .map((t) => ({ code: t.code, status: t.status, kind: t.kind })),
+    missing: input.missing ?? [],
   };
 }
 

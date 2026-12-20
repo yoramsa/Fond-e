@@ -1,36 +1,25 @@
 import Link from "next/link";
 import Icon from "@/components/v2/Icon";
 import { getCabinetSession } from "@/lib/supabase/session";
-import { getSummaryOnce } from "@/lib/v2/summary";
-import { needsAttention } from "@/lib/v2/dossierPage";
-import { getDossierActions } from "@/lib/v2/dossierActions";
+import { getInbox } from "@/lib/v2/inbox";
+import { getDossierPage } from "@/lib/v2/dossierPage";
 import { formalite, nameOf } from "@/lib/v2/format";
+import { withBack } from "@/lib/v2/backLink";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
-const FILTERS = [
-  { id: "", label: "Tous les dossiers à traiter" },
-  { id: "valider", label: "À valider" },
-  { id: "pieces", label: "Documents manquants" },
-  { id: "echec", label: "En échec" },
-];
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-export default async function AFaire({ searchParams }: { searchParams: Promise<{ q?: string; f?: string }> }) {
-  const [{ supabase, cabinetId, fullName }, { q = "", f = "" }] = await Promise.all([getCabinetSession(), searchParams]);
+export default async function AFaire({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const [{ supabase, cabinetId, fullName }, { q = "" }] = await Promise.all([getCabinetSession(), searchParams]);
   if (!cabinetId) return <div className="lg-page">Aucun cabinet associé à ce compte.</div>;
-  const { rows } = await getSummaryOnce(supabase, cabinetId);
+  const { items } = await getInbox(supabase, cabinetId);
   const term = norm(q.trim());
-  const match = (r: (typeof rows)[number]) => !term || norm(`${r.name} ${r.ref} ${r.client ?? ""}`).includes(term);
-  const byFilter = (r: (typeof rows)[number]) => (f === "valider" ? r.next?.need === "valider" : f === "pieces" ? r.missingPieces > 0 : f === "echec" ? r.next?.need === "echec" : true);
-  const todo = rows.filter(needsAttention);
-  const shown = todo.filter(match).filter(byFilter);
-  const auto = rows.filter((r) => !r.done && !needsAttention(r)).length;
-
-  const detail = new Map(
-    (await Promise.all(shown.slice(0, 20).map(async (r) => [r.id, await getDossierActions(supabase, r.id, { reconcile: false })] as const))).filter(([, d]) => d)
-  );
+  const shown = term ? items.filter((i) => norm(`${i.name} ${i.ref} ${i.action.title}`).includes(term)) : items;
   const first = (fullName.split(" ")[0] ?? "").trim();
+  const summary = items.length === 0 ? (await getDossierPage(supabase, cabinetId, { q: "", state: "tous", page: 1 })).counts : null;
+  const back = "/cabinet";
 
   return (
     <div className="lg-page">
@@ -39,7 +28,7 @@ export default async function AFaire({ searchParams }: { searchParams: Promise<{
           <h1>{first ? `Bonjour ${first}` : "Bonjour"}</h1>
           <p className="lg-hello">
             <i className="lg-dot" />
-            {auto > 0 ? `${auto} dossier${auto > 1 ? "s" : ""} avance${auto > 1 ? "nt" : ""} automatiquement` : "Aucun dossier ne progresse seul pour le moment"}
+            {items.length === 0 ? "Aucune intervention de votre part n'est nécessaire" : `${items.length} intervention${items.length > 1 ? "s" : ""} nécessaire${items.length > 1 ? "s" : ""}`}
           </p>
         </div>
         <Link href="/cabinet/dossiers/importer" className="lg-btn primary lg-mobonly">
@@ -49,66 +38,50 @@ export default async function AFaire({ searchParams }: { searchParams: Promise<{
 
       <div className="lg-head">
         <h2>
-          À traiter <span className="lg-badge">{todo.length}</span>
+          À traiter <span className="lg-badge">{items.length}</span>
         </h2>
-        <form className="lg-search" method="get" role="search">
-          <input name="q" defaultValue={q} placeholder="Société, référence, client" aria-label="Rechercher un dossier" type="search" />
-          {f && <input type="hidden" name="f" value={f} />}
-          <details className="lg-filter">
-            <summary aria-label="Filtres">
-              <Icon n="filter" /> Filtres
-            </summary>
-            <div className="pop">
-              {FILTERS.map((x) => (
-                <Link key={x.id} href={`/cabinet?${new URLSearchParams({ ...(q ? { q } : {}), ...(x.id ? { f: x.id } : {}) })}`} aria-current={f === x.id ? "true" : undefined}>
-                  {x.label}
-                </Link>
-              ))}
-            </div>
-          </details>
-        </form>
+        {items.length > 4 && (
+          <form className="lg-search" method="get" role="search">
+            <input name="q" defaultValue={q} placeholder="Société, référence, action" aria-label="Rechercher une action" type="search" />
+          </form>
+        )}
       </div>
 
       {shown.length === 0 ? (
         <div className="lg-empty">
           <Icon n="circlecheck" />
-          <b>{todo.length === 0 ? "Rien à traiter pour le moment" : "Aucun résultat"}</b>
-          <span>{todo.length === 0 ? "Les dossiers avancent seuls, vous serez prévenu dès qu'une action vous attend." : "Aucun dossier à traiter ne correspond à cette recherche."}</span>
-          {todo.length > 0 && (
-            <Link href="/cabinet" className="lg-link">
-              Réinitialiser la recherche et les filtres
-            </Link>
+          <b>{items.length === 0 ? "Rien à traiter pour le moment" : "Aucun résultat"}</b>
+          {items.length === 0 && summary ? (
+            <span>
+              {summary.tous === 0
+                ? "Aucun dossier pour le moment."
+                : `${summary.analyse} dossier${summary.analyse > 1 ? "s" : ""} en analyse, ${summary.attente} en attente d'un tiers ou d'une étape automatique, ${summary.finalises} finalisé${summary.finalises > 1 ? "s" : ""}. Ouvrez un dossier pour voir qui doit agir, ce qui est attendu et la prochaine étape.`}
+            </span>
+          ) : (
+            <span>Aucune action ne correspond à cette recherche.</span>
           )}
+          <Link href={items.length === 0 ? "/cabinet/dossiers" : "/cabinet"} className="lg-link">
+            {items.length === 0 ? "Voir tous les dossiers" : "Réinitialiser la recherche"}
+          </Link>
         </div>
       ) : (
         <ul className="lg-list">
-          {shown.map((r) => {
-            const d = detail.get(r.id);
-            const n = d?.actions.length ?? 0;
-            const analysing = d?.analysing ?? false;
-            const href = analysing ? `/cabinet/dossiers/${r.id}/analyse` : `/cabinet/dossiers/${r.id}/traiter`;
-            const sub = analysing ? "Analyse des documents en cours" : n > 0 ? `${d!.actions[0].title}${n > 1 ? ` · +${n - 1} autre${n > 2 ? "s" : ""}` : ""}` : r.next ? r.next.title : "À examiner";
-            return (
-              <li key={r.id}>
-                <Link href={href} className="lg-row">
-                  <span className={`ico ${analysing ? "proc" : r.next?.need === "echec" ? "bad" : "warn"}`}>
-                    <Icon n={analysing ? "doc" : "warn"} />
-                  </span>
-                  <span className="txt">
-                    <b>{nameOf(r.name)}</b>
-                    <small>
-                      {formalite(r.forme)} · {r.ref}
-                    </small>
-                    <small>{sub}</small>
-                  </span>
-                  <span className="chev"><Icon n="chev" /></span>
-                </Link>
-              </li>
-            );
-          })}
+          {shown.map((i) => (
+            <li key={`${i.dossierId}:${i.action.id}`}>
+              <Link href={withBack(`/cabinet/dossiers/${i.dossierId}/actions`, back)} className="lg-act">
+                <span className={`ico ${i.action.kind === "echec" || i.action.kind === "illisible" ? "bad" : "warn"}`}>
+                  <Icon n="warn" />
+                </span>
+                <span className="txt">
+                  <b>{i.action.title}</b>
+                  <small>{nameOf(i.name)} · {formalite(i.forme)} · {i.ref}</small>
+                </span>
+                <span className="chev"><Icon n="chev" /></span>
+              </Link>
+            </li>
+          ))}
         </ul>
       )}
-      {shown.length > 20 && <p className="mute">Le détail des actions est affiché pour les 20 premiers dossiers ; ouvrez un dossier pour voir les autres.</p>}
     </div>
   );
 }

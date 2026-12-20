@@ -2,15 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildActions, actionsLabel } from "../../src/lib/v2/buildActions.ts";
 
-const base = { fields: [], issues: [], unreadable: [], missingDocs: [], missionPendingTaskId: null, next: null, analysing: false };
+const base = { fields: [], issues: [], unreadable: [], missionPendingTaskId: null, next: null, analysing: false, awaitingThirdParty: false };
 const f = (over: Record<string, unknown>) => ({ name: "n", label: "N", group: "Capital", value: "", origin: "vide", ...over });
 
 test("aucune action sur un dossier à jour", () => {
   assert.deepEqual(buildActions(base), []);
 });
 
-test("pendant l'analyse, aucune pièce n'est déclarée manquante ni information introuvable", () => {
-  const out = buildActions({ ...base, analysing: true, missingDocs: [{ title: "RIB", why: "x" }], fields: [f({})] });
+test("pendant l'analyse, aucune information n'est déclarée introuvable", () => {
+  const out = buildActions({ ...base, analysing: true, fields: [f({})] });
   assert.equal(out.length, 0);
 });
 
@@ -24,13 +24,12 @@ test("conflit avec choix, saisie groupée, pièce manquante, confirmation, dans 
     ...base,
     fields: [f({ name: "capital_montant" }), f({ name: "nom", group: "Associé", origin: "piece", value: "Durand" })],
     issues: [{ id: "conflit-siege", title: "Adresse", detail: "d", fields: [], choices: [{ value: "A", sources: ["a.pdf"] }, { value: "B", sources: ["b.pdf"] }] }],
-    missingDocs: [{ title: "Attestation", why: "w" }],
   });
-  assert.deepEqual(out.map((a) => a.kind), ["conflit", "saisie", "piece", "confirmer"]);
+  assert.deepEqual(out.map((a) => a.kind), ["conflit", "saisie", "confirmer"]);
 });
 
 test("identifiants stables entre deux calculs", () => {
-  const input = { ...base, missingDocs: [{ title: "Attestation", why: "w" }] };
+  const input = { ...base, fields: [f({ name: "capital_montant" })] };
   assert.equal(buildActions(input)[0].id, buildActions(input)[0].id);
 });
 

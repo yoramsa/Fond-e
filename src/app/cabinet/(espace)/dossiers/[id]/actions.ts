@@ -69,14 +69,14 @@ export async function setWorkflowModeAction(dossierId: string, mode: "assiste" |
 export async function analyseNextAction(dossierId: string) {
   const { supabase } = await requireCabinetUser();
   const { analyzePending, documentStates } = await import("@/lib/import/analyze");
-  const { remaining } = await analyzePending(supabase, dossierId, 6_000);
+  const { done, remaining } = await analyzePending(supabase, dossierId, 6_000);
   if (remaining === 0) {
     const { markDemoIfFictitious } = await import("@/lib/import/depot");
     await markDemoIfFictitious(supabase, dossierId);
     await reconcile(supabase, dossierId);
     revalidatePath(`/cabinet/dossiers/${dossierId}`, "layout");
   }
-  return { remaining, docs: await documentStates(supabase, dossierId) };
+  return { done, remaining, docs: await documentStates(supabase, dossierId) };
 }
 
 /** Le cabinet choisit de se passer d'un document illisible. */
