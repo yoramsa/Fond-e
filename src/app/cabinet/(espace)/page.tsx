@@ -9,79 +9,155 @@ import { withBack } from "@/lib/v2/backLink";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const STAGE_TONE: Record<string, string> = { action: "amber", analyse: "", attente: "blue", termine: "" };
 
-export default async function AFaire({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const [{ supabase, cabinetId, fullName }, { q = "" }] = await Promise.all([getCabinetSession(), searchParams]);
+export default async function VueEnsemble() {
+  const { supabase, cabinetId, fullName } = await getCabinetSession();
   if (!cabinetId) return <div className="lg-page">Aucun cabinet associé à ce compte.</div>;
-  const { items } = await getInbox(supabase, cabinetId);
-  const term = norm(q.trim());
-  const shown = term ? items.filter((i) => norm(`${i.name} ${i.ref} ${i.action.title}`).includes(term)) : items;
+
+  const [inbox, page] = await Promise.all([
+    getInbox(supabase, cabinetId),
+    getDossierPage(supabase, cabinetId, { q: "", state: "tous", page: 1 }),
+  ]);
+  const { counts, infos } = page;
   const first = (fullName.split(" ")[0] ?? "").trim();
-  const summary = items.length === 0 ? (await getDossierPage(supabase, cabinetId, { q: "", state: "tous", page: 1 })).counts : null;
-  const back = "/cabinet";
+  const priority = inbox.items.slice(0, 3);
+  const recent = infos.slice(0, 8);
+
+  const stats = [
+    { label: "À traiter par vous", n: counts.a_traiter, ico: "warn" as const, tone: "amber", sub: "Actions cabinet", href: "/cabinet/dossiers?s=a_traiter" },
+    { label: "En cours chez Légalgo", n: counts.analyse, ico: "spark" as const, tone: "", sub: "Audit, préparation, formalités", href: "/cabinet/dossiers?s=analyse" },
+    { label: "En attente", n: counts.attente, ico: "clock" as const, tone: "blue", sub: "Client, banque ou organisme", href: "/cabinet/dossiers?s=attente" },
+    { label: "Dossiers finalisés", n: counts.finalises, ico: "circlecheck" as const, tone: "gray", sub: "Livrés et clôturés", href: "/cabinet/dossiers?s=finalises" },
+  ];
 
   return (
-    <div className="lg-page">
-      <div className="lg-head">
-        <div style={{ display: "grid", gap: 4 }}>
-          <h1>{first ? `Bonjour ${first}` : "Bonjour"}</h1>
-          <p className="lg-hello">
-            <i className="lg-dot" />
-            {items.length === 0 ? "Aucune intervention de votre part n'est nécessaire" : `${items.length} intervention${items.length > 1 ? "s" : ""} nécessaire${items.length > 1 ? "s" : ""}`}
-          </p>
+    <>
+      <div className="ov-heading">
+        <div>
+          <div className="eyebrow">PILOTAGE DU CABINET</div>
+          <h1>{first ? `Bonjour ${first}, vos formalités en toute clarté.` : "Vos formalités, en toute clarté."}</h1>
+          <p className="mute">Retrouvez ce qui demande votre attention et suivez le reste sans effort.</p>
         </div>
-        <Link href="/cabinet/dossiers/importer" className="lg-btn primary lg-mobonly">
-          <Icon n="plus" /> Nouveau dossier
+        <Link href="/cabinet/dossiers" className="lg-btn secondary">
+          Tous les dossiers <Icon n="chev" />
         </Link>
       </div>
 
-      <div className="lg-head">
-        <h2>
-          À traiter <span className="lg-badge">{items.length}</span>
-        </h2>
-        {items.length > 4 && (
-          <form className="lg-search" method="get" role="search">
-            <input name="q" defaultValue={q} placeholder="Société, référence, action" aria-label="Rechercher une action" type="search" />
-          </form>
-        )}
+      {counts.tous === 0 && (
+        <div className="demo-banner">
+          <div className="demo-icon"><Icon n="spark" /></div>
+          <div>
+            <b>Aucun dossier pour le moment.</b>
+            <p>Créez votre premier dossier, ou déposez un dossier fictif pour découvrir le parcours complet.</p>
+          </div>
+          <Link href="/cabinet/dossiers/importer" className="lg-btn secondary">Nouveau dossier</Link>
+        </div>
+      )}
+
+      <div className="ov-stats">
+        {stats.map((s) => (
+          <Link key={s.label} href={s.href} className="ov-statcard">
+            <div className="top">
+              <span>{s.label}</span>
+              <span className={`ov-icon ${s.tone}`}><Icon n={s.ico} /></span>
+            </div>
+            <strong>{s.n}</strong>
+            <small>{s.sub}</small>
+          </Link>
+        ))}
       </div>
 
-      {shown.length === 0 ? (
-        <div className="lg-empty">
-          <Icon n="circlecheck" />
-          <b>{items.length === 0 ? "Rien à traiter pour le moment" : "Aucun résultat"}</b>
-          {items.length === 0 && summary ? (
-            <span>
-              {summary.tous === 0
-                ? "Aucun dossier pour le moment."
-                : `${summary.analyse} dossier${summary.analyse > 1 ? "s" : ""} en analyse, ${summary.attente} en attente d'un tiers ou d'une étape automatique, ${summary.finalises} finalisé${summary.finalises > 1 ? "s" : ""}. Ouvrez un dossier pour voir qui doit agir, ce qui est attendu et la prochaine étape.`}
-            </span>
-          ) : (
-            <span>Aucune action ne correspond à cette recherche.</span>
-          )}
-          <Link href={items.length === 0 ? "/cabinet/dossiers" : "/cabinet"} className="lg-link">
-            {items.length === 0 ? "Voir tous les dossiers" : "Réinitialiser la recherche"}
+      <section className="priority-section">
+        <div className="ov-section-head" style={{ padding: 0 }}>
+          <div>
+            <h2>À faire maintenant</h2>
+            <p>Uniquement les actions qui dépendent de votre cabinet.</p>
+          </div>
+          <Link href="/cabinet/actions" className="text-btn">
+            Mes actions <Icon n="chev" />
           </Link>
         </div>
-      ) : (
-        <ul className="lg-list">
-          {shown.map((i) => (
-            <li key={`${i.dossierId}:${i.action.id}`}>
-              <Link href={withBack(`/cabinet/dossiers/${i.dossierId}/actions`, back)} className="lg-act">
-                <span className={`ico ${i.action.kind === "echec" || i.action.kind === "illisible" ? "bad" : "warn"}`}>
-                  <Icon n="warn" />
-                </span>
-                <span className="txt">
-                  <b>{i.action.title}</b>
-                  <small>{nameOf(i.name)} · {formalite(i.forme)} · {i.ref}</small>
-                </span>
-                <span className="chev"><Icon n="chev" /></span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+        {priority.length ? (
+          <div className="priority-list">
+            {priority.map((i) => (
+              <div className="priority-row" key={`${i.dossierId}:${i.action.id}`}>
+                <div className="priority-mark"><Icon n="warn" /></div>
+                <div className="priority-content">
+                  <div>
+                    <strong>{nameOf(i.name)}</strong>
+                    <span className="lg-pill warn">Action requise</span>
+                  </div>
+                  <p>{i.action.title}</p>
+                  <small>{i.ref} · {formalite(i.forme)}</small>
+                </div>
+                <Link href={withBack(`/cabinet/dossiers/${i.dossierId}/actions`, "/cabinet")} className="lg-btn secondary">
+                  Traiter <Icon n="chev" />
+                </Link>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="quiet">
+            <Icon n="circlecheck" /> Rien à faire pour le moment, Légalgo traite votre dossier.
+          </div>
+        )}
+      </section>
+
+      <section className="ov-section">
+        <div className="ov-section-head">
+          <div>
+            <h2>Vos dossiers</h2>
+            <p>Suivi en temps réel des états enregistrés.</p>
+          </div>
+          <Link href="/cabinet/dossiers" className="text-btn">
+            Voir tout <Icon n="chev" />
+          </Link>
+        </div>
+        <div className="table-wrap">
+          <table className="ov-table">
+            <thead>
+              <tr>
+                <th>Dossier</th>
+                <th>Situation</th>
+                <th>Responsable / statut</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {recent.length ? (
+                recent.map(({ row: r, situation: sit }) => (
+                  <tr key={r.id} className="clickable">
+                    <td>
+                      <Link href={withBack(`/cabinet/dossiers/${r.id}`, "/cabinet")} className="ov-company" style={{ display: "flex" }}>
+                        <span className="ov-avatar">{nameOf(r.name).trim().charAt(0).toUpperCase()}</span>
+                        <div>
+                          <strong>{nameOf(r.name)}</strong>
+                          <small>{r.ref} · {formalite(r.forme)}{r.demo ? " · Démo" : ""}</small>
+                        </div>
+                      </Link>
+                    </td>
+                    <td>
+                      {r.stepTitle ?? "Clôturé"}
+                      <small>{sit.headline}</small>
+                    </td>
+                    <td><span className={`lg-pill ${STAGE_TONE[sit.state]}`}>{sit.short}</span></td>
+                    <td>
+                      <Link href={withBack(`/cabinet/dossiers/${r.id}`, "/cabinet")} className="icon-btn" aria-label={`Ouvrir ${nameOf(r.name)}`}>
+                        <Icon n="chev" />
+                      </Link>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={4} className="lg-empty" style={{ border: 0 }}>Aucun dossier pour le moment.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
   );
 }

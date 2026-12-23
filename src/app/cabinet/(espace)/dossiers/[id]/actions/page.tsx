@@ -51,7 +51,7 @@ export default async function Actions({ params, searchParams }: { params: Promis
   const save = saveFieldsAction.bind(null, id, here);
 
   return (
-    <DossierFrame id={id} tab="actions" b={b} situation={info.situation}>
+    <DossierFrame id={id} tab={null} b={b} situation={info.situation}>
       {err && <p className="lg-note bad" role="alert"><b>Enregistrement impossible.</b> {err} L&apos;action reste à traiter : vous pouvez réessayer.</p>}
 
       {all.length === 0 && (
@@ -69,7 +69,7 @@ export default async function Actions({ params, searchParams }: { params: Promis
               <button className="lg-btn primary block" type="submit">J&apos;ai reçu les statuts signés</button>
             </form>
           )}
-          <Link href="/cabinet" className="lg-link">Retour à À traiter</Link>
+          <Link href="/cabinet/actions" className="lg-link">Retour à Mes actions</Link>
         </div>
       )}
 

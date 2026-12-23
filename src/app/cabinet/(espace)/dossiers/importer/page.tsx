@@ -12,7 +12,7 @@ export default async function NouveauDossierPage() {
   const { isDemo } = await getCabinetSession();
   return (
     <div className="lg-page">
-      <Link href="/cabinet" className="lg-back"><Icon n="back" /> À traiter</Link>
+      <Link href="/cabinet/dossiers" className="lg-back"><Icon n="back" /> Dossiers</Link>
       <h1>Nouveau dossier</h1>
       <NewDossier />
       <section className="lg-card" aria-labelledby="demo-t">
