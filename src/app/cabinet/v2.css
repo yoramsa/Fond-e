@@ -63,10 +63,15 @@
 .sidebar {
   width: 246px; position: fixed; left: 0; top: 0; bottom: 0; z-index: 30;
   background: #183b32; color: #fff; display: flex; flex-direction: column;
-  padding: 22px 15px 16px; overflow-y: auto; transform: translateX(-100%); transition: transform 0.2s;
+  padding: 22px 15px 16px; overflow-y: auto;
+  transform: translate3d(-100%, 0, 0); transition: transform 0.2s;
+  will-change: transform; backface-visibility: hidden; isolation: isolate;
 }
-.nav-toggle-input:checked ~ .sidebar { transform: translateX(0); box-shadow: 6px 0 28px rgba(10, 30, 22, 0.35); }
+.nav-toggle-input:checked ~ .sidebar { transform: translate3d(0, 0, 0); box-shadow: 6px 0 28px rgba(10, 30, 22, 0.35); }
 .nav-toggle-input:checked ~ .sidebar-backdrop { display: block; position: fixed; inset: 0; background: rgba(12, 28, 22, 0.45); z-index: 25; }
+@media (max-width: 899px) {
+  html:has(.nav-toggle-input:checked) { overflow: hidden; }
+}
 .sidebar .brand { display: flex; align-items: center; gap: 11px; padding: 0 6px; margin-bottom: 28px; }
 .sidebar .logo-box { width: 40px; height: 40px; border-radius: 11px; background: #d4f0bc; color: #1d4437; display: grid; place-items: center; font-size: 26px; font-weight: 800; flex: none; }
 .sidebar .brand b { font-size: 24px; letter-spacing: -1.4px; line-height: 1; font-family: var(--font-heading); }
