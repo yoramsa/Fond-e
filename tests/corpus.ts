@@ -3,7 +3,7 @@
  * inventées. `lot` : « A » a servi à écrire les règles, « B » a été rédigé
  * autrement et noté avant tout réglage. « C », plus tardif, mesure la
  * généralisation : premier score relevé avant toute correction, hors sujet compris.
- * « D » n'a servi à aucun réglage : son score est celui à attendre d'un document inconnu.
+ * « D » a été écrit après les règles, puis a servi à les élargir : son score actuel ne mesure plus un document inconnu.
  */
 import type { ChampCle, PieceCode } from "../src/lib/engine/pieces";
 

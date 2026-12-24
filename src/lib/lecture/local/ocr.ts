@@ -54,6 +54,8 @@ async function executer<T>(travail: (ocr: Ocr) => Promise<T>): Promise<T> {
     langPath: MODELE,
     cacheMethod: "none",
     gzip: true,
+    // Sans cela, une erreur de l'OCR arrête tout le serveur au lieu d'être rendue à l'appelant.
+    errorHandler: () => undefined,
   });
 
   async function reconnaitre(image: Buffer): Promise<Page> {
