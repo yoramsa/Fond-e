@@ -1,62 +1,50 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Comparaisons } from "@/components/dossier/controles";
+import { DocumentList } from "@/components/dossier/document-list";
+import { DossierEtat } from "@/components/dossier/dossier-etat";
 import { DossierInfos } from "@/components/dossier/dossier-infos";
+import { PiecesAttendues } from "@/components/dossier/pieces-attendues";
 import { Journal } from "@/components/journal/journal";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
-import { isUuid } from "@/lib/engine/documents";
+import { chargerDossier } from "@/lib/dossiers";
 import styles from "../../../cabinet/(espace)/dossiers/[id]/page.module.css";
 
 export default async function ConsoleDossierPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase } = await requirePlatformAdmin();
+  const charge = await chargerDossier(supabase, id);
+  if (!charge) notFound();
+  const { dossier, evaluation } = charge;
 
-  if (!isUuid(id)) {
-    notFound();
-  }
-
-  const [dossierResult, eventsResult] = await Promise.all([
-    supabase
-      .from("dossiers")
-      .select("ref, formality_type, client_full_name, client_email, company_name, created_at, cabinet_id")
-      .eq("id", id)
-      .maybeSingle(),
+  const [{ data: cabinet }, { data: events, error }] = await Promise.all([
+    supabase.from("cabinets").select("name").eq("id", dossier.cabinet_id).maybeSingle(),
     supabase
       .from("dossier_events")
       .select("id, category, message_human, detail, created_at")
       .eq("dossier_id", id)
       .order("created_at", { ascending: false }),
   ]);
-
-  if (dossierResult.error || eventsResult.error) {
-    throw new Error("Lecture du dossier ou de son journal impossible.");
-  }
-
-  const dossier = dossierResult.data;
-  if (!dossier) {
-    notFound();
-  }
-
-  const { data: cabinet } = await supabase
-    .from("cabinets")
-    .select("name")
-    .eq("id", dossier.cabinet_id)
-    .maybeSingle();
+  if (error) throw new Error(`Lecture du journal impossible : ${error.message}`);
 
   return (
     <div>
       <Link href="/console" className={styles.back}>
         ← Supervision
       </Link>
-      <div className={styles.header}>
-        <div>
-          <div className={styles.ref}>{dossier.ref}</div>
-          <h1 className={styles.client}>{dossier.client_full_name}</h1>
-        </div>
-      </div>
+      <DossierEtat dossier={dossier} state={evaluation.state} />
       <div className={styles.grid}>
-        <div className={styles.card}>
-          <h2 className={styles.cardTitle}>Journal du dossier</h2>
-          <Journal events={eventsResult.data} />
+        <div className={styles.column}>
+          <PiecesAttendues evaluation={evaluation} />
+          <Comparaisons comparaisons={evaluation.comparaisons} edition={null} />
+          <div className={styles.card}>
+            <h2 className={styles.cardTitle}>Documents reçus ({dossier.documents.length})</h2>
+            <DocumentList dossier={dossier} documents={evaluation.documents} />
+          </div>
+          <div className={styles.card}>
+            <h2 className={styles.cardTitle}>Journal du dossier</h2>
+            <Journal events={events} />
+          </div>
         </div>
         <DossierInfos dossier={dossier} cabinetName={cabinet?.name} />
       </div>

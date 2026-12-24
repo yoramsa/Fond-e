@@ -1,27 +1,46 @@
 import "server-only";
 import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { analyserTexte, extrairePourType, type Analyse } from "@/lib/engine/analyse";
 import { logEvent } from "@/lib/engine/audit";
-import type { Lecture } from "@/lib/engine/lecture";
-import { pieceDefinition } from "@/lib/engine/pieces";
+import { isPieceCode, pieceDefinition, type PieceCode } from "@/lib/engine/pieces";
+import { MOTEUR } from "@/lib/engine/regles";
+import type { TexteDocument } from "@/lib/engine/texte";
 import { LectureError } from "./erreurs";
-import { lectureConfiguree, lireFichier } from "./lire";
-import { preparerFichier } from "./preparer";
+import { iaActive, lireParIa } from "./ia/lire";
+import { extraireTexte } from "./local";
 
 type Contexte = { supabase: SupabaseClient; userId: string; cabinetId: string };
+type Mode = "locale" | "ia";
+
+/** Sous la durée maximale d'exécution : l'échec est enregistré au lieu d'être coupé net. */
+const DUREE_MAX_MS = 270_000;
 
 /**
  * Réserve la lecture d'un document puis la fait après la réponse, sans bloquer
- * l'utilisateur. Rejouable : la réservation en base empêche deux lectures simultanées.
+ * l'utilisateur. Rejouable : la réservation en base empêche deux lectures
+ * simultanées. La lecture est locale ; l'IA n'est possible que demandée.
  */
 export async function lancerLecture(
   contexte: Contexte,
-  documentId: string
-): Promise<"lancee" | "ignoree" | "non_configuree"> {
-  if (!lectureConfiguree()) return "non_configuree";
+  documentId: string,
+  mode: Mode = "locale"
+): Promise<"lancee" | "ignoree"> {
+  if (mode === "ia" && !iaActive()) return "ignoree";
 
+  const { data: document } = await contexte.supabase
+    .from("documents")
+    .select("dossier_id, storage_path, original_filename, manual_type")
+    .eq("id", documentId)
+    .eq("cabinet_id", contexte.cabinetId)
+    .maybeSingle();
+  if (!document) return "ignoree";
+
+  const type = isPieceCode(document.manual_type) ? document.manual_type : null;
+  const moteur = mode === "ia" ? "ia" : type ? `${MOTEUR}:${type}` : MOTEUR;
   const { data: attempt, error } = await contexte.supabase.rpc("start_document_analysis", {
     p_document_id: documentId,
+    p_moteur: moteur,
   });
   if (error) {
     console.error("[lecture] réservation échouée", error);
@@ -29,62 +48,106 @@ export async function lancerLecture(
   }
   if (typeof attempt !== "number") return "ignoree";
 
-  after(() => executer(contexte, documentId, attempt));
+  after(() => executer(contexte, { id: documentId, ...document }, attempt, moteur, type, mode));
   return "lancee";
 }
 
-async function executer(contexte: Contexte, documentId: string, attempt: number): Promise<void> {
-  const { supabase, userId, cabinetId } = contexte;
+type Document = { id: string; dossier_id: string; storage_path: string; original_filename: string };
+
+/** Le cabinet a dit de quel document il s'agit : on y cherche les informations de ce type. */
+function analyser(texte: TexteDocument, moteur: string, type: PieceCode | null): Analyse {
+  const analyse = analyserTexte(texte, moteur);
+  if (type && !analyse.pieces.some((piece) => piece.type === type)) {
+    analyse.pieces.push({
+      type,
+      certitude: "moyenne",
+      score: 0,
+      pages: [1, texte.pages.at(-1)?.numero ?? 1],
+      regle: { id: "CTL-TYPE", version: 1 },
+      indices: [],
+      ...extrairePourType(texte, type),
+    });
+  }
+  return analyse;
+}
+
+function avecDelai<T>(travail: Promise<T>): Promise<T> {
+  let minuteur: NodeJS.Timeout;
+  const delai = new Promise<never>((_, rejeter) => {
+    minuteur = setTimeout(
+      () =>
+        rejeter(
+          new LectureError(
+            "La lecture a pris trop de temps. Relancez-la ou déposez le document en plusieurs fichiers.",
+            `Délai de ${DUREE_MAX_MS} ms dépassé`,
+            true
+          )
+        ),
+      DUREE_MAX_MS
+    );
+  });
+  return Promise.race([travail, delai]).finally(() => clearTimeout(minuteur));
+}
+
+async function executer(
+  { supabase, userId, cabinetId }: Contexte,
+  document: Document,
+  attempt: number,
+  moteur: string,
+  type: PieceCode | null,
+  mode: Mode
+): Promise<void> {
   const debut = Date.now();
-
-  const { data: document } = await supabase
-    .from("documents")
-    .select("dossier_id, storage_path, original_filename")
-    .eq("id", documentId)
-    .maybeSingle();
-
-  let lecture: Lecture | null = null;
+  let analyse: Analyse | null = null;
   let technique: Record<string, unknown> = {};
   let echec: LectureError | null = null;
+
   try {
-    if (!document) throw new Error("Document introuvable au moment de la lecture");
-    const { data: blob, error } = await supabase.storage
-      .from("documents")
-      .download(document.storage_path);
-    if (error || !blob) throw new Error(`Téléchargement : ${error?.message ?? "fichier vide"}`);
-    const contenu = await preparerFichier(Buffer.from(await blob.arrayBuffer()));
-    ({ lecture, technique } = await lireFichier(contenu));
+    await avecDelai(
+      (async () => {
+        const { data: blob, error } = await supabase.storage.from("documents").download(document.storage_path);
+        if (error || !blob) throw new Error(`Téléchargement : ${error?.message ?? "fichier vide"}`);
+        const texte = await extraireTexte(Buffer.from(await blob.arrayBuffer()));
+        if (mode === "ia") ({ analyse, technique } = await lireParIa(texte));
+        else analyse = analyser(texte, moteur, type);
+      })()
+    );
   } catch (error) {
+    analyse = null;
     echec =
       error instanceof LectureError
         ? error
         : new LectureError(
             "La lecture n'a pas abouti. Réessayez.",
-            error instanceof Error ? error.message : String(error),
+            error instanceof Error ? `${error.name} : ${error.message}` : String(error),
             true
           );
   }
+  // TypeScript ne voit pas l'affectation faite dans la fonction asynchrone.
+  const lue = analyse as Analyse | null;
 
   const { data: enregistree, error: finishError } = await supabase.rpc("finish_document_analysis", {
-    p_document_id: documentId,
+    p_document_id: document.id,
     p_attempt: attempt,
-    p_result: lecture,
+    p_result: lue,
     p_error: echec?.human ?? null,
     p_retryable: echec?.retryable ?? false,
   });
   if (finishError) console.error("[lecture] enregistrement échoué", finishError);
-  if (!document) return;
 
-  // Le journal est définitif : on y met les types reconnus, jamais les données personnelles lues.
+  // Le journal est définitif : on y met les types et les règles, jamais les données personnelles lues.
   const commun = {
-    document_id: documentId,
+    document_id: document.id,
     essai: attempt,
+    moteur,
+    envoye_a_une_ia: mode === "ia",
     duree_ms: Date.now() - debut,
     resultat_enregistre: enregistree === true,
     ...(finishError ? { erreur_enregistrement: finishError.message } : {}),
+    ...technique,
   };
   const nom = document.original_filename;
-  const labels = lecture?.pieces.map((piece) => pieceDefinition(piece.type).label) ?? [];
+  const labels = lue?.pieces.map((piece) => pieceDefinition(piece.type).label) ?? [];
   await logEvent(supabase, {
     cabinetId,
     dossierId: document.dossier_id,
@@ -99,18 +162,18 @@ async function executer(contexte: Contexte, documentId: string, attempt: number)
       : {
           category: "metier",
           eventType: "document_lu",
-          messageHuman:
-            labels.length > 0
-              ? `Document « ${nom} » lu : ${labels.join(", ")}.`
-              : `Document « ${nom} » lu : aucune pièce connue reconnue.`,
+          messageHuman: `Document « ${nom} » lu ${mode === "ia" ? "par une IA, à la demande du cabinet" : "sur notre serveur"} : ${
+            labels.length > 0 ? labels.join(", ") : "aucune pièce connue reconnue"
+          }.`,
           detail: {
             ...commun,
-            ...technique,
-            pieces: lecture?.pieces.map(({ type, certitude, lisible, signature }) => ({
-              type,
+            pages: lue?.source.pages.map(({ numero, methode, confiance }) => ({ numero, methode, confiance })),
+            pieces: lue?.pieces.map(({ type: t, certitude, score, regle, champs }) => ({
+              type: t,
               certitude,
-              lisible,
-              signature,
+              score,
+              regle,
+              informations_trouvees: champs.map(({ cle }) => cle),
             })),
           },
         }),

@@ -1,18 +1,40 @@
-import { formalite, type PieceAttendue } from "./formalites";
-import { LectureSchema, type PieceLue } from "./lecture";
-import { CHAMPS, isPieceCode, pieceDefinition, type PieceCode } from "./pieces";
+import { AnalyseSchema, type Analyse, type ChampLu, type PieceLue } from "./analyse";
+import { formalite, type AttenteDefinition, type Categorie, type Faits } from "./formalites";
+import {
+  champDefinition,
+  isChampCle,
+  isPieceCode,
+  pieceDefinition,
+  type ChampCle,
+  type PieceCode,
+} from "./pieces";
+import { REGLES_COMPARAISON, type ValeurComparee } from "./regles/comparaisons";
+import {
+  CONFIANCE_VALEUR_MIN,
+  REGLES_CONTROLE,
+  type PieceControlee,
+  type StatutControle,
+} from "./regles/controles";
+import { forme, presenter, rapprocher } from "./valeurs";
 
 /**
- * Évalue un dossier à partir des seuls faits enregistrés : fichiers déposés,
- * lectures abouties, corrections du cabinet. Rien n'est stocké ni supposé :
- * une pièce non trouvée est annoncée comme telle, jamais comme refusée.
+ * Évalue un dossier à partir des seuls faits enregistrés : fichiers, lectures,
+ * réponses du cabinet. Rien n'est stocké ni supposé. Une pièce d'une étape
+ * future est « à venir » : ni anomalie, ni demande au client.
  */
 
 /** Au-delà, une lecture restée « en cours » a été interrompue et peut être relancée. */
 export const LECTURE_INTERROMPUE_MS = 6 * 60 * 1000;
 
+export type DossierBrut = {
+  formality_type: string;
+  client_full_name: string;
+  company_name: string | null;
+};
+
 export type DocumentBrut = {
   id: string;
+  original_filename: string;
   manual_type: string | null;
   analyse: {
     status: "en_cours" | "terminee" | "echouee";
@@ -23,217 +45,479 @@ export type DocumentBrut = {
   } | null;
 };
 
+/** Réponse d'une personne à un doute. `empreinte` : ce qu'elle a vu en répondant. */
+export type Verification = {
+  document_id: string | null;
+  cible: string;
+  empreinte: string | null;
+  valeur: string | null;
+};
+
+export type ChampEvalue = {
+  cle: ChampCle;
+  label: string;
+  valeur: string | null;
+  lu: ChampLu | null;
+  /** Saisi ou confirmé par le cabinet. */
+  corrige: boolean;
+  doute: string | null;
+  indispensable: boolean;
+};
+
+export type ControleEvalue = {
+  regle: { id: string; version: number };
+  titre: string;
+  statut: StatutControle;
+  explication: string;
+  /** Vérifié par une personne : le doute est levé. */
+  leve: boolean;
+  cible: string;
+  empreinte: string;
+  /** Question à laquelle on répond par oui ou non ; null tant qu'elle est ouverte. */
+  ouiNon?: "oui" | "non" | null;
+};
+
+export type ComparaisonEvaluee = ControleEvalue & {
+  elements: { documentId: string | null; origine: string; valeur: string }[];
+};
+
 export type PieceEvaluee = {
+  /** Identifie la pièce dans son fichier. */
+  cle: string;
   type: PieceCode;
   label: string;
-  points: string[];
-  informations: { label: string; valeur: string }[];
+  lue: PieceLue | null;
+  signature: PieceControlee["signature"] | null;
+  champs: ChampEvalue[];
+  controles: ControleEvalue[];
+  /** Doutes qui attendent une réponse, contrôles et comparaisons confondus. */
+  aVerifier: string[];
 };
 
 export type DocumentEvalue = {
   id: string;
+  nom: string;
   lecture: "a_lire" | "en_cours" | "lue" | "echouee";
   erreur: string | null;
   relancable: boolean;
   corrige: boolean;
+  analyse: Analyse | null;
   pieces: PieceEvaluee[];
 };
+
+export type StatutAttente =
+  | "trouvee"
+  | "a_verifier"
+  | "a_remplacer"
+  | "a_fournir"
+  | "a_determiner"
+  | "a_signer"
+  | "possible"
+  | "a_venir"
+  | "sans_objet";
 
 export type AttenteEvaluee = {
   code: string;
   label: string;
-  cas: string | null;
-  statut: "recue" | "a_verifier" | "manquante";
+  categorie: Categorie;
+  statut: StatutAttente;
+  quand: string;
+  qui: string;
+  description: string;
+  question: string | null;
+  /** Réponse du cabinet à la condition, à distinguer d'une déduction. */
+  reponse: "oui" | "non" | null;
 };
 
 export type DossierStateCode =
   | "nouveau"
   | "documents_recus"
   | "lecture_en_cours"
-  | "pieces_manquantes"
+  | "a_completer"
   | "a_verifier"
-  | "pieces_recues";
+  | "a_jour";
 
 export type EvaluationDossier = {
   state: { code: DossierStateCode; label: string; description: string };
-  attendues: AttenteEvaluee[];
-  selonCas: AttenteEvaluee[];
+  attentes: AttenteEvaluee[];
   documents: DocumentEvalue[];
+  comparaisons: ComparaisonEvaluee[];
   nonIdentifies: number;
 };
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ORDRE_CONTROLES: Record<StatutControle, number> = { ecart: 0, a_verifier: 1, conforme: 2 };
 
-function dateParis(date: Date): string {
-  return date.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-}
+export const cibleChamp = (piece: string, champ: ChampCle) => `champ:${piece}:${champ}`;
+export const cibleSignature = (piece: string) => `signature:${piece}`;
+export const cibleCondition = (code: string) => `condition:${code}`;
 
-function validDate(value: string | null): string | null {
-  return value && ISO_DATE.test(value) && !Number.isNaN(Date.parse(value)) ? value : null;
-}
-
-function frenchDate(iso: string): string {
-  return iso.split("-").reverse().join("/");
-}
-
-function monthsBefore(today: string, months: number): string {
-  const [year, month, day] = today.split("-").map(Number) as [number, number, number];
-  const lastDay = new Date(Date.UTC(year, month - months, 0)).getUTCDate();
-  return new Date(Date.UTC(year, month - 1 - months, Math.min(day, lastDay)))
-    .toISOString()
-    .slice(0, 10);
-}
-
-function pointsAVerifier(piece: PieceLue, today: string): string[] {
-  const definition = pieceDefinition(piece.type);
-  const issued = validDate(piece.date_document);
-  const expires = validDate(piece.date_expiration);
-  const points: string[] = [];
-
-  if (!piece.lisible) points.push("Document difficile à lire");
-  if (piece.certitude === "faible") points.push("Type de pièce à confirmer");
-  if (definition.signature && piece.signature === "absente") points.push("Signature non trouvée");
-  if (definition.signature && piece.signature === "indeterminee") {
-    points.push("Signature à vérifier");
-  }
-  if (expires && expires < today) points.push(`Expirée depuis le ${frenchDate(expires)}`);
-  if (definition.ancienneteMax) {
-    if (!issued) {
-      points.push(`Date non trouvée (moins de ${definition.ancienneteMax} mois exigés)`);
-    } else if (issued < monthsBefore(today, definition.ancienneteMax)) {
-      points.push(`Date du ${frenchDate(issued)}, plus de ${definition.ancienneteMax} mois`);
-    }
-  }
-  return points;
-}
-
-function evaluerPiece(piece: PieceLue, today: string): PieceEvaluee {
-  const { champs, label } = pieceDefinition(piece.type);
-  const informations: PieceEvaluee["informations"] = champs.flatMap((cle) => {
-    const valeurs = piece.informations
-      .filter((info) => info.cle === cle && info.valeur.trim())
-      .map((info) => info.valeur.trim());
-    return valeurs.length > 0 ? [{ label: CHAMPS[cle], valeur: valeurs.join(", ") }] : [];
-  });
-  const issued = validDate(piece.date_document);
-  const expires = validDate(piece.date_expiration);
-  if (issued) informations.push({ label: "Date du document", valeur: frenchDate(issued) });
-  if (expires) informations.push({ label: "Valable jusqu'au", valeur: frenchDate(expires) });
-  return { type: piece.type, label, points: pointsAVerifier(piece, today), informations };
+export function lireCible(cible: string): { genre: string; champ: ChampCle | null } {
+  const [genre, , champ] = cible.split(":");
+  return { genre: genre ?? "", champ: isChampCle(champ) ? champ : null };
 }
 
 function plural(count: number, one: string, many: string): string {
   return count > 1 ? `${count} ${many}` : `${count} ${one}`;
 }
 
-export function evaluerDossier(
-  formalityType: string,
-  documents: readonly DocumentBrut[],
-  now: Date = new Date()
-): EvaluationDossier {
-  const today = dateParis(now);
-  const lues: PieceLue[] = [];
+class Reponses {
+  private readonly parCible = new Map<string, Verification>();
+  constructor(verifications: readonly Verification[]) {
+    for (const v of verifications) this.parCible.set(`${v.document_id ?? ""}|${v.cible}`, v);
+  }
+  lire(documentId: string | null, cible: string): Verification | undefined {
+    return this.parCible.get(`${documentId ?? ""}|${cible}`);
+  }
+  /** Une confirmation ne vaut que pour ce qui était affiché quand elle a été donnée. */
+  leve(documentId: string | null, cible: string, empreinte: string): boolean {
+    return this.lire(documentId, cible)?.empreinte === empreinte;
+  }
+}
 
-  const evalues = documents.map((document): DocumentEvalue => {
-    const { analyse } = document;
-    const parsed =
-      analyse?.status === "terminee" ? LectureSchema.safeParse(analyse.result) : undefined;
-    const manual = isPieceCode(document.manual_type) ? document.manual_type : null;
-    let pieces = parsed?.success ? parsed.data.pieces : [];
+function ouiNon(valeur: string | null | undefined): "oui" | "non" | null {
+  return valeur === "oui" || valeur === "non" ? valeur : null;
+}
 
-    let evaluees: PieceEvaluee[];
-    if (manual) {
-      // La correction du cabinet l'emporte ; on garde ce qui a été lu pour ce type.
-      pieces = pieces
-        .filter((piece) => piece.type === manual)
-        .map((piece) => ({ ...piece, certitude: "elevee" as const }));
-      evaluees =
-        pieces.length > 0
-          ? pieces.map((piece) => evaluerPiece(piece, today))
-          : [{ type: manual, label: pieceDefinition(manual).label, points: [], informations: [] }];
-    } else {
-      evaluees = pieces.map((piece) => evaluerPiece(piece, today));
-    }
-    lues.push(...pieces);
+function douteDuChamp(lu: ChampLu): string | null {
+  if (lu.autres.length > 0) return `lu « ${lu.valeur} », mais aussi « ${lu.autres.join(" », « ")} »`;
+  if (lu.methode === "ia") return `« ${lu.valeur} » proposé par une IA`;
+  if (!lu.certifiee && lu.confiance !== null && lu.confiance < CONFIANCE_VALEUR_MIN) {
+    return `« ${lu.valeur} » lu avec ${lu.confiance} % de confiance`;
+  }
+  return null;
+}
 
-    const interrupted =
-      analyse?.status === "en_cours" &&
-      now.getTime() - Date.parse(analyse.started_at) > LECTURE_INTERROMPUE_MS;
-    const unreadable = parsed !== undefined && !parsed.success;
+function evaluerPiece(
+  documentId: string,
+  cle: string,
+  type: PieceCode,
+  lue: PieceLue | null,
+  analyse: Analyse | null,
+  manuelle: boolean,
+  reponses: Reponses,
+  aujourdhui: string
+): PieceEvaluee {
+  const definition = pieceDefinition(type);
 
-    return {
-      id: document.id,
-      lecture: !analyse
-        ? "a_lire"
-        : analyse.status === "terminee" && !unreadable
-          ? "lue"
-          : analyse.status === "en_cours" && !interrupted
-            ? "en_cours"
-            : "echouee",
-      erreur: interrupted
-        ? "La lecture a été interrompue."
-        : (analyse?.error_human ?? (unreadable ? "Le résultat de la lecture est inexploitable." : null)),
-      relancable: !analyse || interrupted || (analyse.status === "echouee" && analyse.retryable),
-      corrige: manual !== null,
-      pieces: evaluees,
-    };
+  const champs = definition.champs.flatMap((champ): ChampEvalue[] => {
+    const lu = lue?.champs.find((c) => c.cle === champ) ?? null;
+    const reponse = reponses.lire(documentId, cibleChamp(cle, champ));
+    const indispensable = definition.indispensables.includes(champ);
+    if (!lu && !reponse?.valeur && !indispensable) return [];
+    return [
+      {
+        cle: champ,
+        label: champDefinition(champ).label,
+        valeur: reponse?.valeur ? presenter(champDefinition(champ).type, reponse.valeur) : (lu?.valeur ?? null),
+        lu,
+        corrige: Boolean(reponse?.valeur),
+        doute: lu && !reponse?.valeur ? douteDuChamp(lu) : null,
+        indispensable,
+      },
+    ];
   });
 
-  const toutes = evalues.flatMap((document) => document.pieces);
-  const evaluerAttente = (attente: PieceAttendue): AttenteEvaluee => {
-    const candidates = toutes.filter((piece) => attente.accepte.includes(piece.type));
-    return {
-      code: attente.code,
-      label: attente.label,
-      cas: attente.cas ?? null,
-      statut:
-        candidates.length === 0
-          ? "manquante"
-          : candidates.some((piece) => piece.points.length === 0)
-            ? "recue"
-            : "a_verifier",
-    };
-  };
-  const ferme = ({ cas, exigeeSi }: PieceAttendue) =>
-    !cas ||
-    (exigeeSi !== undefined &&
-      lues.some(
-        (piece) =>
-          piece.type === exigeeSi.piece &&
-          piece.informations.some(
-            (info) =>
-              info.cle === exigeeSi.champ && info.valeur.trim().toLowerCase() === exigeeSi.valeur
-          )
-      ));
+  const valeurs = new Map(champs.map((champ) => [champ.cle, champ.valeur]));
+  const reponseSignature = ouiNon(reponses.lire(documentId, cibleSignature(cle))?.valeur);
+  const signature: PieceControlee["signature"] | null = !definition.signature
+    ? null
+    : reponseSignature
+      ? reponseSignature
+      : analyse?.source.signatureElectronique
+        ? "electronique"
+        : valeurs.get("projet") === "oui"
+          ? "non"
+          : "inconnue";
 
-  const definitions = formalite(formalityType)?.pieces ?? [];
-  const attendues = definitions.filter(ferme).map(evaluerAttente);
-  const selonCas = definitions.filter((attente) => !ferme(attente)).map(evaluerAttente);
-  const nonIdentifies = evalues.filter((document) => document.pieces.length === 0).length;
+  const pages = analyse?.source.pages.filter(
+    ({ numero }) => !lue || (numero >= lue.pages[0] && numero <= lue.pages[1])
+  );
+  const controlee: PieceControlee = {
+    type,
+    certitude: lue?.certitude ?? "moyenne",
+    origine: manuelle ? "cabinet" : (analyse?.origine ?? "cabinet"),
+    confiancePages: pages?.map(({ confiance }) => confiance) ?? [],
+    mrzValide: lue?.mrzValide ?? null,
+    signature: signature ?? "inconnue",
+    valeur: (champ) => valeurs.get(champ) ?? null,
+    douteux: champs.flatMap(({ cle: champ, doute }) => (doute ? [{ cle: champ, motif: doute }] : [])),
+  };
+
+  const controles = REGLES_CONTROLE.flatMap((regle): ControleEvalue[] => {
+    if (regle.pieces !== "toutes" && !regle.pieces.includes(type)) return [];
+    // Le type choisi par le cabinet dispense de confirmer le type, pas de vérifier ce qui a été lu.
+    const vue = regle.id === "CTL-TYPE" ? controlee : { ...controlee, origine: lue ? analyse!.origine : controlee.origine };
+    const resultat = regle.verifier(vue, aujourdhui);
+    if (!resultat) return [];
+    const cible =
+      regle.id === "CTL-SIGNATURE" ? cibleSignature(cle) : `controle:${cle}:${regle.id}`;
+    return [
+      {
+        regle: { id: regle.id, version: regle.version },
+        titre: regle.titre,
+        ...resultat,
+        cible,
+        empreinte: resultat.explication,
+        leve: resultat.statut !== "conforme" && reponses.leve(documentId, cible, resultat.explication),
+        ...(regle.id === "CTL-SIGNATURE" && signature !== "electronique" ? { ouiNon: reponseSignature } : {}),
+      },
+    ];
+  }).sort((a, b) => ORDRE_CONTROLES[a.statut] - ORDRE_CONTROLES[b.statut]);
 
   return {
-    state: deriveState(evalues, attendues, nonIdentifies),
-    attendues,
-    selonCas,
-    documents: evalues,
+    cle,
+    type,
+    label: definition.label,
+    lue,
+    signature,
+    champs,
+    controles,
+    aVerifier: controles.filter(({ statut, leve }) => statut !== "conforme" && !leve).map(({ explication }) => explication),
+  };
+}
+
+function evaluerDocument(
+  document: DocumentBrut,
+  reponses: Reponses,
+  aujourdhui: string,
+  now: Date,
+  moteur: string
+): DocumentEvalue {
+  const brut = document.analyse;
+  const lisible = brut?.status === "terminee" ? AnalyseSchema.safeParse(brut.result) : undefined;
+  const analyse = lisible?.success ? lisible.data : null;
+  const manuel = isPieceCode(document.manual_type) ? document.manual_type : null;
+  const interrompue =
+    brut?.status === "en_cours" && now.getTime() - Date.parse(brut.started_at) > LECTURE_INTERROMPUE_MS;
+  const ancienne = lisible !== undefined && !lisible.success;
+
+  const lues = (analyse?.pieces ?? []).filter(({ type }) => !manuel || type === manuel);
+  const compte = new Map<PieceCode, number>();
+  const pieces = lues.map((lue) => {
+    const rang = (compte.get(lue.type) ?? 0) + 1;
+    compte.set(lue.type, rang);
+    const cle = rang > 1 ? `${lue.type}-${rang}` : lue.type;
+    return evaluerPiece(document.id, cle, lue.type, lue, analyse, manuel !== null, reponses, aujourdhui);
+  });
+  if (manuel && pieces.length === 0) {
+    pieces.push(evaluerPiece(document.id, manuel, manuel, null, analyse, true, reponses, aujourdhui));
+  }
+
+  return {
+    id: document.id,
+    nom: document.original_filename,
+    lecture: !brut
+      ? "a_lire"
+      : analyse
+        ? "lue"
+        : brut.status === "en_cours" && !interrompue
+          ? "en_cours"
+          : ancienne
+            ? "a_lire"
+            : "echouee",
+    erreur: interrompue ? "La lecture a été interrompue." : (brut?.error_human ?? null),
+    relancable:
+      !brut ||
+      interrompue ||
+      ancienne ||
+      (brut.status === "echouee" && brut.retryable) ||
+      (analyse !== null && !analyse.moteur.startsWith(moteur)),
+    corrige: manuel !== null,
+    analyse,
+    pieces,
+  };
+}
+
+function comparer(
+  dossier: DossierBrut,
+  documents: readonly DocumentEvalue[],
+  reponses: Reponses
+): ComparaisonEvaluee[] {
+  type Element = ValeurComparee & { documentId: string | null; origine: string; cle: string };
+
+  return REGLES_COMPARAISON.flatMap((regle) => {
+    const elements = regle.sources.flatMap(({ piece, champs }): Element[] => {
+      if (piece === "dossier") {
+        const valeur = champs[0] === "client" ? dossier.client_full_name : dossier.company_name;
+        return valeur
+          ? [{ piece, valeur, documentId: null, cle: "dossier", origine: "Saisi à la création du dossier" }]
+          : [];
+      }
+      return documents.flatMap((document) =>
+        document.pieces
+          .filter(({ type }) => type === piece)
+          .flatMap((evaluee) => {
+            const valeurs = champs.map((champ) => evaluee.champs.find(({ cle }) => cle === champ)?.valeur ?? null);
+            if (valeurs.includes(null)) return [];
+            const valeur = valeurs.join(" ");
+            if (forme(regle.type, valeur) === null) return [];
+            return [
+              { piece, valeur, documentId: document.id, cle: `${document.id}/${evaluee.cle}`, origine: evaluee.label },
+            ];
+          })
+      );
+    });
+
+    // Un bail ou une domiciliation justifie le siège : le domicile n'a plus à y correspondre.
+    const retenus =
+      regle.id === "CMP-SIEGE" && elements.some(({ piece }) => piece === "justificatif_siege")
+        ? elements.filter(({ piece }) => piece !== "justificatif_domicile")
+        : elements;
+    const [reference, ...autres] = retenus;
+    if (!reference) return [];
+
+    return autres.flatMap((autre): ComparaisonEvaluee[] => {
+      const resultat = regle.comparer(reference, autre);
+      if (!resultat) return [];
+      const cible = `comparaison:${regle.id}:${reference.cle}:${autre.cle}`;
+      const empreinte = `${reference.valeur} | ${autre.valeur}`;
+      return [
+        {
+          regle: { id: regle.id, version: regle.version },
+          titre: regle.titre,
+          ...resultat,
+          cible,
+          empreinte,
+          leve: resultat.statut !== "conforme" && reponses.leve(null, cible, empreinte),
+          elements: [reference, autre].map(({ documentId, origine, valeur }) => ({ documentId, origine, valeur })),
+        },
+      ];
+    });
+  }).sort((a, b) => ORDRE_CONTROLES[a.statut] - ORDRE_CONTROLES[b.statut]);
+}
+
+function evaluerAttentes(
+  definitions: readonly AttenteDefinition[],
+  dossier: DossierBrut,
+  documents: readonly DocumentEvalue[],
+  reponses: Reponses
+): AttenteEvaluee[] {
+  const pieces = documents.flatMap((document) => document.pieces);
+  const valeurDe: Faits["valeur"] = (type, champ) =>
+    pieces
+      .filter((piece) => piece.type === type)
+      .flatMap((piece) => piece.champs.find(({ cle }) => cle === champ)?.valeur ?? [])[0] ?? null;
+  const faits: Faits = {
+    valeur: valeurDe,
+    denomination: valeurDe("statuts", "denomination") ?? dossier.company_name,
+  };
+
+  const deLaSociete = (piece: PieceEvaluee, attendue: AttenteDefinition["societe"]): boolean => {
+    if (!attendue) return true;
+    const nom = piece.champs.find(({ cle }) => cle === "denomination")?.valeur;
+    const creee =
+      nom && faits.denomination ? rapprocher("texte", nom, faits.denomination) !== "different" : false;
+    return attendue === "creee" ? creee : !creee;
+  };
+
+  const evaluees = new Map<string, AttenteEvaluee>();
+  const evaluer = (definition: AttenteDefinition): AttenteEvaluee => {
+    const connue = evaluees.get(definition.code);
+    if (connue) return connue;
+
+    const candidates = pieces.filter(
+      (piece) =>
+        definition.accepte.includes(piece.type) &&
+        deLaSociete(piece, definition.societe) &&
+        // Un document non signé ne tient pas lieu de version signée.
+        !(definition.signee && piece.signature === "non")
+    );
+    const reponse = ouiNon(reponses.lire(null, cibleCondition(definition.code))?.valeur);
+    const condition = definition.condition
+      ? (reponse ?? definition.condition.deduire?.(faits) ?? null)
+      : "oui";
+    const pretes = (definition.apres ?? []).every((code) => {
+      const avant = definitions.find((d) => d.code === code);
+      return !avant || evaluer(avant).statut === "trouvee";
+    });
+    const existeNonSignee =
+      definition.signee === true &&
+      pieces.some((piece) => definition.accepte.includes(piece.type) && piece.signature === "non");
+
+    let statut: StatutAttente;
+    if (candidates.some((piece) => piece.aVerifier.length === 0)) statut = "trouvee";
+    else if (candidates.length > 0) statut = candidates.every(enEcart) ? "a_remplacer" : "a_verifier";
+    else if (condition === "non") statut = "sans_objet";
+    else if (condition === null) statut = "a_determiner";
+    else if (!pretes) statut = "a_venir";
+    else if (definition.categorie === "initial") statut = "a_fournir";
+    else if (existeNonSignee) statut = "a_signer";
+    else if (definition.categorie === "conditionnel" && definition.qui === "Client") statut = "a_fournir";
+    else statut = definition.apres ? "possible" : "a_venir";
+
+    const evaluee: AttenteEvaluee = {
+      code: definition.code,
+      label: definition.label,
+      categorie: definition.categorie,
+      statut,
+      quand: definition.quand,
+      qui: definition.qui,
+      description: definition.description,
+      question: definition.condition?.question ?? null,
+      reponse,
+    };
+    evaluees.set(definition.code, evaluee);
+    return evaluee;
+  };
+  return definitions.map(evaluer);
+}
+
+export function evaluerDossier(
+  dossier: DossierBrut,
+  bruts: readonly DocumentBrut[],
+  verifications: readonly Verification[],
+  moteur: string,
+  now: Date = new Date()
+): EvaluationDossier {
+  const aujourdhui = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const reponses = new Reponses(verifications);
+  const documents = bruts.map((brut) => evaluerDocument(brut, reponses, aujourdhui, now, moteur));
+  const comparaisons = comparer(dossier, documents, reponses);
+  const attentes = evaluerAttentes(
+    formalite(dossier.formality_type)?.attentes ?? [],
+    dossier,
+    documents,
+    reponses
+  );
+  const nonIdentifies = documents.filter(({ pieces }) => pieces.length === 0).length;
+  return {
+    state: deriveState(documents, attentes, comparaisons, nonIdentifies),
+    attentes,
+    documents,
+    comparaisons,
     nonIdentifies,
   };
 }
 
+/** Un contrôle a établi que la pièce ne convient pas : expirée, trop ancienne… */
+function enEcart({ controles }: PieceEvaluee): boolean {
+  return controles.some(({ statut, leve }) => statut === "ecart" && !leve);
+}
+
+export function enAttente(controles: readonly ControleEvalue[]): number {
+  return controles.filter(({ statut, leve }) => statut !== "conforme" && !leve).length;
+}
+
 function deriveState(
-  documents: DocumentEvalue[],
-  attendues: AttenteEvaluee[],
+  documents: readonly DocumentEvalue[],
+  attentes: readonly AttenteEvaluee[],
+  comparaisons: readonly ComparaisonEvaluee[],
   nonIdentifies: number
 ): EvaluationDossier["state"] {
-  const manquantes = attendues.filter((attente) => attente.statut === "manquante").length;
-  const aVerifier = attendues.filter((attente) => attente.statut === "a_verifier").length;
-  const enCours = documents.filter((document) => document.lecture === "en_cours").length;
+  const aFournir = attentes.filter(
+    ({ statut, categorie, qui }) =>
+      statut === "a_fournir" || (statut === "a_remplacer" && (categorie === "initial" || qui === "Client"))
+  ).length;
+  const enCours = documents.filter(({ lecture }) => lecture === "en_cours").length;
+  const aVerifier =
+    documents.flatMap(({ pieces }) => pieces).reduce((total, piece) => total + piece.aVerifier.length, 0) +
+    enAttente(comparaisons);
 
   if (documents.length === 0) {
     return {
       code: "nouveau",
       label: "Nouveau dossier",
-      description: "Aucun document déposé pour l'instant.",
+      description: `${plural(aFournir, "document à fournir", "documents à fournir")} pour démarrer.`,
     };
   }
   if (enCours > 0) {
@@ -250,23 +534,24 @@ function deriveState(
       description: `${plural(documents.length, "document reçu, non identifié", "documents reçus, non identifiés")}.`,
     };
   }
-  if (manquantes > 0) {
+  const verification = aVerifier > 0 ? ` ${plural(aVerifier, "point à vérifier", "points à vérifier")}.` : "";
+  if (aFournir > 0) {
     return {
-      code: "pieces_manquantes",
-      label: plural(manquantes, "pièce manquante", "pièces manquantes"),
-      description: `${plural(attendues.length - manquantes, "pièce trouvée", "pièces trouvées")} sur ${attendues.length} attendues.`,
+      code: "a_completer",
+      label: plural(aFournir, "document à fournir", "documents à fournir"),
+      description: `À demander au client.${verification}`,
     };
   }
   if (aVerifier > 0) {
     return {
       code: "a_verifier",
-      label: "À vérifier",
-      description: `Aucune pièce ne manque, ${plural(aVerifier, "est à vérifier", "sont à vérifier")}.`,
+      label: plural(aVerifier, "point à vérifier", "points à vérifier"),
+      description: "Rien à demander au client pour l'instant.",
     };
   }
   return {
-    code: "pieces_recues",
-    label: "Pièces reçues",
-    description: "Toutes les pièces attendues ont été trouvées. À relire avant le dépôt.",
+    code: "a_jour",
+    label: "À jour",
+    description: "Rien à demander ni à vérifier pour l'instant.",
   };
 }

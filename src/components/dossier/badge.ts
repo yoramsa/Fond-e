@@ -7,7 +7,7 @@ export const BADGE_STYLE: Record<DossierStateCode, string | undefined> = {
   nouveau: badge.neutre,
   documents_recus: badge.neutre,
   lecture_en_cours: badge.neutre,
-  pieces_manquantes: badge.attention,
+  a_completer: badge.attention,
   a_verifier: badge.attention,
-  pieces_recues: badge.succes,
+  a_jour: badge.succes,
 };

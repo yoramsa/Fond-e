@@ -17,6 +17,9 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
           </Link>
           <div className={styles.right}>
             <span className={styles.who}>{user.email}</span>
+            <Link href="/console/regles" className={styles.navLink}>
+              Règles
+            </Link>
             <Link href="/cabinet" className={styles.navLink}>
               Mon cabinet
             </Link>

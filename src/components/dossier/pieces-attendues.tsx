@@ -1,55 +1,93 @@
-import type { AttenteEvaluee, EvaluationDossier } from "@/lib/engine/evaluation";
+import {
+  cibleCondition,
+  type AttenteEvaluee,
+  type EvaluationDossier,
+  type StatutAttente,
+} from "@/lib/engine/evaluation";
+import { CATEGORIES, type Categorie } from "@/lib/engine/formalites";
 import { badge } from "./badge";
 import styles from "./pieces-attendues.module.css";
+import { OuiNon } from "./reponses";
 
-const STATUT = {
-  recue: { label: "Trouvée", style: badge.succes },
-  a_verifier: { label: "À vérifier", style: badge.attention },
-  manquante: { label: "Manquante", style: badge.neutre },
-} as const;
+const STATUT: Record<StatutAttente, { label: string; pluriel: string; style: string | undefined }> = {
+  a_remplacer: { label: "À remplacer", pluriel: "à remplacer", style: badge.attention },
+  a_fournir: { label: "À fournir", pluriel: "à fournir", style: badge.attention },
+  a_verifier: { label: "À vérifier", pluriel: "à vérifier", style: badge.attention },
+  a_signer: { label: "À signer", pluriel: "à signer", style: badge.neutre },
+  possible: { label: "Possible maintenant", pluriel: "possibles maintenant", style: badge.neutre },
+  a_determiner: { label: "À préciser", pluriel: "à préciser", style: badge.neutre },
+  trouvee: { label: "Trouvé", pluriel: "trouvés", style: badge.succes },
+  a_venir: { label: "À venir", pluriel: "à venir", style: badge.neutre },
+  sans_objet: { label: "Sans objet", pluriel: "sans objet", style: badge.neutre },
+};
+const PRIORITE = Object.keys(STATUT) as StatutAttente[];
 
-function Attente({ attente }: { attente: AttenteEvaluee }) {
-  const statut = STATUT[attente.statut];
+function resume(attentes: readonly AttenteEvaluee[]): string {
+  const premier = PRIORITE.find((statut) => attentes.some((a) => a.statut === statut))!;
+  const nombre = attentes.filter(({ statut }) => statut === premier).length;
+  return nombre > 1 ? `${nombre} ${STATUT[premier].pluriel}` : `1 ${STATUT[premier].label.toLowerCase()}`;
+}
+
+function Attente({ attente, dossierId }: { attente: AttenteEvaluee; dossierId: string | null }) {
+  const { label, style } = STATUT[attente.statut];
+  const { question, reponse } = attente;
+  const repondre = question !== null && (attente.statut === "a_determiner" || reponse !== null);
   return (
     <li className={styles.row}>
-      <span>
-        {attente.label}
-        {attente.cas ? <span className={styles.cas}>{attente.cas}</span> : null}
-      </span>
-      {attente.cas && attente.statut === "manquante" ? null : (
-        <span className={`${badge.badge} ${statut.style}`}>{statut.label}</span>
-      )}
+      <div className={styles.texte}>
+        <span className={styles.nom}>{attente.label}</span>
+        <span className={styles.detail}>{repondre ? question : `${attente.quand} · ${attente.qui}`}</span>
+        {repondre && dossierId ? (
+          <OuiNon
+            question={question}
+            reponse={reponse}
+            cible={{ dossierId, documentId: null, cible: cibleCondition(attente.code) }}
+          />
+        ) : null}
+      </div>
+      <span className={`${badge.badge} ${style}`}>{label}</span>
     </li>
   );
 }
 
-export function PiecesAttendues({ evaluation }: { evaluation: EvaluationDossier }) {
-  const { attendues, selonCas, nonIdentifies } = evaluation;
-  if (attendues.length === 0) return null;
+/** `dossierId` absent : lecture seule, pour la supervision. */
+export function PiecesAttendues({
+  evaluation: { attentes, nonIdentifies },
+  dossierId = null,
+}: {
+  evaluation: EvaluationDossier;
+  dossierId?: string | null;
+}) {
+  if (attentes.length === 0) return null;
 
   return (
     <section className={styles.card}>
-      <h2 className={styles.title}>Pièces attendues</h2>
+      <h2 className={styles.title}>Documents de la formalité</h2>
       {nonIdentifies > 0 ? (
         <p className={styles.hint}>
           {nonIdentifies > 1
-            ? `${nonIdentifies} documents ne sont pas identifiés : la liste peut encore changer.`
-            : "1 document n'est pas identifié : la liste peut encore changer."}
+            ? `${nonIdentifies} documents ne sont pas identifiés : cette liste peut encore changer.`
+            : "1 document n'est pas identifié : cette liste peut encore changer."}
         </p>
       ) : null}
-      <ul className={styles.list}>
-        {attendues.map((attente) => (
-          <Attente key={attente.code} attente={{ ...attente, cas: null }} />
-        ))}
-      </ul>
-      <details className={styles.selonCas}>
-        <summary>Autres pièces, selon la situation</summary>
-        <ul className={styles.list}>
-          {selonCas.map((attente) => (
-            <Attente key={attente.code} attente={attente} />
-          ))}
-        </ul>
-      </details>
+      {(Object.keys(CATEGORIES) as Categorie[]).map((categorie) => {
+        const groupe = attentes.filter((attente) => attente.categorie === categorie);
+        if (groupe.length === 0) return null;
+        return (
+          <details key={categorie} className={styles.groupe} open={categorie === "initial"}>
+            <summary>
+              <span className={styles.groupeTitre}>{CATEGORIES[categorie].label}</span>
+              <span className={styles.groupeResume}>{resume(groupe)}</span>
+            </summary>
+            <p className={styles.hint}>{CATEGORIES[categorie].description}</p>
+            <ul className={styles.list}>
+              {groupe.map((attente) => (
+                <Attente key={attente.code} attente={attente} dossierId={dossierId} />
+              ))}
+            </ul>
+          </details>
+        );
+      })}
     </section>
   );
 }

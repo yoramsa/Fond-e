@@ -1,97 +1,276 @@
-import type { PieceCode } from "./pieces";
+import type { ChampCle, PieceCode } from "./pieces";
+import { SOURCES, type RegleMeta } from "./regles/types";
 
 /**
- * Registre des formalités prises en charge par le moteur métier.
- *
- * Ajouter une formalité ne doit nécessiter qu'une nouvelle entrée ici (plus
- * la ligne correspondante dans `formality_types`), jamais une refonte du
- * moteur ou du schéma des dossiers.
+ * Registre des formalités. Ajouter une formalité = ajouter une entrée ici (et la
+ * ligne correspondante dans `formality_types`), sans toucher au moteur.
  */
-export type PieceAttendue = {
+export const CATEGORIES = {
+  initial: {
+    label: "À fournir pour démarrer",
+    description: "Documents que seul le client possède.",
+  },
+  conditionnel: {
+    label: "Selon la situation",
+    description: "Nécessaires seulement si le cas se présente.",
+  },
+  produit: {
+    label: "Préparés par Légalgo",
+    description: "Rien à demander au client. La rédaction automatique n'est pas encore disponible.",
+  },
+  ulterieur: {
+    label: "Plus tard",
+    description: "Attendus à une étape future. Rien à demander maintenant.",
+  },
+  organisme: {
+    label: "Délivrés par un organisme",
+    description: "Remis par une banque, un journal ou le greffe, le moment venu.",
+  },
+} as const;
+export type Categorie = keyof typeof CATEGORIES;
+
+/** Faits établis par les pièces du dossier, pour décider d'une condition. */
+export type Faits = {
+  valeur: (piece: PieceCode, champ: ChampCle) => string | null;
+  denomination: string | null;
+};
+
+export type AttenteDefinition = RegleMeta & {
   code: string;
   label: string;
+  categorie: Categorie;
   /** N'importe laquelle de ces pièces satisfait l'attente. */
   accepte: readonly PieceCode[];
-  /** Absent : toujours attendue. Présent : seulement dans ce cas. */
-  cas?: string;
-  /** Information lue dans une pièce qui rend l'attente ferme. */
-  exigeeSi?: { piece: PieceCode; champ: string; valeur: string };
+  /** Satisfaite seulement par une pièce signée. */
+  signee?: true;
+  /** Attentes à satisfaire avant : tant qu'elles ne le sont pas, celle-ci est « à venir ». */
+  apres?: readonly string[];
+  /** Quand le document arrive, en clair. */
+  quand: string;
+  qui: string;
+  condition?: {
+    question: string;
+    /** Réponse déduite des pièces ; null si elles ne permettent pas de conclure. */
+    deduire?: (faits: Faits) => "oui" | "non" | null;
+  };
+  /** Société concernée par un extrait Kbis : celle qu'on crée, ou une autre. */
+  societe?: "creee" | "autre";
 };
 
 export type FormaliteDefinition = {
   code: string;
   label: string;
-  pieces: readonly PieceAttendue[];
+  attentes: readonly AttenteDefinition[];
 };
 
-/*
- * Pièces SASU d'après l'INPI (« Créer une SAS ») et le guide des formalités
- * d'Infogreffe, pour un président personne physique et un apport en numéraire.
- */
+type Saisie = Omit<AttenteDefinition, keyof RegleMeta> & {
+  description: string;
+  source: RegleMeta["source"];
+  version?: number;
+};
+
+function attente(saisie: Saisie): AttenteDefinition {
+  return {
+    version: 1,
+    validation: "a_valider",
+    id: `ATT-SASU-${saisie.code.toUpperCase().replaceAll("_", "-")}`,
+    titre: saisie.label,
+    ...saisie,
+  };
+}
+
+const oui = (valeur: string | null) => (valeur?.toLowerCase() === "oui" ? "oui" : null);
+
 const CREATION_SASU: FormaliteDefinition = {
   code: "creation_sasu",
   label: "Création de SASU",
-  pieces: [
-    { code: "statuts", label: "Statuts signés", accepte: ["statuts"] },
-    {
-      code: "depot_fonds",
-      label: "Attestation de dépôt des fonds",
-      accepte: ["attestation_depot_fonds"],
-    },
-    { code: "souscripteurs", label: "Liste des souscripteurs", accepte: ["liste_souscripteurs"] },
-    {
+  attentes: [
+    attente({
+      code: "identite",
+      label: "Pièce d'identité du président",
+      categorie: "initial",
+      accepte: ["piece_identite"],
+      quand: "Dès l'ouverture du dossier",
+      qui: "Client",
+      description: "Copie de la carte d'identité ou du passeport en cours de validité du président.",
+      source: SOURCES.annexe,
+    }),
+    attente({
       code: "siege",
       label: "Justificatif du siège",
+      categorie: "initial",
       accepte: ["justificatif_siege", "justificatif_domicile"],
-    },
-    { code: "identite", label: "Pièce d'identité du président", accepte: ["piece_identite"] },
-    {
-      code: "non_condamnation",
-      label: "Déclaration de non-condamnation et de filiation",
-      accepte: ["declaration_non_condamnation"],
-    },
-    {
-      code: "annonce_legale",
-      label: "Attestation de parution de l'annonce légale",
-      accepte: ["attestation_annonce_legale"],
-    },
-    {
+      quand: "Dès l'ouverture du dossier",
+      qui: "Client",
+      description: "Bail, contrat de domiciliation ou, si le siège est au domicile du président, justificatif de domicile de moins de trois mois.",
+      source: SOURCES.annexe,
+    }),
+
+    attente({
       code: "nomination",
       label: "Acte de nomination du président",
+      categorie: "conditionnel",
       accepte: ["acte_nomination"],
-      cas: "si les statuts ne le nomment pas",
-      exigeeSi: { piece: "statuts", champ: "president_nomme", valeur: "non" },
-    },
-    {
-      code: "procuration",
-      label: "Procuration",
-      accepte: ["procuration"],
-      cas: "si le cabinet signe la formalité pour son client",
-    },
-    {
-      code: "beneficiaires",
-      label: "Liste des bénéficiaires effectifs",
-      accepte: ["liste_beneficiaires_effectifs"],
-      cas: "si elle n'est pas saisie directement au guichet",
-    },
-    {
+      signee: true,
+      apres: ["statuts_signes"],
+      quand: "Avec la signature des statuts",
+      qui: "Légalgo, puis signature du client",
+      condition: {
+        question: "Le président est-il nommé par un acte séparé des statuts ?",
+        deduire: ({ valeur }) => {
+          const nomme = valeur("statuts", "president_nomme");
+          return nomme === "non" ? "oui" : nomme === "oui" ? "non" : null;
+        },
+      },
+      description: "Nécessaire seulement si les statuts ne désignent pas le premier président.",
+      source: SOURCES.infogreffe,
+    }),
+    attente({
+      code: "president_societe",
+      label: "Extrait Kbis de la société présidente",
+      categorie: "conditionnel",
+      accepte: ["extrait_kbis"],
+      societe: "autre",
+      quand: "Dès que ce cas est connu",
+      qui: "Client",
+      condition: {
+        question: "Le président est-il une société ?",
+        deduire: ({ valeur }) =>
+          oui(valeur("statuts", "president_societe")) ??
+          (valeur("statuts", "president") ? "non" : null),
+      },
+      description: "Le président d'une SASU peut être une personne morale déjà immatriculée.",
+      source: SOURCES.infogreffe,
+    }),
+    attente({
       code: "activite",
       label: "Autorisation, diplôme ou titre",
+      categorie: "conditionnel",
       accepte: ["autorisation_activite"],
-      cas: "si l'activité est réglementée",
-    },
-    {
+      quand: "Avant le dépôt de la formalité",
+      qui: "Client",
+      condition: { question: "L'activité est-elle réglementée ?" },
+      description: "Selon l'activité exercée. Le moteur ne décide jamais seul qu'une activité est réglementée.",
+      source: SOURCES.infogreffe,
+    }),
+    attente({
       code: "apports",
       label: "Rapport du commissaire aux apports",
+      categorie: "conditionnel",
       accepte: ["rapport_commissaire_apports"],
-      cas: "en cas d'apport en nature, sauf dispense",
-    },
-    {
-      code: "kbis_president",
-      label: "Extrait Kbis du président",
+      quand: "Avant la signature des statuts",
+      qui: "Commissaire aux apports",
+      condition: {
+        question: "Y a-t-il un apport en nature qui exige un commissaire aux apports ?",
+      },
+      description: "Dispense possible si aucun apport en nature ne dépasse 30 000 € et si leur total n'excède pas la moitié du capital.",
+      source: SOURCES.apports,
+    }),
+    attente({
+      code: "procuration",
+      label: "Procuration",
+      categorie: "conditionnel",
+      accepte: ["procuration"],
+      signee: true,
+      apres: ["statuts_signes"],
+      quand: "Avant le dépôt de la formalité",
+      qui: "Légalgo, puis signature du client",
+      condition: { question: "Le cabinet dépose-t-il la formalité au nom du client ?" },
+      description: "Pouvoir donné au cabinet pour accomplir la formalité.",
+      source: SOURCES.infogreffe,
+    }),
+    attente({
+      code: "beneficiaires",
+      label: "Liste des bénéficiaires effectifs",
+      categorie: "conditionnel",
+      accepte: ["liste_beneficiaires_effectifs"],
+      apres: ["statuts_signes"],
+      quand: "Au dépôt de la formalité",
+      qui: "Cabinet",
+      condition: { question: "Faut-il un document séparé pour les bénéficiaires effectifs ?" },
+      description: "La déclaration se saisit en principe directement au guichet unique : un document séparé est rarement nécessaire.",
+      source: SOURCES.domicile,
+    }),
+
+    attente({
+      code: "projet_statuts",
+      label: "Projet de statuts",
+      categorie: "produit",
+      accepte: ["statuts"],
+      quand: "Une fois les informations du client réunies",
+      qui: "Légalgo",
+      description: "Rédigé à partir des informations du dossier, puis validé par le cabinet.",
+      source: SOURCES.bpifrance,
+    }),
+    attente({
+      code: "non_condamnation",
+      label: "Déclaration de non-condamnation et de filiation",
+      categorie: "produit",
+      accepte: ["declaration_non_condamnation"],
+      signee: true,
+      quand: "Avec le projet de statuts",
+      qui: "Légalgo, puis signature du président",
+      description: "Attestation sur l'honneur du président, avec sa filiation.",
+      source: SOURCES.annexe,
+    }),
+    attente({
+      code: "souscripteurs",
+      label: "Liste des souscripteurs",
+      categorie: "produit",
+      accepte: ["liste_souscripteurs"],
+      quand: "Avec le projet de statuts",
+      qui: "Légalgo",
+      description: "Nombre d'actions souscrites et sommes versées, jointe au certificat de dépôt.",
+      source: SOURCES.bpifrance,
+    }),
+
+    attente({
+      code: "statuts_signes",
+      label: "Statuts datés et signés",
+      categorie: "ulterieur",
+      accepte: ["statuts"],
+      signee: true,
+      apres: ["projet_statuts", "depot_fonds"],
+      quand: "Après validation du projet et dépôt du capital",
+      qui: "Client",
+      description: "Version définitive, datée et signée par l'associé unique.",
+      source: SOURCES.bpifrance,
+    }),
+
+    attente({
+      code: "depot_fonds",
+      label: "Attestation de dépôt des fonds",
+      categorie: "organisme",
+      accepte: ["attestation_depot_fonds"],
+      apres: ["projet_statuts"],
+      quand: "Après le dépôt du capital, sur la base du projet de statuts",
+      qui: "Banque ou notaire",
+      description: "Certificat du dépositaire, obtenu avant la signature des statuts.",
+      source: SOURCES.bpifrance,
+    }),
+    attente({
+      code: "annonce_legale",
+      label: "Attestation de parution de l'annonce légale",
+      categorie: "organisme",
+      accepte: ["attestation_annonce_legale"],
+      apres: ["statuts_signes"],
+      quand: "Après la signature des statuts",
+      qui: "Support d'annonces légales",
+      description: "Attestation de parution de l'avis de constitution.",
+      source: SOURCES.bpifrance,
+    }),
+    attente({
+      code: "kbis",
+      label: "Extrait Kbis de la société créée",
+      categorie: "organisme",
       accepte: ["extrait_kbis"],
-      cas: "si le président est une société",
-    },
+      societe: "creee",
+      apres: ["statuts_signes", "annonce_legale"],
+      quand: "Après l'immatriculation",
+      qui: "Greffe",
+      description: "Délivré une fois le dossier accepté. Il permet de débloquer le capital.",
+      source: SOURCES.bpifrance,
+    }),
   ],
 };
 

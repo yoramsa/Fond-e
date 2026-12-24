@@ -1,0 +1,107 @@
+.card {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 20px;
+}
+
+.cardTitle {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.controle {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  font-size: 14px;
+}
+
+.controle + .controle {
+  border-top: 1px solid var(--color-border);
+}
+
+.symbole {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.conforme {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.a_verifier {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.ecart {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.corps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.titre {
+  font-weight: 600;
+}
+
+.explication,
+.regle {
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.regle {
+  font-size: 12.5px;
+}
+
+.elements {
+  margin: 2px 0;
+  font-size: 13.5px;
+  display: grid;
+  gap: 4px;
+}
+
+.elements div {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.6fr) 1fr;
+  gap: 12px;
+}
+
+.elements dt {
+  color: var(--color-text-muted);
+}
+
+.elements dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.reglees summary {
+  cursor: pointer;
+  padding: 10px 0 4px;
+  font-size: 13.5px;
+  color: var(--color-forest);
+}

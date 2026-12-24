@@ -1,0 +1,956 @@
+{
+  "ATT-SASU-IDENTITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "514ef49331869e5b",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "ATT-SASU-SIEGE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "da443d88f8131f0d",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "ATT-SASU-NOMINATION": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "e7d4a1e021ff26b4",
+      "code": "6f08b8005451cebe"
+    }
+  ],
+  "ATT-SASU-PRESIDENT-SOCIETE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "6f50d14a0e55e123",
+      "code": "b73839cd9aaf00e1"
+    }
+  ],
+  "ATT-SASU-ACTIVITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "bf1115e1fb8e1d19",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "ATT-SASU-APPORTS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "c3069eb535269090",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "ATT-SASU-PROCURATION": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "e95d5148545029f9",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "ATT-SASU-BENEFICIAIRES": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "9760d0ad57963d7a",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "ATT-SASU-PROJET-STATUTS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "993b7d5f1f62e58e",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "ATT-SASU-NON-CONDAMNATION": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "b2a3318d7d98dffa",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "ATT-SASU-SOUSCRIPTEURS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "2abef1b6a4cde6f4",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "ATT-SASU-STATUTS-SIGNES": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "2e0d880aa0843e25",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "ATT-SASU-DEPOT-FONDS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "9bd386186974c47d",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "ATT-SASU-ANNONCE-LEGALE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "e8efb5208e62c9e3",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "ATT-SASU-KBIS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "9a75f4731f89f9da",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-STATUTS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "4b73b51318b4d52d",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-DEPOT": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "092da2a8a2b20af8",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-SOUSCRIPTEURS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "158888af5d49ed4b",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-SIEGE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "b9e8b89b22b7c9e5",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-DOMICILE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "0d58a0b54a15f6fa",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-IDENTITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "772ab75d546da742",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-NON-CONDAMNATION": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "d866759374462602",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-ANNONCE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "28c79b89c4f52dce",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-NOMINATION": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "8e18ce13f6b25c19",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-PROCURATION": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "6a08d15779765d92",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-BENEFICIAIRES": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "eb956c3efe33b287",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-ACTIVITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "259b11051a7243bd",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-APPORTS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "093bc4dfadea8840",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-KBIS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "aaf2521088068795",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-DENOMINATION-STATUTS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "070f951d44f73c8d",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-CAPITAL": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "b405b3217a01ce80",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-NOMBRE-ACTIONS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "0b1aaee99eb8e661",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-VALEUR-NOMINALE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "37cb09d1b6393f93",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-SIEGE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "c1b8fe9bdc62090f",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-OBJET": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "a7bd0a27a3d35bff",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-DUREE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "5354685e7343296e",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-ASSOCIE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "33fd2e6b0ad09389",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-PRESIDENT": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "66cae8c012a64292",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-PRESIDENT-NOMME": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "91ec338b1a54d6c0",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-PRESIDENT-A-NOMMER": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "1588cfb8ced069f8",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-PRESIDENT-SOCIETE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "bb32d6304f0d8153",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-APPORT-NATURE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "216a341b39c4625f",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-PROJET": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "adf34654242f4c2d",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-DENOMINATION-DEPOT": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "15d13d2b1ce33f1a",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-MONTANT": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "560dd6a76df6ae8f",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-DEPOSITAIRE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "1336398ea3d7fbc8",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-ACTIONS-SOUSCRITES": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "fc521c6200f90927",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-SOUSCRIPTEUR": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "f1dc66736798d565",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-NATURE-SIEGE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "a62cc7fa2845c7dc",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-ADRESSE-SIEGE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "99e85c6090c5f96c",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-TITULAIRE-SIEGE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "7e70d992dba8a399",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-DENOMINATION-SIEGE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "c8fc1f524c8b6397",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-NATURE-DOMICILE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "6a01922b6ef585d5",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-ADRESSE-DOMICILE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "3b246018d9d44f0b",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-TITULAIRE-DOMICILE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "103ba8008bf17047",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-DATE-DOMICILE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "312f306290603043",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-NATURE-IDENTITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "8a18088d6e6409ae",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-NOM-IDENTITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "be70757121adf46b",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-PRENOMS-IDENTITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "c495b7d9f6672115",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-NAISSANCE-IDENTITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "af9cf3c8ef8dd3ad",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-LIEU-NAISSANCE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "4bc69949681f6176",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-NATIONALITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "646c6f8bb66f0ac6",
+      "code": "62a6b6093808fdf6"
+    }
+  ],
+  "INF-EXPIRATION-IDENTITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "fa45dd7e5e7b7757",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-DECLARANT": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "c85f942d1d32202e",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-NAISSANCE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "43eeae59b11c128f",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-PERE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "c57fa11bbcfff70b",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-MERE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "ddb074a8f0375735",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-DENOMINATION-ANNONCE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "b769efafbe038c42",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-SUPPORT": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "c56f05d0d56588c2",
+      "code": "a1820373393d708f"
+    }
+  ],
+  "INF-PRESIDENT-ANNONCE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "df2606b5c5907b5a",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-DATE-ANNONCE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "4cbdbf9cb444dee4",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-MANDANT": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "daa0e6ad6413e433",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-MANDATAIRE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "52332404e3de4bb4",
+      "code": "54a5c9fea6000e61"
+    }
+  ],
+  "INF-BENEFICIAIRE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "14ba47761a1343ad",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-ACTIVITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "2f5bb85c5377a577",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-AUTORITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "14779c31fc007aca",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-TITULAIRE-ACTIVITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "bfec82df4c92fcb6",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-COMMISSAIRE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "91824cf82c405370",
+      "code": "8ad36fcb969b3d18"
+    }
+  ],
+  "INF-SIREN": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "c6b39ed1917f8f5c",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-DATE-KBIS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "bd4d6bcdd9066760",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-DATE-ACTE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "e290f68b4926b078",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "INF-MRZ": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "e4cda205ae6ea0f0",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "CTL-TYPE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "23e7a31fe62535af",
+      "code": "add5db2b2f70f903"
+    }
+  ],
+  "CTL-LISIBILITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "2b24dcf2a82b7ec5",
+      "code": "24b87e5864f6d4d7"
+    }
+  ],
+  "CTL-COMPLETUDE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "9c42f977beb1eceb",
+      "code": "a98ebe744c258373"
+    }
+  ],
+  "CTL-VALEURS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "09a447d3c173901e",
+      "code": "794502855fee546f"
+    }
+  ],
+  "CTL-SIGNATURE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "c00bb0da81663033",
+      "code": "1aef77cbfc010a5d"
+    }
+  ],
+  "CTL-IDENTITE-VALIDITE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "20d464e04b263ce9",
+      "code": "2fc9492a979e609c"
+    }
+  ],
+  "CTL-MRZ": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "57241bf01555d1c2",
+      "code": "390b1fdddc01659f"
+    }
+  ],
+  "CTL-DOMICILE-ANCIENNETE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "b4ce639d5934fa07",
+      "code": "9541481410884e30"
+    }
+  ],
+  "CTL-DOMICILE-NATURE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "b900ad95a5e533bf",
+      "code": "9d3f3815bf16a153"
+    }
+  ],
+  "CTL-CAPITAL": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "5d9e9fad29b51c9d",
+      "code": "291cfbadd69a3f00"
+    }
+  ],
+  "CTL-SIREN": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "08596f64c7fd87cb",
+      "code": "10d9148e092e115b"
+    }
+  ],
+  "CMP-DENOMINATION": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "1208a1855597e604",
+      "code": "f0eef6193caed476"
+    }
+  ],
+  "CMP-PRESIDENT": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "fdcb8a52b5fde497",
+      "code": "f0eef6193caed476"
+    }
+  ],
+  "CMP-CLIENT": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "97efe317f379da3a",
+      "code": "f0eef6193caed476"
+    }
+  ],
+  "CMP-ASSOCIE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "f1c830972117bf5e",
+      "code": "f0eef6193caed476"
+    }
+  ],
+  "CMP-NAISSANCE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "f405f48a14cdcf88",
+      "code": "f0eef6193caed476"
+    }
+  ],
+  "CMP-CAPITAL": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "ac17b0a2b01d6767",
+      "code": "f0eef6193caed476"
+    }
+  ],
+  "CMP-LIBERATION": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "54194a7d7d96b67b",
+      "code": "3c82401795f3e7f2"
+    }
+  ],
+  "CMP-VERSEMENT": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "ec58f39d5f9a52e3",
+      "code": "f0eef6193caed476"
+    }
+  ],
+  "CMP-ACTIONS": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "f88acb04de1864e3",
+      "code": "f0eef6193caed476"
+    }
+  ],
+  "CMP-SIEGE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "83b033448c7d263e",
+      "code": "f0eef6193caed476"
+    }
+  ],
+  "CMP-TITULAIRE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "036e483c9795af49",
+      "code": "bc4939dd5ac6e736"
+    }
+  ],
+  "CMP-CHRONOLOGIE-DEPOT": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "31ad3578daf3b2cc",
+      "code": "1b794874911ba8d4"
+    }
+  ],
+  "CMP-CHRONOLOGIE-ANNONCE": [
+    {
+      "version": 1,
+      "date": "2026-12-24",
+      "motif": "Première version",
+      "empreinte": "8a6ef339ee5335c5",
+      "code": "62138cc51bd4b1c2"
+    }
+  ]
+}

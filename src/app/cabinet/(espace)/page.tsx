@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { requireCabinetMember } from "@/lib/auth/guards";
 import { badge, BADGE_STYLE } from "@/components/dossier/badge";
-import { DOCUMENT_EVALUATION_SELECT, toDocumentBrut } from "@/lib/dossiers";
-import { evaluerDossier } from "@/lib/engine/evaluation";
+import { evaluer, EVALUATION_SELECT, type LigneDossier } from "@/lib/dossiers";
 import shared from "../../shared.module.css";
 import styles from "./page.module.css";
 
@@ -11,9 +10,10 @@ export default async function TableauDeBordPage() {
 
   const { data: dossiers, error } = await supabase
     .from("dossiers")
-    .select(`id, ref, formality_type, client_full_name, company_name, created_at, documents(${DOCUMENT_EVALUATION_SELECT})`)
+    .select(`id, ref, created_at, ${EVALUATION_SELECT}`)
     .eq("cabinet_id", cabinetId)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .overrideTypes<(LigneDossier & { id: string; ref: string })[], { merge: false }>();
 
   if (error) {
     throw new Error(`Lecture des dossiers impossible : ${error.message}`);
@@ -47,10 +47,7 @@ export default async function TableauDeBordPage() {
       ) : (
         <div className={styles.list}>
           {list.map((dossier) => {
-            const { state } = evaluerDossier(
-              dossier.formality_type,
-              dossier.documents.map(toDocumentBrut)
-            );
+            const { state } = evaluer(dossier);
             return (
               <Link key={dossier.id} href={`/cabinet/dossiers/${dossier.id}`} className={styles.row}>
                 <div className={styles.rowLeft}>

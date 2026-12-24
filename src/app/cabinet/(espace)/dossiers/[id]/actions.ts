@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 import { requireCabinetMember } from "@/lib/auth/guards";
 import { logEvent } from "@/lib/engine/audit";
 import { buildStoragePath, isAllowedFile, isUuid } from "@/lib/engine/documents";
-import { isPieceCode, pieceDefinition } from "@/lib/engine/pieces";
+import { formalite } from "@/lib/engine/formalites";
+import { AnalyseSchema, lectureIncertaine } from "@/lib/engine/analyse";
+import { lireCible } from "@/lib/engine/evaluation";
+import { champDefinition, isPieceCode, pieceDefinition } from "@/lib/engine/pieces";
+import { titreRegle } from "@/lib/engine/regles";
+import { forme } from "@/lib/engine/valeurs";
 import { lancerLecture } from "@/lib/lecture/lancer";
 
 export type RegisterResult =
@@ -166,19 +171,142 @@ export async function getDocumentSignedUrlAction(
 export type DocumentActionResult = { success: true } | { success: false; error: string };
 
 export async function readDocumentAction(documentId: string): Promise<DocumentActionResult> {
+  return lire(documentId, "locale");
+}
+
+/** Transmet le texte du document à une IA extérieure. Une personne vient de l'autoriser. */
+export async function readDocumentWithAiAction(documentId: string): Promise<DocumentActionResult> {
+  const { supabase, cabinetId } = await requireCabinetMember();
+  if (!isUuid(documentId)) return { success: false, error: "Demande invalide." };
+  const { data } = await supabase
+    .from("document_analyses")
+    .select("result")
+    .eq("document_id", documentId)
+    .eq("cabinet_id", cabinetId)
+    .maybeSingle();
+  const locale = AnalyseSchema.safeParse(data?.result);
+  if (!locale.success || !lectureIncertaine(locale.data)) {
+    return { success: false, error: "La lecture sur notre serveur suffit pour ce document." };
+  }
+  return lire(documentId, "ia");
+}
+
+async function lire(documentId: string, mode: "locale" | "ia"): Promise<DocumentActionResult> {
   const { supabase, user, cabinetId } = await requireCabinetMember();
   if (!isUuid(documentId)) return { success: false, error: "Demande invalide." };
 
-  const outcome = await lancerLecture({ supabase, userId: user.id, cabinetId }, documentId);
-  if (outcome === "non_configuree") {
-    return { success: false, error: "La lecture automatique n'est pas encore activée." };
+  const outcome = await lancerLecture({ supabase, userId: user.id, cabinetId }, documentId, mode);
+  return outcome === "lancee"
+    ? { success: true }
+    : {
+        success: false,
+        error: "Lecture déjà faite, déjà en cours ou relancée trop de fois. Actualisez la page.",
+      };
+}
+
+export type Reponse = {
+  dossierId: string;
+  documentId: string | null;
+  cible: string;
+  empreinte?: string;
+  valeur?: string;
+};
+
+function verifierReponse({ cible, empreinte, valeur }: Reponse, formalityType: string): string | null {
+  const { genre, champ } = lireCible(cible);
+  switch (genre) {
+    case "champ": {
+      if (!champ || !valeur?.trim()) return "Saisissez une valeur.";
+      const { type, label } = champDefinition(champ);
+      return forme(type, valeur) === null ? `Valeur non valable pour « ${label} ».` : null;
+    }
+    case "signature":
+      return valeur === "oui" || valeur === "non" ? null : "Demande invalide.";
+    case "condition": {
+      const connue = formalite(formalityType)?.attentes.some(
+        ({ code, condition }) => condition && cible === `condition:${code}`
+      );
+      return connue && (valeur === "oui" || valeur === "non") ? null : "Demande invalide.";
+    }
+    case "controle":
+    case "comparaison":
+      return empreinte ? null : "Demande invalide.";
+    default:
+      return "Demande invalide.";
   }
-  if (outcome === "ignoree") {
-    return {
-      success: false,
-      error: "Lecture déjà faite, déjà en cours ou relancée trop de fois. Actualisez la page.",
-    };
+}
+
+/** Ce que le journal retient d'une réponse : son objet, jamais la valeur saisie. */
+function decrireReponse(cible: string, valeur: string | undefined, formalityType: string): string {
+  const { genre, champ } = lireCible(cible);
+  const [, objet, suite] = cible.split(":");
+  if (genre === "champ" && champ) return `Information renseignée par le cabinet : ${champDefinition(champ).label}`;
+  if (genre === "signature") return `Signature constatée par le cabinet : ${valeur}`;
+  if (genre === "condition") {
+    const question = formalite(formalityType)?.attentes.find(({ code }) => code === objet)?.condition?.question;
+    return `Réponse du cabinet : ${valeur}. ${question ?? ""}`.trim();
   }
+  return `Point vérifié par le cabinet : ${titreRegle(genre === "controle" ? (suite ?? "") : (objet ?? ""))}`;
+}
+
+/** Enregistre la réponse d'une personne à un doute. `annuler` la retire. */
+export async function repondreAction(reponse: Reponse, annuler = false): Promise<DocumentActionResult> {
+  const { supabase, user, cabinetId } = await requireCabinetMember();
+  const { dossierId, documentId } = reponse;
+  const cible = String(reponse.cible);
+  if (!isUuid(dossierId) || (documentId !== null && !isUuid(documentId)) || cible.length > 300) {
+    return { success: false, error: "Demande invalide." };
+  }
+
+  const { data: dossier } = await supabase
+    .from("dossiers")
+    .select("formality_type")
+    .eq("id", dossierId)
+    .eq("cabinet_id", cabinetId)
+    .maybeSingle();
+  if (!dossier) return { success: false, error: "Dossier introuvable." };
+
+  if (annuler) {
+    const requete = supabase.from("verifications").delete().eq("dossier_id", dossierId).eq("cible", cible);
+    const { error } = await (documentId ? requete.eq("document_id", documentId) : requete.is("document_id", null));
+    if (error) {
+      console.error("[verifications] annulation échouée", error);
+      return { success: false, error: "Modification non enregistrée. Réessayez." };
+    }
+  } else {
+    const probleme = verifierReponse(reponse, dossier.formality_type);
+    if (probleme) return { success: false, error: probleme };
+    const { error } = await supabase.from("verifications").upsert(
+      {
+        cabinet_id: cabinetId,
+        dossier_id: dossierId,
+        document_id: documentId,
+        cible,
+        empreinte: reponse.empreinte?.slice(0, 1000) ?? null,
+        valeur: reponse.valeur?.trim().slice(0, 300) ?? null,
+        created_by: user.id,
+        created_at: new Date().toISOString(),
+      },
+      { onConflict: "dossier_id,document_id,cible" }
+    );
+    if (error) {
+      console.error("[verifications] enregistrement échoué", error);
+      return { success: false, error: "Réponse non enregistrée. Réessayez." };
+    }
+  }
+
+  await logEvent(supabase, {
+    cabinetId,
+    dossierId,
+    category: "metier",
+    actorUserId: user.id,
+    eventType: annuler ? "verification_annulee" : "verification_humaine",
+    messageHuman: annuler
+      ? "Une réponse du cabinet a été annulée."
+      : `${decrireReponse(cible, reponse.valeur, dossier.formality_type)}.`.replace(/([.?!])\.$/, "$1"),
+    detail: { document_id: documentId, cible },
+  });
+  revalidatePath("/cabinet/(espace)", "layout");
   return { success: true };
 }
 
@@ -216,7 +344,9 @@ export async function setDocumentTypeAction(
     detail: { document_id: documentId, type },
   });
 
-  revalidatePath(`/cabinet/dossiers/${document.dossier_id}`);
-  revalidatePath("/cabinet");
+  // Le type choisi dit quelles informations chercher : on relit le document avec lui.
+  await lancerLecture({ supabase, userId: user.id, cabinetId }, documentId);
+
+  revalidatePath("/cabinet/(espace)", "layout");
   return { success: true };
 }
