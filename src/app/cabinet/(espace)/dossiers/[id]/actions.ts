@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireCabinetMember } from "@/lib/auth/guards";
 import { logEvent } from "@/lib/engine/audit";
 import { buildStoragePath, isAllowedFile, isUuid } from "@/lib/engine/documents";
+import { isPieceCode, pieceDefinition } from "@/lib/engine/pieces";
+import { lancerLecture } from "@/lib/lecture/lancer";
 
 export type RegisterResult =
   | { success: true; duplicate: boolean }
@@ -53,17 +55,29 @@ export async function registerDocumentAction(input: {
     .limit(1);
   const duplicate = (sameName?.length ?? 0) > 0;
 
-  const { error: insertError } = await supabase.from("documents").insert({
-    dossier_id: input.dossierId,
-    cabinet_id: cabinetId,
-    storage_path: path,
-    original_filename: filename,
-    content_type: stored.contentType ?? null,
-    size_bytes: size,
-    uploaded_by: user.id,
-  });
+  const contexte = { supabase, userId: user.id, cabinetId };
+  const { data: created, error: insertError } = await supabase
+    .from("documents")
+    .insert({
+      dossier_id: input.dossierId,
+      cabinet_id: cabinetId,
+      storage_path: path,
+      original_filename: filename,
+      content_type: stored.contentType ?? null,
+      size_bytes: size,
+      uploaded_by: user.id,
+    })
+    .select("id")
+    .single();
 
   if (insertError?.code === UNIQUE_VIOLATION) {
+    // Un envoi précédent a pu s'interrompre avant la lecture : la relancer est sans risque.
+    const { data: existing } = await supabase
+      .from("documents")
+      .select("id")
+      .eq("storage_path", path)
+      .maybeSingle();
+    if (existing) await lancerLecture(contexte, existing.id);
     return { success: true, duplicate };
   }
   if (insertError) {
@@ -88,6 +102,8 @@ export async function registerDocumentAction(input: {
       tentatives: Number(input.attempts) || 1,
     },
   });
+
+  await lancerLecture(contexte, created.id);
 
   revalidatePath(`/cabinet/dossiers/${input.dossierId}`);
   revalidatePath("/cabinet");
@@ -145,4 +161,62 @@ export async function getDocumentSignedUrlAction(
   }
 
   return { url: data.signedUrl };
+}
+
+export type DocumentActionResult = { success: true } | { success: false; error: string };
+
+export async function readDocumentAction(documentId: string): Promise<DocumentActionResult> {
+  const { supabase, user, cabinetId } = await requireCabinetMember();
+  if (!isUuid(documentId)) return { success: false, error: "Demande invalide." };
+
+  const outcome = await lancerLecture({ supabase, userId: user.id, cabinetId }, documentId);
+  if (outcome === "non_configuree") {
+    return { success: false, error: "La lecture automatique n'est pas encore activée." };
+  }
+  if (outcome === "ignoree") {
+    return {
+      success: false,
+      error: "Lecture déjà faite, déjà en cours ou relancée trop de fois. Actualisez la page.",
+    };
+  }
+  return { success: true };
+}
+
+/** Le cabinet a toujours le dernier mot sur le type d'une pièce. `null` annule sa correction. */
+export async function setDocumentTypeAction(
+  documentId: string,
+  type: string | null
+): Promise<DocumentActionResult> {
+  const { supabase, user, cabinetId } = await requireCabinetMember();
+  if (!isUuid(documentId) || (type !== null && !isPieceCode(type))) {
+    return { success: false, error: "Demande invalide." };
+  }
+
+  const { data: document, error } = await supabase
+    .from("documents")
+    .update({ manual_type: type })
+    .eq("id", documentId)
+    .eq("cabinet_id", cabinetId)
+    .select("dossier_id, original_filename")
+    .maybeSingle();
+  if (error || !document) {
+    if (error) console.error("[documents] correction échouée", error);
+    return { success: false, error: "Modification non enregistrée. Réessayez." };
+  }
+
+  await logEvent(supabase, {
+    cabinetId,
+    dossierId: document.dossier_id,
+    category: "metier",
+    actorUserId: user.id,
+    eventType: "document_type_corrige",
+    messageHuman: type
+      ? `Document « ${document.original_filename} » classé par le cabinet : ${pieceDefinition(type).label}.`
+      : `Classement manuel du document « ${document.original_filename} » annulé par le cabinet.`,
+    detail: { document_id: documentId, type },
+  });
+
+  revalidatePath(`/cabinet/dossiers/${document.dossier_id}`);
+  revalidatePath("/cabinet");
+  return { success: true };
 }

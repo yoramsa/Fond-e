@@ -30,25 +30,6 @@
   letter-spacing: -0.01em;
 }
 
-.badge {
-  font-size: 13px;
-  font-weight: 600;
-  padding: 6px 12px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.badgeNouveau {
-  background: var(--color-bg);
-  color: var(--color-text-muted);
-  border: 1px solid var(--color-border);
-}
-
-.badgeDocuments {
-  background: var(--color-success-bg);
-  color: var(--color-success);
-}
-
 .stateDescription {
   color: var(--color-text-muted);
   font-size: 13.5px;
@@ -89,13 +70,16 @@
 }
 
 .docRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
+  padding: 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
+}
+
+.docHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .docName {
@@ -133,4 +117,97 @@
 
 .docAction:hover {
   color: var(--color-forest);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.notice {
+  background: var(--color-bg);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.piece {
+  margin-top: 10px;
+  font-size: 13.5px;
+}
+
+.pieceLabel {
+  font-weight: 600;
+  color: var(--color-success);
+}
+
+.pieceLabelPoints {
+  color: var(--color-warning);
+}
+
+.points {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--color-warning);
+}
+
+.docStatus {
+  margin-top: 10px;
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+}
+
+.docError {
+  color: var(--color-danger);
+}
+
+.lues summary {
+  cursor: pointer;
+  padding: 6px 0;
+  color: var(--color-forest);
+}
+
+.lues dl {
+  margin: 4px 0 0;
+  display: grid;
+  grid-template-columns: minmax(90px, auto) 1fr;
+  gap: 6px 14px;
+}
+
+.lues dt {
+  color: var(--color-text-muted);
+}
+
+.lues dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.docFooter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.typeSelect {
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: 7px 10px;
+  font-size: 16px;
+}
+
+@media (min-width: 861px) {
+  .typeSelect {
+    font-size: 13.5px;
+  }
 }

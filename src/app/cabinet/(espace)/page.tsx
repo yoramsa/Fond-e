@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireCabinetMember } from "@/lib/auth/guards";
-import { deriveDossierState } from "@/lib/engine/dossierState";
+import { badge, BADGE_STYLE } from "@/components/dossier/badge";
+import { DOCUMENT_EVALUATION_SELECT, toDocumentBrut } from "@/lib/dossiers";
+import { evaluerDossier } from "@/lib/engine/evaluation";
 import shared from "../../shared.module.css";
 import styles from "./page.module.css";
 
@@ -9,7 +11,7 @@ export default async function TableauDeBordPage() {
 
   const { data: dossiers, error } = await supabase
     .from("dossiers")
-    .select("id, ref, client_full_name, company_name, created_at, documents(count)")
+    .select(`id, ref, formality_type, client_full_name, company_name, created_at, documents(${DOCUMENT_EVALUATION_SELECT})`)
     .eq("cabinet_id", cabinetId)
     .order("created_at", { ascending: false });
 
@@ -45,7 +47,10 @@ export default async function TableauDeBordPage() {
       ) : (
         <div className={styles.list}>
           {list.map((dossier) => {
-            const state = deriveDossierState(dossier.documents[0]?.count ?? 0);
+            const { state } = evaluerDossier(
+              dossier.formality_type,
+              dossier.documents.map(toDocumentBrut)
+            );
             return (
               <Link key={dossier.id} href={`/cabinet/dossiers/${dossier.id}`} className={styles.row}>
                 <div className={styles.rowLeft}>
@@ -56,13 +61,7 @@ export default async function TableauDeBordPage() {
                   ) : null}
                 </div>
                 <div className={styles.rowRight}>
-                  <span
-                    className={`${styles.badge} ${
-                      state.code === "nouveau" ? styles.badgeNouveau : styles.badgeDocuments
-                    }`}
-                  >
-                    {state.label}
-                  </span>
+                  <span className={`${badge.badge} ${BADGE_STYLE[state.code]}`}>{state.label}</span>
                 </div>
               </Link>
             );
