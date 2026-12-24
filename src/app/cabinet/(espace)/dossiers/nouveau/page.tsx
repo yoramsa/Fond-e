@@ -1,0 +1,24 @@
+import { requireCabinetMember } from "@/lib/auth/guards";
+import shared from "../../../../shared.module.css";
+import { NouveauDossierForm } from "./form";
+
+export default async function NouveauDossierPage() {
+  const { supabase, cabinetId } = await requireCabinetMember();
+
+  const { data: formalites, error } = await supabase
+    .from("formality_types")
+    .select("code, label")
+    .order("label");
+
+  if (error) {
+    throw new Error(`Lecture des formalités impossible : ${error.message}`);
+  }
+
+  return (
+    <div>
+      <h1 className={shared.title}>Nouvelle formalité</h1>
+      <p className={shared.subtitle}>Identité du client, société concernée et documents.</p>
+      <NouveauDossierForm cabinetId={cabinetId} formalites={formalites} />
+    </div>
+  );
+}

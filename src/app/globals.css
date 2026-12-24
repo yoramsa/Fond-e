@@ -1,0 +1,73 @@
+:root {
+  --color-forest: #183d34;
+  --color-accent: #bde6a3;
+  --color-bg: #f4f7f3;
+  --color-surface: #ffffff;
+  --color-text: #192e29;
+  --color-text-muted: #51665f;
+  --color-border: #dfe7e1;
+  --color-danger: #a23b2e;
+  --color-danger-bg: #fbeae7;
+  --color-success: #1f7a4d;
+  --color-success-bg: #e9f6ee;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+
+  --shadow-card: 0 1px 2px rgba(24, 61, 52, 0.06), 0 8px 24px rgba(24, 61, 52, 0.06);
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  padding: 0;
+  margin: 0;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-forest);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 2px;
+}
