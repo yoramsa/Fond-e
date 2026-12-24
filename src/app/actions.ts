@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export async function signOutAction(): Promise<void> {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  // Cet appareil seulement : la portée par défaut couperait aussi les autres sessions.
+  await supabase.auth.signOut({ scope: "local" });
   redirect("/connexion");
 }
