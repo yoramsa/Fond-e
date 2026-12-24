@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { lireMrz } from "./mrz";
 import { CHAMP_CLES, champDefinition, PIECE_CODES, pieceDefinition, type ChampCle, type PieceCode } from "./pieces";
+import { CONFIANCE_VALEUR_MIN } from "./regles/controles";
 import { REGLES_EXTRACTION } from "./regles/informations";
 import {
   ECART_MINIMAL,
@@ -33,6 +34,8 @@ const ChampLuSchema = PositionSchema.extend({
   certifiee: z.boolean().optional(),
   /** Autres valeurs trouvées pour la même information. */
   autres: z.array(z.string()),
+  /** Retenue faute de mieux, alors qu'un autre nombre du document est mal lu. */
+  fragile: z.boolean().optional(),
 });
 
 const PieceLueSchema = z.object({
@@ -145,7 +148,7 @@ function decouper(pages: readonly PageLue[]): PageLue[][] {
 
 function extraireChamp(texte: TexteIndexe, regle: RegleExtraction): ChampLu | null {
   const { type } = champDefinition(regle.champ);
-  for (const motif of regle.motifs) {
+  for (const [rang, motif] of regle.motifs.entries()) {
     const trouvees = texte.chercher(motif).filter(({ valeur }) => {
       if (regle.valeur !== undefined) return true;
       const brut = valeur.trim();
@@ -172,8 +175,14 @@ function extraireChamp(texte: TexteIndexe, regle: RegleExtraction): ChampLu | nu
       const ecrit = lettres === null ? null : presenter(type, String(lettres));
       if (ecrit !== null && rapprocher(type, valeur, ecrit) !== "identique") autres.unshift(ecrit);
     }
+    const fragile =
+      regle.valeur === undefined &&
+      ["montant", "entier", "date"].includes(type) &&
+      (rang > 0 || type === "date") &&
+      texte.autreNombreMalLu(retenue, CONFIANCE_VALEUR_MIN, type === "date");
     return {
       cle: regle.champ,
+      ...(fragile ? { fragile } : {}),
       valeur: presenter(type, valeur),
       ...texte.position(retenue),
       regle: { id: regle.id, version: regle.version },

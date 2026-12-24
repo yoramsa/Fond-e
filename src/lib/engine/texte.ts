@@ -66,16 +66,34 @@ export function normaliser(texte: string): string {
   ]).norme.trim();
 }
 
-/** Confiance des seuls mots qui portent la valeur, pas de toute la ligne. */
-function confiancesEntre(ligne: LigneLue, de: number, a: number): number[] {
+type MotPlace = { texte: string; confiance: number; debut: number; fin: number };
+
+function placerMots(ligne: LigneLue): MotPlace[] {
   let curseur = 0;
-  const retenues = (ligne.mots ?? []).flatMap(({ texte, confiance }) => {
+  return (ligne.mots ?? []).flatMap(({ texte, confiance }) => {
     const debut = ligne.texte.indexOf(texte, curseur);
-    if (debut < 0) return [];
+    if (debut < 0 || !texte) return [];
     curseur = debut + texte.length;
-    return debut <= a && curseur > de ? [confiance] : [];
+    return [{ texte, confiance, debut, fin: curseur }];
   });
-  return retenues.length > 0 ? retenues : [ligne.confiance!];
+}
+
+/**
+ * Confiance des mots qui portent la valeur, et de leurs voisins immédiats :
+ * un voisin mal lu a pu amputer la valeur (« 8 bis » devant une rue).
+ */
+function confiancesEntre(ligne: LigneLue, de: number, a: number): number[] {
+  const mots = placerMots(ligne);
+  const premier = mots.findIndex(({ debut, fin }) => debut <= a && fin > de);
+  if (premier < 0) return [ligne.confiance!];
+  let dernier = premier;
+  while (dernier + 1 < mots.length && mots[dernier + 1]!.debut <= a) dernier += 1;
+  const avant = mots[premier - 1];
+  const apres = mots[dernier + 1];
+  const retenus = mots.slice(premier, dernier + 1);
+  if (avant && !/[:;,.|]$/.test(avant.texte)) retenus.push(avant);
+  if (apres && !/[:;,.|]$/.test(mots[dernier]!.texte)) retenus.push(apres);
+  return retenus.map(({ confiance }) => confiance);
 }
 
 /** Dans un motif, une espace écrite hors crochets accepte aussi un retour à la ligne. */
@@ -146,6 +164,24 @@ export class TexteIndexe {
   /** Ce qui précède une valeur, pour la recouper avec son écriture en lettres. */
   avant({ debut }: Occurrence, longueur: number): string {
     return this.norme.slice(Math.max(0, debut - longueur), debut);
+  }
+
+  /** Un nombre, ou la ligne d'une autre date, mal lu ailleurs : la bonne valeur est peut-être là. */
+  autreNombreMalLu({ debut, fin }: Occurrence, seuil: number, date: boolean): boolean {
+    const [de, a] = [this.source[debut] ?? 0, this.source[Math.max(debut, fin - 1)] ?? 0];
+    return this.lignes.some(({ ligne, debut: origine }) => {
+      // La bande de lecture optique a ses propres clés de contrôle.
+      if (ligne.texte.includes("<<")) return false;
+      const mots = placerMots(ligne);
+      const ligneDatee = date && /(?:19|20)\d{2}/.test(ligne.texte);
+      return mots.some(
+        (mot, index) =>
+          mot.confiance < seuil &&
+          (origine + mot.fin <= de || origine + mot.debut > a) &&
+          (ligneDatee ||
+            [mots[index - 1], mot, mots[index + 1]].some((voisin) => voisin && /\d/.test(voisin.texte)))
+      );
+    });
   }
 
   position({ debut, fin }: Occurrence): Position {

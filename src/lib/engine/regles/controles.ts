@@ -115,8 +115,9 @@ export const REGLES_CONTROLE: readonly RegleControle[] = [
     ...meta(
       "VALEURS",
       "Valeurs lues avec certitude",
-      `Signale une valeur lue sous ${CONFIANCE_VALEUR_MIN} % de confiance, plusieurs valeurs différentes pour la même information, ou un montant écrit différemment en lettres et en chiffres.`,
-      { texte: "Règle interne : validation humaine en cas de doute" }
+      `Signale une valeur lue sous ${CONFIANCE_VALEUR_MIN} % de confiance, mots voisins compris, une date ou un nombre retenu alors qu'un autre est mal lu dans le document, plusieurs valeurs différentes pour la même information, ou un montant écrit différemment en lettres et en chiffres.`,
+      { texte: "Règle interne : validation humaine en cas de doute" },
+      2
     ),
     pieces: "toutes",
     verifier: ({ douteux, origine }) => {

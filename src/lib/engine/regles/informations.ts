@@ -24,16 +24,28 @@ const MONTANT = String.raw`${LETTRES}${DEBUT_NOMBRE}(?<v>${NOMBRE}(?:,\d{1,2})?)
 const CIVILITE = String.raw`(?:monsieur|madame|mademoiselle|mme\.?|mlle\.?|mr\.?|m\.)`;
 const MOT_NOM = String.raw`[a-z][a-z'-]*`;
 const NOM = String.raw`${MOT_NOM}(?:,?[ ]${MOT_NOM}){1,5}?`;
-const FIN_NOM = String.raw`(?=\s*(?:[,;.:()|\n"]|nee?\b|demeurant|de nationalite|domicilie|en (?:sa )?qualite|agissant|est\b|et\b|qui\b|pour\b|president|titulaire|a \d|$))`;
-const VOIE = String.raw`(?:rue|avenue|av\.?|boulevard|bd\.?|place|pl\.?|chemin|allees?|impasse|route|quai|cours|square|passage|faubourg|esplanade|villa|cite|residence|zone|za|zi|lieu[ -]dit|hameau|sentier|ruelle|rond[ -]point)`;
+/** Un nom s'arrête à la fin d'un mot : jamais « Hélè » dans « Hélène ». */
+const FIN_NOM = String.raw`(?=\s*(?:[,;.:()|\n"]|$)|\s+(?:nee?\b|demeurant|de nationalite|domicilie|en (?:sa )?qualite|agissant|est\b|et\b|qui\b|pour\b|president|titulaire|a \d))`;
+const VOIE = String.raw`(?<![a-z])(?:rue|avenue|av\.?|boulevard|bd\.?|place|pl\.?|chemin|allees?|impasse|route|quai|cours|square|passage|faubourg|esplanade|villa|cite|residence|zone|za|zi|lieu[ -]dit|hameau|sentier|ruelle|rond[ -]point)`;
 const VILLE = String.raw`[a-z][a-z'-]+(?:[ -][a-z0-9'-]+){0,4}?`;
 const ADRESSE = String.raw`(?<v>(?:\d{1,4} ?(?:bis|ter|quater|[a-d])?,? )?${VOIE}\b[^;:|]{2,90}?\b\d{5} ${VILLE})(?=\s*(?:[,.;:()|\n"]|\d|$))`;
 const LIBELLE = String.raw`[a-z0-9][^\n,;."|(]{1,70}?`;
 const FIN_LIBELLE = String.raw`(?=\s*(?:[,;."|(\n]|$|au capital|, (?:societe|sas)|dont le siege|societe par actions|sasu?\b|en (?:cours de )?formation|en cours de constitution))`;
 
-const SANS_VALEUR = /^(?:la |le |les |une? |de la |de |cette |notre )?(?:societe|presente|denomination|sociale?|suivante?|statuts?|dit|dite|domiciliataire|agreee?|immatriculee?|representee?|doit|peut|pourra|sera|est|soussignee?s?|en |au capital|constituee?|siege|article)\b|[_.…]{3,}|\[|x{3,}/;
+const SANS_VALEUR = /^(?:la |le |les |une? |de la |de |cette |notre )?(?:societe|presente|denomination|sociale?|suivante?|statuts?|dit|dite|domiciliataire|agreee?|immatriculee?|representee?|doit|peut|pourra|sera|est|soussignee?s?|en |au capital|constituee?|siege|article)\b|[_.…]{3,}|\[|x{3,}|\b(?:decide|constituer|registre du commerce)\b/;
+/** Un morceau de phrase n'est pas un nom de personne. */
+const PAS_UN_NOM = new RegExp(`${SANS_VALEUR.source}|\\b(?:les|entre|mains|apporte|numeraire|actions?|proprietaire|creees|acte|par|sera|sont|dans|ci)\\b`);
 
 type Options = Partial<Pick<RegleExtraction, "rejet" | "valeur" | "choix" | "unique" | "version" | "source">>;
+
+/** Numéro de version des règles modifiées depuis leur première publication. */
+const VERSION: Record<string, number> = {
+  "DENOMINATION-STATUTS": 2, SIEGE: 2, ASSOCIE: 2, PRESIDENT: 2, "PRESIDENT-NOMME": 2,
+  "DENOMINATION-DEPOT": 2, SOUSCRIPTEUR: 2, "ADRESSE-SIEGE": 2, "TITULAIRE-SIEGE": 2,
+  "DENOMINATION-SIEGE": 2, "ADRESSE-DOMICILE": 2, "TITULAIRE-DOMICILE": 2, DECLARANT: 2, PERE: 2, MERE: 2,
+  "DENOMINATION-ANNONCE": 2, "PRESIDENT-ANNONCE": 2, MANDANT: 2, BENEFICIAIRE: 2, "TITULAIRE-ACTIVITE": 2,
+  COMMISSAIRE: 2,
+};
 
 function regle(
   id: string,
@@ -45,7 +57,7 @@ function regle(
   const liste = typeof pieces === "string" ? [pieces] : pieces;
   return {
     id: `INF-${id}`,
-    version: 1,
+    version: VERSION[id] ?? 1,
     pieces: liste,
     champ,
     motifs,
@@ -118,8 +130,8 @@ export const REGLES_EXTRACTION: readonly RegleExtraction[] = [
     ...SOUSSIGNE,
     m`${CIVILITE}\s(?<v>${NOM}),[^]{0,300}?(?:ci-apres|denommee?|designee?)[^.\n]{0,40}associee? unique`,
     m`associee? unique\s?:?\s(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
-  ], { rejet: SANS_VALEUR }),
-  regle("PRESIDENT", ["statuts", "acte_nomination"], "president", PRESIDENT, { rejet: SANS_VALEUR }),
+  ], { rejet: PAS_UN_NOM }),
+  regle("PRESIDENT", ["statuts", "acte_nomination"], "president", PRESIDENT, { rejet: PAS_UN_NOM }),
   regle("PRESIDENT-NOMME", "statuts", "president_nomme", PRESIDENT, { valeur: "oui" }),
   regle("PRESIDENT-A-NOMMER", "statuts", "president_nomme", [
     m`president[^.]{0,80}(?:sera|est)\s(?:nomme|designe)\w*[^.]{0,60}(?:acte separe|decision (?:separee|ulterieure|de l'associe|collective)|ulterieurement)`,
@@ -164,7 +176,7 @@ export const REGLES_EXTRACTION: readonly RegleExtraction[] = [
     m`(?:souscripteur|associee? unique|nom(?: et prenoms?)?)\s?:\s?(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
     m`${CIVILITE}\s(?<v>${NOM})${FIN_NOM}`,
     ...SOUSSIGNE,
-  ], { rejet: SANS_VALEUR }),
+  ], { rejet: PAS_UN_NOM }),
 
   // Siège et domicile
   regle("NATURE-SIEGE", "justificatif_siege", "nature", [
@@ -178,7 +190,7 @@ export const REGLES_EXTRACTION: readonly RegleExtraction[] = [
   regle("TITULAIRE-SIEGE", "justificatif_siege", "titulaire", [
     m`(?:preneur|locataire|representee? par|domiciliee?)\s?:?\s(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
     ...SOUSSIGNE,
-  ], { rejet: SANS_VALEUR }),
+  ], { rejet: PAS_UN_NOM }),
   regle("DENOMINATION-SIEGE", "justificatif_siege", "denomination", [
     ...DENOMINATION,
     m`(?:societe|sasu?)\s"?\s?(?<v>${LIBELLE})"?,?\s(?:une\s)?(?:sasu?\b|societe par actions simplifiee|en (?:cours de )?(?:formation|constitution))`,
@@ -200,7 +212,7 @@ export const REGLES_EXTRACTION: readonly RegleExtraction[] = [
     m`^${CIVILITE}\s(?<v>${NOM})$`,
     m`(?:recu de|regue de)\s(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
     m`${CIVILITE}\s(?<v>${NOM})${FIN_NOM}`,
-  ], { rejet: SANS_VALEUR }),
+  ], { rejet: PAS_UN_NOM }),
   regle("DATE-DOMICILE", "justificatif_domicile", "date_document", [
     m`(?:date (?:de (?:la )?)?facture|date d'(?:emission|edition|etablissement)|facture (?:[^\n]{0,30} )?du|emise? le|editee? le|etablie? le|date)\s?:?\s?(?:le )?(?<v>${DATE})`,
     ...DATE_ACTE,
@@ -239,7 +251,7 @@ export const REGLES_EXTRACTION: readonly RegleExtraction[] = [
     ...SOUSSIGNE,
     m`^(?:nom(?: et prenoms?)?|nom de naissance)\s?:\s?(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
     m`^nom(?: de naissance)?\s?:\s?(?<v>${MOT_NOM})$`,
-  ], { rejet: SANS_VALEUR }),
+  ], { rejet: PAS_UN_NOM }),
   regle("NAISSANCE", ["statuts", "declaration_non_condamnation"], "date_naissance", [
     m`\bnee?(?:\s?\(e\))?(?:\sa\s[^\n,;]{2,50}?)? le\s?:?\s?(?<v>${DATE})`,
     m`date de naissance\s?:?\s?(?<v>${DATE})`,
@@ -247,11 +259,11 @@ export const REGLES_EXTRACTION: readonly RegleExtraction[] = [
   regle("PERE", "declaration_non_condamnation", "pere", [
     m`(?:fils|fille|fils/fille|fils ou fille)\sde\s?:?\s(?:${CIVILITE}\s)?(?<v>${NOM})(?=\s*(?:,|\(|\net\b|et\b|\n))`,
     m`pere\s?:?\s(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
-  ], { rejet: SANS_VALEUR }),
+  ], { rejet: PAS_UN_NOM }),
   regle("MERE", "declaration_non_condamnation", "mere", [
     m`(?:fils|fille)\sde\s[^.]{3,90}?\bet\s(?:de\s)?(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
     m`mere\s?:?\s(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
-  ], { rejet: SANS_VALEUR }),
+  ], { rejet: PAS_UN_NOM }),
 
   // Annonce légale
   regle("DENOMINATION-ANNONCE", ["attestation_annonce_legale", "extrait_kbis"], "denomination", DENOMINATION, { rejet: SANS_VALEUR, unique: true }),
@@ -259,7 +271,7 @@ export const REGLES_EXTRACTION: readonly RegleExtraction[] = [
     m`(?:journal|support(?: habilite)?|publiee? (?:dans|sur)|paraitra (?:dans|sur)|parue? (?:dans|sur))\s?:?\s"?\s?(?<v>${LIBELLE})(?=\s*(?:[,;."(\n]|le \d|$))`,
     m`^(?<v>[^\n]{3,60})\n[^\n]{0,10}attestation de (?:parution|publication)`,
   ], { rejet: /^(?:d'annonces|habilite|d'une|de |un |une )/ }),
-  regle("PRESIDENT-ANNONCE", ["attestation_annonce_legale", "extrait_kbis"], "president", PRESIDENT, { rejet: SANS_VALEUR }),
+  regle("PRESIDENT-ANNONCE", ["attestation_annonce_legale", "extrait_kbis"], "president", PRESIDENT, { rejet: PAS_UN_NOM }),
   regle("DATE-ANNONCE", "attestation_annonce_legale", "date_document", [
     m`(?:paraitra|parue?|publiee?|parution|publication|mise? en ligne)[^\n\d]{0,60}?(?<v>${DATE})`,
     ...DATE_ACTE,
@@ -269,7 +281,7 @@ export const REGLES_EXTRACTION: readonly RegleExtraction[] = [
   regle("MANDANT", "procuration", "mandant", [
     m`mandant\s?:\s?(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
     ...SOUSSIGNE,
-  ], { rejet: SANS_VALEUR }),
+  ], { rejet: PAS_UN_NOM }),
   regle("MANDATAIRE", "procuration", "mandataire", [
     m`mandataire\s?:\s?(?<v>[^\n,;.]{3,70})`,
     m`(?:pouvoirs?|procuration|mandat)\s(?:a|au)\s(?:la societe |${CIVILITE}\s)?(?<v>[^\n,;.]{3,70}?)(?=\s*(?:[,;.\n]|pour\b|d'accomplir|d'effectuer|afin|a l'effet|aux fins|$))`,
@@ -277,7 +289,7 @@ export const REGLES_EXTRACTION: readonly RegleExtraction[] = [
   regle("BENEFICIAIRE", "liste_beneficiaires_effectifs", "beneficiaire", [
     m`(?:beneficiaire effectif|nom(?: et prenoms?)?)\s?:\s?(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
     m`${CIVILITE}\s(?<v>${NOM})${FIN_NOM}`,
-  ], { rejet: SANS_VALEUR }),
+  ], { rejet: PAS_UN_NOM }),
   regle("ACTIVITE", "autorisation_activite", "activite", [
     m`(?:specialite|mention|activite|profession)\s?:?\s(?<v>[^\n,;.]{3,70})`,
   ]),
@@ -286,12 +298,12 @@ export const REGLES_EXTRACTION: readonly RegleExtraction[] = [
   ]),
   regle("TITULAIRE-ACTIVITE", "autorisation_activite", "titulaire", [
     m`(?:delivre|decerne|confere|accorde)\w*\sa\s(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
-  ], { rejet: SANS_VALEUR }),
+  ], { rejet: PAS_UN_NOM }),
   regle("COMMISSAIRE", "rapport_commissaire_apports", "commissaire", [
     m`${CIVILITE}\s(?<v>${NOM}),? commissaire aux apports`,
     m`commissaire aux apports\s?:\s?(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
     ...SOUSSIGNE,
-  ], { rejet: SANS_VALEUR }),
+  ], { rejet: PAS_UN_NOM }),
   regle("SIREN", "extrait_kbis", "siren", [
     m`(?:immatriculation|numero|siren|rcs|r\.c\.s\.)[^\d]{0,60}?(?<v>\d{3} ?\d{3} ?\d{3})\b`,
     m`(?<v>\d{3} ?\d{3} ?\d{3})\s?r\.?c\.?s`,

@@ -267,6 +267,13 @@
       "motif": "Première version",
       "empreinte": "070f951d44f73c8d",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "e6a043dbf70926c2",
+      "code": "0fa2227ac6af3d6e"
     }
   ],
   "INF-CAPITAL": [
@@ -303,6 +310,13 @@
       "motif": "Première version",
       "empreinte": "c1b8fe9bdc62090f",
       "code": "e3b0c44298fc1c14"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "18128c3776022c94",
+      "code": "e3b0c44298fc1c14"
     }
   ],
   "INF-OBJET": [
@@ -330,6 +344,13 @@
       "motif": "Première version",
       "empreinte": "33fd2e6b0ad09389",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "623f5117d4488167",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-PRESIDENT": [
@@ -339,6 +360,13 @@
       "motif": "Première version",
       "empreinte": "66cae8c012a64292",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "a503c8d0401a6ea2",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-PRESIDENT-NOMME": [
@@ -347,6 +375,13 @@
       "date": "2026-12-24",
       "motif": "Première version",
       "empreinte": "91ec338b1a54d6c0",
+      "code": "e3b0c44298fc1c14"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "ea6fb15c278989c5",
       "code": "e3b0c44298fc1c14"
     }
   ],
@@ -393,6 +428,13 @@
       "motif": "Première version",
       "empreinte": "15d13d2b1ce33f1a",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "89c05ba4ff26bcc0",
+      "code": "0fa2227ac6af3d6e"
     }
   ],
   "INF-MONTANT": [
@@ -429,6 +471,13 @@
       "motif": "Première version",
       "empreinte": "f1dc66736798d565",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "32148e5f62ea1470",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-NATURE-SIEGE": [
@@ -447,6 +496,13 @@
       "motif": "Première version",
       "empreinte": "99e85c6090c5f96c",
       "code": "e3b0c44298fc1c14"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "bff9067eca6df81c",
+      "code": "e3b0c44298fc1c14"
     }
   ],
   "INF-TITULAIRE-SIEGE": [
@@ -456,6 +512,13 @@
       "motif": "Première version",
       "empreinte": "7e70d992dba8a399",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "ef320d562c6275b4",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-DENOMINATION-SIEGE": [
@@ -465,6 +528,13 @@
       "motif": "Première version",
       "empreinte": "c8fc1f524c8b6397",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "ba342bff148f45d2",
+      "code": "0fa2227ac6af3d6e"
     }
   ],
   "INF-NATURE-DOMICILE": [
@@ -483,6 +553,13 @@
       "motif": "Première version",
       "empreinte": "3b246018d9d44f0b",
       "code": "e3b0c44298fc1c14"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "2794f8331483d999",
+      "code": "e3b0c44298fc1c14"
     }
   ],
   "INF-TITULAIRE-DOMICILE": [
@@ -492,6 +569,13 @@
       "motif": "Première version",
       "empreinte": "103ba8008bf17047",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "ccb6d867eb29f6ed",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-DATE-DOMICILE": [
@@ -573,6 +657,13 @@
       "motif": "Première version",
       "empreinte": "c85f942d1d32202e",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "fac942967c48e8ed",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-NAISSANCE": [
@@ -591,6 +682,13 @@
       "motif": "Première version",
       "empreinte": "c57fa11bbcfff70b",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "d8bc991ff658d6e7",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-MERE": [
@@ -600,6 +698,13 @@
       "motif": "Première version",
       "empreinte": "ddb074a8f0375735",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "c1725cad2c6e4fda",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-DENOMINATION-ANNONCE": [
@@ -609,6 +714,13 @@
       "motif": "Première version",
       "empreinte": "b769efafbe038c42",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "92329583bc5d88f1",
+      "code": "0fa2227ac6af3d6e"
     }
   ],
   "INF-SUPPORT": [
@@ -627,6 +739,13 @@
       "motif": "Première version",
       "empreinte": "df2606b5c5907b5a",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "a7a981fd12a84395",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-DATE-ANNONCE": [
@@ -645,6 +764,13 @@
       "motif": "Première version",
       "empreinte": "daa0e6ad6413e433",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "a49e9cbc0aca7f1b",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-MANDATAIRE": [
@@ -663,6 +789,13 @@
       "motif": "Première version",
       "empreinte": "14ba47761a1343ad",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "e0dbfa5d99c259d9",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-ACTIVITE": [
@@ -690,6 +823,13 @@
       "motif": "Première version",
       "empreinte": "bfec82df4c92fcb6",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "0a0b9e49e88f0749",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-COMMISSAIRE": [
@@ -699,6 +839,13 @@
       "motif": "Première version",
       "empreinte": "91824cf82c405370",
       "code": "8ad36fcb969b3d18"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "009fcb3c8df38cdd",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-SIREN": [
@@ -770,6 +917,13 @@
       "date": "2026-12-24",
       "motif": "Première version",
       "empreinte": "09a447d3c173901e",
+      "code": "794502855fee546f"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-24",
+      "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
+      "empreinte": "3c2060e1b35b44ac",
       "code": "794502855fee546f"
     }
   ],

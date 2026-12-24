@@ -181,6 +181,7 @@ function ouiNon(valeur: string | null | undefined): "oui" | "non" | null {
 function douteDuChamp(lu: ChampLu): string | null {
   if (lu.autres.length > 0) return `lu « ${lu.valeur} », mais aussi « ${lu.autres.join(" », « ")} »`;
   if (lu.methode === "ia") return `« ${lu.valeur} » proposé par une IA`;
+  if (lu.fragile && !lu.certifiee) return `« ${lu.valeur} » retenu, mais un autre nombre du document est mal lu`;
   if (!lu.certifiee && lu.confiance !== null && lu.confiance < CONFIANCE_VALEUR_MIN) {
     return `« ${lu.valeur} » lu avec ${lu.confiance} % de confiance`;
   }
