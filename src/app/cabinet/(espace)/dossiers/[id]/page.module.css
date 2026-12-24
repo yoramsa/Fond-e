@@ -1,3 +1,13 @@
+.back {
+  display: inline-block;
+  margin-bottom: 16px;
+  padding: 4px 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-forest);
+  text-decoration: none;
+}
+
 .header {
   display: flex;
   align-items: flex-start;
@@ -18,15 +28,6 @@
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.01em;
-}
-
-.meta {
-  margin-top: 6px;
-  color: var(--color-text-muted);
-  font-size: 14px;
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
 }
 
 .badge {
@@ -56,8 +57,9 @@
 
 .grid {
   display: grid;
-  grid-template-columns: 1.3fr 1fr;
+  grid-template-columns: 1.6fr 1fr;
   gap: 20px;
+  align-items: start;
 }
 
 @media (max-width: 860px) {
@@ -113,4 +115,22 @@
   color: var(--color-text-muted);
   font-size: 13.5px;
   margin-bottom: 16px;
+}
+
+.docAction {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 8px 0 8px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.docAction:hover {
+  color: var(--color-forest);
 }

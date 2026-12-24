@@ -48,3 +48,8 @@
   box-shadow: var(--shadow-card);
   padding: 16px;
 }
+
+.dossierLink {
+  font-weight: 600;
+  color: var(--color-forest);
+}

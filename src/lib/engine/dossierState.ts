@@ -21,8 +21,8 @@ export function deriveDossierState(documentCount: number): DossierState {
       label: "Documents reçus",
       description:
         documentCount === 1
-          ? "1 document déposé. En attente de traitement par le cabinet."
-          : `${documentCount} documents déposés. En attente de traitement par le cabinet.`,
+          ? "1 document enregistré. Son analyse n'est pas encore disponible."
+          : `${documentCount} documents enregistrés. Leur analyse n'est pas encore disponible.`,
     };
   }
 

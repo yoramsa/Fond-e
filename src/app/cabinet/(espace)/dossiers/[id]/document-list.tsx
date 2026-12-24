@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import shared from "../../../../shared.module.css";
 import styles from "./page.module.css";
 import { getDocumentSignedUrlAction } from "./actions";
 import { formatFileSize } from "@/lib/engine/documents";
+import { formatDate } from "@/lib/format";
 
 export type DocumentRow = {
   id: string;
@@ -39,6 +39,11 @@ export function DocumentList({ documents }: { documents: DocumentRow[] }) {
     return <p className={styles.docEmpty}>Aucun document déposé pour l&apos;instant.</p>;
   }
 
+  const nameCount = new Map<string, number>();
+  for (const { original_filename: name } of documents) {
+    nameCount.set(name, (nameCount.get(name) ?? 0) + 1);
+  }
+
   return (
     <div className={styles.docList}>
       {documents.map((doc) => (
@@ -46,14 +51,19 @@ export function DocumentList({ documents }: { documents: DocumentRow[] }) {
           <div style={{ minWidth: 0 }}>
             <div className={styles.docName}>{doc.original_filename}</div>
             <div className={styles.docMeta}>
-              {doc.size_bytes ? formatFileSize(doc.size_bytes) : ""}
+              Déposé le {formatDate(doc.created_at)}
+              {doc.size_bytes ? ` · ${formatFileSize(doc.size_bytes)}` : ""}
+              {(nameCount.get(doc.original_filename) ?? 0) > 1
+                ? " · un autre fichier porte le même nom"
+                : ""}
               {errorId === doc.id ? " · lien indisponible, réessayez" : ""}
             </div>
           </div>
           <button
             type="button"
-            className={`${shared.button} ${shared.buttonGhost} ${shared.buttonSmall}`}
+            className={styles.docAction}
             disabled={pendingId === doc.id}
+            aria-label={`Télécharger ${doc.original_filename}`}
             onClick={() => void download(doc.id)}
           >
             {pendingId === doc.id ? "Préparation…" : "Télécharger"}

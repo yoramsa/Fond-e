@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
 import { Journal } from "@/components/journal/journal";
 import { formatDate } from "@/lib/format";
@@ -6,11 +7,16 @@ import styles from "./page.module.css";
 export default async function ConsolePage() {
   const { supabase } = await requirePlatformAdmin();
 
-  const [cabinetsResult, eventsResult] = await Promise.all([
+  const [cabinetsResult, dossiersResult, eventsResult] = await Promise.all([
     supabase
       .from("cabinets")
       .select("id, name, created_at, dossiers(count)")
       .order("created_at", { ascending: false }),
+    supabase
+      .from("dossiers")
+      .select("id, ref, client_full_name, cabinet_id, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50),
     supabase
       .from("dossier_events")
       .select("id, cabinet_id, category, message_human, detail, created_at")
@@ -18,7 +24,7 @@ export default async function ConsolePage() {
       .limit(50),
   ]);
 
-  if (cabinetsResult.error || eventsResult.error) {
+  if (cabinetsResult.error || dossiersResult.error || eventsResult.error) {
     throw new Error("Lecture des données de supervision impossible.");
   }
 
@@ -50,6 +56,37 @@ export default async function ConsolePage() {
                   <td>{cabinet.name}</td>
                   <td>{cabinet.dossiers[0]?.count ?? 0}</td>
                   <td>{formatDate(cabinet.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Dossiers (50 plus récents)</h2>
+        {dossiersResult.data.length === 0 ? (
+          <p className={styles.empty}>Aucun dossier pour l&apos;instant.</p>
+        ) : (
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Dossier</th>
+                <th>Cabinet</th>
+                <th>Créé le</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dossiersResult.data.map((dossier) => (
+                <tr key={dossier.id}>
+                  <td>
+                    <Link href={`/console/dossiers/${dossier.id}`} className={styles.dossierLink}>
+                      {dossier.client_full_name}
+                    </Link>
+                    <div className={styles.empty}>{dossier.ref}</div>
+                  </td>
+                  <td>{cabinetNameById.get(dossier.cabinet_id)}</td>
+                  <td>{formatDate(dossier.created_at)}</td>
                 </tr>
               ))}
             </tbody>

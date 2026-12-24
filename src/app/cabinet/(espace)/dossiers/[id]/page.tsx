@@ -1,12 +1,12 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCabinetMember } from "@/lib/auth/guards";
 import { deriveDossierState } from "@/lib/engine/dossierState";
-import { formaliteLabel } from "@/lib/engine/formalites";
 import styles from "./page.module.css";
 import { UploadWidget } from "@/components/upload/upload-widget";
 import { isUuid } from "@/lib/engine/documents";
 import { DocumentList } from "./document-list";
-import { Journal } from "@/components/journal/journal";
+import { DossierInfos } from "@/components/dossier/dossier-infos";
 
 export default async function DossierPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -31,37 +31,28 @@ export default async function DossierPage({ params }: { params: Promise<{ id: st
     notFound();
   }
 
-  const [documentsResult, eventsResult] = await Promise.all([
-    supabase
-      .from("documents")
-      .select("id, original_filename, size_bytes, created_at")
-      .eq("dossier_id", id)
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("dossier_events")
-      .select("id, category, message_human, detail, created_at")
-      .eq("dossier_id", id)
-      .order("created_at", { ascending: false }),
-  ]);
+  const { data: documents, error: documentsError } = await supabase
+    .from("documents")
+    .select("id, original_filename, size_bytes, created_at")
+    .eq("dossier_id", id)
+    .order("created_at", { ascending: false });
 
-  if (documentsResult.error || eventsResult.error) {
-    throw new Error("Lecture des documents ou du journal impossible.");
+  if (documentsError) {
+    throw new Error(`Lecture des documents impossible : ${documentsError.message}`);
   }
 
-  const documentRows = documentsResult.data;
-  const state = deriveDossierState(documentRows.length);
+  const state = deriveDossierState(documents.length);
 
   return (
     <div>
+      <Link href="/cabinet" className={styles.back}>
+        ← Tous les dossiers
+      </Link>
+
       <div className={styles.header}>
         <div>
           <div className={styles.ref}>{dossier.ref}</div>
           <h1 className={styles.client}>{dossier.client_full_name}</h1>
-          <div className={styles.meta}>
-            <span>{formaliteLabel(dossier.formality_type)}</span>
-            {dossier.company_name ? <span>{dossier.company_name}</span> : null}
-            <span>{dossier.client_email}</span>
-          </div>
         </div>
         <div>
           <span
@@ -77,15 +68,13 @@ export default async function DossierPage({ params }: { params: Promise<{ id: st
 
       <div className={styles.grid}>
         <div className={styles.card}>
-          <h2 className={styles.cardTitle}>Documents</h2>
-          <DocumentList documents={documentRows} />
+          <h2 className={styles.cardTitle}>Documents reçus ({documents.length})</h2>
+          <DocumentList documents={documents} />
+          <h2 className={styles.cardTitle}>Ajouter des documents</h2>
           <UploadWidget cabinetId={cabinetId} dossierId={dossier.id} />
         </div>
 
-        <div className={styles.card}>
-          <h2 className={styles.cardTitle}>Journal</h2>
-          <Journal events={eventsResult.data} />
-        </div>
+        <DossierInfos dossier={dossier} />
       </div>
     </div>
   );
