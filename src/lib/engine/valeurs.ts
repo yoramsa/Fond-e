@@ -15,7 +15,7 @@ function dateIso(annee: number, mois: number, jour: number): string | null {
   return exacte && annee >= 1900 && annee <= 2100 ? date.toISOString().slice(0, 10) : null;
 }
 
-export function lireDate(brut: string): string | null {
+function lireDate(brut: string): string | null {
   const texte = normaliser(brut);
   const chiffres = /(\d{1,2})\s?[/. -]\s?(\d{1,2})\s?[/. -]\s?(\d{4})/.exec(texte);
   if (chiffres) return dateIso(Number(chiffres[3]), Number(chiffres[2]), Number(chiffres[1]));
@@ -27,7 +27,7 @@ export function lireDate(brut: string): string | null {
 }
 
 /** Montant en centimes, sous forme de texte. */
-export function lireMontant(brut: string): string | null {
+function lireMontant(brut: string): string | null {
   const trouve = /(\d{1,3}(?:[ .]\d{3})+|\d+)(?:,(\d{1,2}))?/.exec(normaliser(brut));
   if (!trouve) return null;
   const euros = Number(trouve[1]!.replace(/[ .]/g, ""));

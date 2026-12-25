@@ -5,15 +5,13 @@ import { requireCabinetMember } from "@/lib/auth/guards";
 import { logEvent } from "@/lib/engine/audit";
 import { buildStoragePath, isAllowedFile, isUuid } from "@/lib/engine/documents";
 import { formalite } from "@/lib/engine/formalites";
-import { AnalyseSchema, lectureIncertaine } from "@/lib/engine/analyse";
 import { lireCible } from "@/lib/engine/evaluation";
 import { champDefinition, isPieceCode, pieceDefinition } from "@/lib/engine/pieces";
 import { titreRegle } from "@/lib/engine/regles";
 import { forme } from "@/lib/engine/valeurs";
-import { lancerLecture } from "@/lib/lecture/lancer";
 
 export type RegisterResult =
-  | { success: true; duplicate: boolean }
+  | { success: true; documentId: string; duplicate: boolean }
   | { success: false; retryable: boolean; error: string };
 
 const UNIQUE_VIOLATION = "23505";
@@ -22,6 +20,7 @@ const UNIQUE_VIOLATION = "23505";
  * Enregistre un fichier que le navigateur vient d'envoyer directement dans le
  * stockage privé. Rien de ce qu'annonce le navigateur n'est cru : le chemin est
  * reconstruit ici et la taille relue dans le stockage. Rejouable sans doublon.
+ * La lecture est demandée ensuite par la page, au moteur qui en est seul chargé.
  */
 export async function registerDocumentAction(input: {
   dossierId: string;
@@ -60,7 +59,6 @@ export async function registerDocumentAction(input: {
     .limit(1);
   const duplicate = (sameName?.length ?? 0) > 0;
 
-  const contexte = { supabase, userId: user.id, cabinetId };
   const { data: created, error: insertError } = await supabase
     .from("documents")
     .insert({
@@ -76,16 +74,14 @@ export async function registerDocumentAction(input: {
     .single();
 
   if (insertError?.code === UNIQUE_VIOLATION) {
-    // Un envoi précédent a pu s'interrompre avant la lecture : la relancer est sans risque.
     const { data: existing } = await supabase
       .from("documents")
       .select("id")
       .eq("storage_path", path)
       .maybeSingle();
-    if (existing) await lancerLecture(contexte, existing.id);
-    return { success: true, duplicate };
+    if (existing) return { success: true, documentId: existing.id, duplicate };
   }
-  if (insertError) {
+  if (insertError || !created) {
     console.error("[documents] enregistrement échoué", insertError);
     return { success: false, retryable: true, error: "Enregistrement impossible. Réessayez." };
   }
@@ -108,11 +104,8 @@ export async function registerDocumentAction(input: {
     },
   });
 
-  await lancerLecture(contexte, created.id);
-
-  revalidatePath(`/cabinet/dossiers/${input.dossierId}`);
-  revalidatePath("/cabinet");
-  return { success: true, duplicate };
+  // La page s'actualise après avoir demandé la lecture, pour ne pas montrer un document en attente.
+  return { success: true, documentId: created.id, duplicate };
 }
 
 export async function reportUploadFailureAction(input: {
@@ -169,40 +162,6 @@ export async function getDocumentSignedUrlAction(
 }
 
 export type DocumentActionResult = { success: true } | { success: false; error: string };
-
-export async function readDocumentAction(documentId: string): Promise<DocumentActionResult> {
-  return lire(documentId, "locale");
-}
-
-/** Transmet le texte du document à une IA extérieure. Une personne vient de l'autoriser. */
-export async function readDocumentWithAiAction(documentId: string): Promise<DocumentActionResult> {
-  const { supabase, cabinetId } = await requireCabinetMember();
-  if (!isUuid(documentId)) return { success: false, error: "Demande invalide." };
-  const { data } = await supabase
-    .from("document_analyses")
-    .select("result")
-    .eq("document_id", documentId)
-    .eq("cabinet_id", cabinetId)
-    .maybeSingle();
-  const locale = AnalyseSchema.safeParse(data?.result);
-  if (!locale.success || !lectureIncertaine(locale.data)) {
-    return { success: false, error: "La lecture sur notre serveur suffit pour ce document." };
-  }
-  return lire(documentId, "ia");
-}
-
-async function lire(documentId: string, mode: "locale" | "ia"): Promise<DocumentActionResult> {
-  const { supabase, user, cabinetId } = await requireCabinetMember();
-  if (!isUuid(documentId)) return { success: false, error: "Demande invalide." };
-
-  const outcome = await lancerLecture({ supabase, userId: user.id, cabinetId }, documentId, mode);
-  return outcome === "lancee"
-    ? { success: true }
-    : {
-        success: false,
-        error: "Lecture déjà faite, déjà en cours ou relancée trop de fois. Actualisez la page.",
-      };
-}
 
 export type Reponse = {
   dossierId: string;
@@ -310,7 +269,10 @@ export async function repondreAction(reponse: Reponse, annuler = false): Promise
   return { success: true };
 }
 
-/** Le cabinet a toujours le dernier mot sur le type d'une pièce. `null` annule sa correction. */
+/**
+ * Le cabinet a toujours le dernier mot sur le type d'une pièce. `null` annule sa
+ * correction. La page demande ensuite la relecture, puis s'actualise.
+ */
 export async function setDocumentTypeAction(
   documentId: string,
   type: string | null
@@ -344,9 +306,5 @@ export async function setDocumentTypeAction(
     detail: { document_id: documentId, type },
   });
 
-  // Le type choisi dit quelles informations chercher : on relit le document avec lui.
-  await lancerLecture({ supabase, userId: user.id, cabinetId }, documentId);
-
-  revalidatePath("/cabinet/(espace)", "layout");
   return { success: true };
 }

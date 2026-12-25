@@ -27,17 +27,17 @@ export type RegleControle = RegleMeta & {
   verifier: (piece: PieceControlee, aujourdhui: string) => ResultatControle;
 };
 
-export const CONFIANCE_PAGE_MIN = 75;
+const CONFIANCE_PAGE_MIN = 75;
 export const CONFIANCE_VALEUR_MIN = 80;
 const MOIS_DOMICILE = 3;
 const PROLONGATION_CNI = { debut: "2014-01-01", fin: "2023-12-31", annees: 5 };
 
-export function dateFr(iso: string): string {
+function dateFr(iso: string): string {
   return iso.split("-").reverse().join("/");
 }
 
 /** Même jour, `mois` mois plus tôt, ramené à la fin du mois si besoin. */
-export function moisAvant(iso: string, mois: number): string {
+function moisAvant(iso: string, mois: number): string {
   const [annee, m, jour] = iso.split("-").map(Number) as [number, number, number];
   const dernier = new Date(Date.UTC(annee, m - mois, 0)).getUTCDate();
   return new Date(Date.UTC(annee, m - 1 - mois, Math.min(jour, dernier))).toISOString().slice(0, 10);

@@ -8,11 +8,8 @@ import { DocumentList } from "@/components/dossier/document-list";
 import { DossierEtat } from "@/components/dossier/dossier-etat";
 import { DossierInfos } from "@/components/dossier/dossier-infos";
 import { PiecesAttendues } from "@/components/dossier/pieces-attendues";
-import { SuiviLecture } from "@/components/dossier/suivi-lecture";
+import { ReprendreLectures, SuiviLecture } from "@/components/dossier/suivi-lecture";
 import styles from "./page.module.css";
-
-// Laisse aux lectures lancées depuis cette page le temps d'aboutir.
-export const maxDuration = 300;
 
 export default async function DossierPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -28,6 +25,9 @@ export default async function DossierPage({ params }: { params: Promise<{ id: st
       </Link>
       <DossierEtat dossier={dossier} state={evaluation.state} />
       <SuiviLecture actif={evaluation.state.code === "lecture_en_cours"} />
+      <ReprendreLectures
+        documentIds={evaluation.documents.filter(({ jamaisLu }) => jamaisLu).map(({ id }) => id)}
+      />
 
       <div className={styles.grid}>
         <div className={styles.column}>

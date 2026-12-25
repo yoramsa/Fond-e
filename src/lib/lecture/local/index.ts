@@ -5,10 +5,10 @@ import { lireDocx } from "./docx";
 import { avecOcr } from "./ocr";
 import { lirePdf } from "./pdf";
 
-export type FormatFichier = "pdf" | "image" | "heic" | "docx" | "doc";
+type FormatFichier = "pdf" | "image" | "heic" | "docx" | "doc";
 
 /** Reconnaît le format au contenu du fichier, jamais à son extension. */
-export function detecterFormat(bytes: Buffer): FormatFichier | null {
+function detecterFormat(bytes: Buffer): FormatFichier | null {
   if (bytes.subarray(0, 1024).includes("%PDF-")) return "pdf";
   if (bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return "image";
   if (bytes.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) return "image";
@@ -23,7 +23,7 @@ export function detecterFormat(bytes: Buffer): FormatFichier | null {
   return null;
 }
 
-export async function heicVersJpeg(bytes: Buffer): Promise<Uint8Array> {
+async function heicVersJpeg(bytes: Buffer): Promise<Uint8Array> {
   const { default: convertir } = await import("heic-convert");
   return new Uint8Array(await convertir({ buffer: bytes, format: "JPEG", quality: 0.95 }));
 }

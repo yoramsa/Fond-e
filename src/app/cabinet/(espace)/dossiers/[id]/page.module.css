@@ -145,3 +145,7 @@
     order: -1;
   }
 }
+
+.retrecit {
+  min-width: 0;
+}

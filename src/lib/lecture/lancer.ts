@@ -1,17 +1,25 @@
 import "server-only";
 import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { analyserTexte, extrairePourType, type Analyse } from "@/lib/engine/analyse";
+import {
+  AnalyseSchema,
+  analyserTexte,
+  extrairePourType,
+  lectureIncertaine,
+  type Analyse,
+} from "@/lib/engine/analyse";
 import { logEvent } from "@/lib/engine/audit";
 import { isPieceCode, pieceDefinition, type PieceCode } from "@/lib/engine/pieces";
 import { MOTEUR } from "@/lib/engine/regles";
 import type { TexteDocument } from "@/lib/engine/texte";
+import { iaActive } from "@/lib/ia";
 import { LectureError } from "./erreurs";
-import { iaActive, lireParIa } from "./ia/lire";
+import { lireParIa } from "./ia/lire";
 import { extraireTexte } from "./local";
 
 type Contexte = { supabase: SupabaseClient; userId: string; cabinetId: string };
 type Mode = "locale" | "ia";
+type Issue = "lancee" | "ignoree" | "ia_inutile";
 
 /** Sous la durée maximale d'exécution : l'échec est enregistré au lieu d'être coupé net. */
 const DUREE_MAX_MS = 270_000;
@@ -24,9 +32,12 @@ const DUREE_MAX_MS = 270_000;
 export async function lancerLecture(
   contexte: Contexte,
   documentId: string,
-  mode: Mode = "locale"
-): Promise<"lancee" | "ignoree"> {
-  if (mode === "ia" && !iaActive()) return "ignoree";
+  mode: Mode
+): Promise<Issue> {
+  if (mode === "ia") {
+    if (!iaActive()) return "ignoree";
+    if (!(await lectureLocaleIncertaine(contexte, documentId))) return "ia_inutile";
+  }
 
   const { data: document } = await contexte.supabase
     .from("documents")
@@ -50,6 +61,18 @@ export async function lancerLecture(
 
   after(() => executer(contexte, { id: documentId, ...document }, attempt, moteur, type, mode));
   return "lancee";
+}
+
+/** Rien ne part à une IA pour un document que notre serveur a su lire. */
+async function lectureLocaleIncertaine(contexte: Contexte, documentId: string): Promise<boolean> {
+  const { data } = await contexte.supabase
+    .from("document_analyses")
+    .select("result")
+    .eq("document_id", documentId)
+    .eq("cabinet_id", contexte.cabinetId)
+    .maybeSingle();
+  const locale = AnalyseSchema.safeParse(data?.result);
+  return locale.success && lectureIncertaine(locale.data);
 }
 
 type Document = { id: string; dossier_id: string; storage_path: string; original_filename: string };

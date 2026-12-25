@@ -4,12 +4,16 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build",
+    "build": "next build && npm run poids",
     "start": "next start",
     "lint": "eslint .",
+    "poids": "tsx scripts/controler-poids.ts",
     "regles": "tsx scripts/versionner-regles.ts",
     "test": "tsx --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "inutilise": "knip",
+    "vulnerabilites": "npm audit --audit-level=moderate",
+    "verifier": "npm run lint && npm run typecheck && npm test && npm run inutilise && npm run vulnerabilites && npm run build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",
@@ -35,6 +39,7 @@
     "@types/react-dom": "19.3.0",
     "eslint": "10.17.0",
     "eslint-config-next": "16.5.3",
+    "knip": "6.58.0",
     "tsx": "4.23.16",
     "typescript": "6.0.3"
   }

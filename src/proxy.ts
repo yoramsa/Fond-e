@@ -5,7 +5,26 @@ import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
 const PROTECTED_PREFIXES = ["/cabinet", "/console"];
 
+/** N'exécute que nos propres scripts, et n'échange qu'avec notre serveur et notre base. */
+function politique(nonce: string): string {
+  const dev = process.env.NODE_ENV === "development";
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    `style-src 'self' ${dev ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
+    "img-src 'self' data: blob:",
+    `connect-src 'self' ${new URL(supabaseUrl()).origin}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
 export async function proxy(request: NextRequest) {
+  const csp = politique(Buffer.from(crypto.randomUUID()).toString("base64"));
+  // Next.js lit la politique dans la demande pour marquer ses propres scripts.
+  request.headers.set("Content-Security-Policy", csp);
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(supabaseUrl(), supabaseAnonKey(), {
@@ -39,6 +58,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  response.headers.set("Content-Security-Policy", csp);
   return response;
 }
 

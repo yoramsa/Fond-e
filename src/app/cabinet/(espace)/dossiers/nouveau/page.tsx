@@ -4,9 +4,6 @@ import shared from "../../../../shared.module.css";
 import styles from "../[id]/page.module.css";
 import { NouveauDossierForm } from "./form";
 
-// Laisse aux lectures lancées à la création le temps d'aboutir.
-export const maxDuration = 300;
-
 export default async function NouveauDossierPage() {
   const { supabase, cabinetId } = await requireCabinetMember();
 

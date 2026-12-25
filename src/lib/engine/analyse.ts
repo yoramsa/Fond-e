@@ -203,7 +203,7 @@ function nettoyer(valeur: string): string {
     .trim();
 }
 
-export const REGLE_MRZ = { id: "INF-MRZ", version: 1 } as const;
+const REGLE_MRZ = { id: "INF-MRZ", version: 1 } as const;
 
 function extraire(pages: readonly PageLue[], type: PieceCode): Pick<PieceLue, "champs" | "mrzValide"> {
   const texte = new TexteIndexe(pages);
@@ -251,7 +251,7 @@ function extraire(pages: readonly PageLue[], type: PieceCode): Pick<PieceLue, "c
   };
 }
 
-export function confianceDePage(page: PageLue): number | null {
+function confianceDePage(page: PageLue): number | null {
   const lignes = page.lignes.filter(({ confiance, texte }) => confiance !== null && texte.trim());
   const caracteres = lignes.reduce((total, { texte }) => total + texte.length, 0);
   if (caracteres === 0) return null;

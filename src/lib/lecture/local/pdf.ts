@@ -19,7 +19,7 @@ const ESPACE_COLONNE = 1.8;
 const TEXTE_INVISIBLE = 3;
 
 /** Remet les fragments d'une page en lignes, de haut en bas et de gauche à droite. */
-export function assemblerLignes(items: readonly TextItem[]): LigneLue[] {
+function assemblerLignes(items: readonly TextItem[]): LigneLue[] {
   type Fragment = { x: number; y: number; fin: number; hauteur: number; texte: string };
   const fragments: Fragment[] = items
     .filter((item) => item.str.trim())

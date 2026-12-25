@@ -1,20 +1,9 @@
 import type { NextConfig } from "next";
-
-// Fichiers lus à l'exécution par la lecture locale (PDF, OCR), que le traçage ne voit pas.
-const LECTURE_LOCALE = [
-  "node_modules/pdfjs-dist/legacy/build/{pdf,pdf.worker}.mjs",
-  "node_modules/pdfjs-dist/{cmaps,standard_fonts,wasm}/**/*",
-  "node_modules/@napi-rs/canvas*/**/*",
-  "node_modules/tesseract.js/src/**/*",
-  // Dépendances chargées par le fil d'exécution de l'OCR.
-  "node_modules/{bmp-js,is-url,regenerator-runtime,wasm-feature-detect,node-fetch,whatwg-url,tr46,webidl-conversions}/**/*",
-  // Sous Node, tesseract.js charge toujours ces versions, jamais les variantes « lstm ».
-  "node_modules/tesseract.js-core/{package.json,tesseract-core{,-simd,-relaxedsimd}.{js,wasm}}",
-  "node_modules/@tesseract.js-data/fra/4.0.0_best_int/*",
-];
+import { INUTILES, LECTURE } from "./scripts/fichiers-moteur";
 
 const nextConfig: NextConfig = {
   typedRoutes: true,
+  poweredByHeader: false,
   serverExternalPackages: [
     "@napi-rs/canvas",
     "heic-convert",
@@ -23,8 +12,23 @@ const nextConfig: NextConfig = {
     "sharp",
     "tesseract.js",
   ],
-  // Forme vérifiée sur la compilation : « /cabinet/dossiers/** » est ignorée sans avertissement.
-  outputFileTracingIncludes: { "**/dossiers/**": LECTURE_LOCALE },
+  // Seule la route de lecture embarque le moteur. `npm run build` vérifie le résultat.
+  outputFileTracingIncludes: { "/api/lecture": LECTURE },
+  outputFileTracingExcludes: { "**": INUTILES },
+  // La politique de contenu (CSP) change à chaque page : elle est posée par `src/proxy.ts`.
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+        { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+        { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+      ],
+    },
+  ],
 };
 
 export default nextConfig;

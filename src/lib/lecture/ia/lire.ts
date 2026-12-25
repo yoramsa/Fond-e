@@ -6,19 +6,14 @@ import { decrireSource, type Analyse } from "@/lib/engine/analyse";
 import { CHAMP_CLES, CHAMPS, champDefinition, PIECE_CODES, pieceDefinition } from "@/lib/engine/pieces";
 import type { TexteDocument } from "@/lib/engine/texte";
 import { forme, presenter } from "@/lib/engine/valeurs";
+import { iaActive } from "@/lib/ia";
 import { LectureError } from "../erreurs";
 
 /**
- * Lecture par une IA extérieure. FACULTATIVE ET DÉSACTIVÉE PAR DÉFAUT.
- *
- * Trois verrous : la variable `LEGALGO_IA` doit valoir « active », une clé doit
- * être fournie, et une personne doit l'autoriser pour chaque document. Aucun
- * chemin automatique ne mène ici. Le résultat est toujours à confirmer.
+ * Lecture par une IA extérieure. FACULTATIVE ET DÉSACTIVÉE PAR DÉFAUT (voir `lib/ia.ts`).
+ * Une personne doit l'autoriser pour chaque document : aucun chemin automatique ne
+ * mène ici. Le résultat est toujours à confirmer.
  */
-export function iaActive(): boolean {
-  return process.env.LEGALGO_IA === "active" && Boolean(process.env.ANTHROPIC_API_KEY);
-}
-
 const MODEL = "claude-opus-5-6";
 const REGLE_IA = { id: "IA", version: 1 } as const;
 

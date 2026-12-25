@@ -241,5 +241,3 @@ export const CORPUS: DocumentFictif[] = [
     attendu: [],
   },
 ];
-
-export const HABILLAGE = `<meta charset="utf-8"><style>body{font:13px Georgia,serif;margin:40px;line-height:1.5}h1{font-size:18px;text-align:center}h2{font-size:15px}h3{font-size:13px}</style>`;

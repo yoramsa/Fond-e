@@ -25,7 +25,7 @@ export default async function ConsoleDocumentPage({
         ← {charge.dossier.client_full_name}
       </Link>
       <div className={styles.header}>
-        <div style={{ minWidth: 0 }}>
+        <div className={styles.retrecit}>
           <h1 className={styles.docTitre}>{document.nom}</h1>
           <LectureStatut document={document} />
         </div>

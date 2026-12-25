@@ -56,7 +56,7 @@ export function DocumentList({
         return (
           <div key={document.id} className={styles.docRow}>
             <div className={styles.docHead}>
-              <div style={{ minWidth: 0 }}>
+              <div className={styles.retrecit}>
                 <Link href={`${base}/${document.id}` as Route} className={styles.docLink}>
                   {document.pieces.length > 0
                     ? document.pieces.map(({ label }) => label).join(", ")

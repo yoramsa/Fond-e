@@ -5,15 +5,12 @@ import { badge } from "@/components/dossier/badge";
 import { DocumentActions, Telecharger } from "@/components/dossier/document-actions";
 import { DocumentDetail, Lecture } from "@/components/dossier/document-detail";
 import { LectureStatut, libelleRelecture, pointsDuDocument } from "@/components/dossier/document-list";
-import { SuiviLecture } from "@/components/dossier/suivi-lecture";
+import { ReprendreLectures, SuiviLecture } from "@/components/dossier/suivi-lecture";
 import { requireCabinetMember } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
 import { lectureIncertaine } from "@/lib/engine/analyse";
-import { iaActive } from "@/lib/lecture/ia/lire";
+import { iaActive } from "@/lib/ia";
 import styles from "../../page.module.css";
-
-// Laisse aux lectures relancées depuis cette page le temps d'aboutir.
-export const maxDuration = 300;
 
 export default async function DocumentPage({
   params,
@@ -35,7 +32,7 @@ export default async function DocumentPage({
         ← {charge.dossier.client_full_name}
       </Link>
       <div className={styles.header}>
-        <div style={{ minWidth: 0 }}>
+        <div className={styles.retrecit}>
           <h1 className={styles.docTitre}>{document.nom}</h1>
           <LectureStatut document={document} />
         </div>
@@ -46,6 +43,7 @@ export default async function DocumentPage({
         ) : null}
       </div>
       <SuiviLecture actif={document.lecture === "en_cours"} />
+      <ReprendreLectures documentIds={document.jamaisLu ? [docId] : []} />
 
       <div className={styles.grid}>
         <div className={styles.column}>

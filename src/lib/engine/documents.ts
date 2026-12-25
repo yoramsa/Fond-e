@@ -1,16 +1,25 @@
-export const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024; // 20 Mo
+const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024; // 20 Mo
 
-export const ALLOWED_EXTENSIONS = [
-  "pdf",
-  "jpg",
-  "jpeg",
-  "png",
-  "heic",
-  "doc",
-  "docx",
-] as const;
+/** Formats acceptés, et le type sous lequel chacun est rangé. Le stockage refuse tout autre type. */
+const TYPES = {
+  pdf: "application/pdf",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  heic: "image/heic",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+} as const;
 
-export function fileExtension(filename: string): string {
+type Extension = keyof typeof TYPES;
+export const ALLOWED_EXTENSIONS = Object.keys(TYPES) as Extension[];
+
+/** Déduit de l'extension : ce qu'annonce le navigateur varie d'un appareil à l'autre. */
+export function mimeType(filename: string): string {
+  return TYPES[fileExtension(filename) as Extension] ?? "application/octet-stream";
+}
+
+function fileExtension(filename: string): string {
   const parts = filename.split(".");
   return parts.length > 1 ? parts[parts.length - 1]!.toLowerCase() : "";
 }
@@ -23,13 +32,13 @@ export function isAllowedFile(filename: string, sizeBytes: number): { ok: true }
     return { ok: false, reason: "Fichier trop volumineux (20 Mo maximum)." };
   }
   const ext = fileExtension(filename);
-  if (!ALLOWED_EXTENSIONS.includes(ext as (typeof ALLOWED_EXTENSIONS)[number])) {
+  if (!ALLOWED_EXTENSIONS.includes(ext as Extension)) {
     return { ok: false, reason: `Type de fichier non pris en charge (.${ext || "?"}).` };
   }
   return { ok: true };
 }
 
-export function sanitizeFilenameForPath(filename: string): string {
+function sanitizeFilenameForPath(filename: string): string {
   return filename
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")

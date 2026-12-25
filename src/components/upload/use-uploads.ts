@@ -5,7 +5,8 @@ import {
   registerDocumentAction,
   reportUploadFailureAction,
 } from "@/app/cabinet/(espace)/dossiers/[id]/actions";
-import { buildStoragePath, isAllowedFile } from "@/lib/engine/documents";
+import { buildStoragePath, isAllowedFile, mimeType } from "@/lib/engine/documents";
+import { demanderLecture } from "@/lib/lecture-demande";
 import { createClient } from "@/lib/supabase/client";
 
 export type UploadItem = {
@@ -70,11 +71,10 @@ export function useUploads() {
     let technical: string;
     try {
       const path = buildStoragePath(target.cabinetId, target.dossierId, item.id, item.file.name);
+      // Supabase retient le type porté par le contenu, et le navigateur l'ignore parfois (HEIC).
+      const contenu = item.file.slice(0, item.file.size, mimeType(item.file.name));
       const { error } = await withTimeout(
-        createClient().storage.from("documents").upload(path, item.file, {
-          contentType: item.file.type || "application/octet-stream",
-          upsert: false,
-        })
+        createClient().storage.from("documents").upload(path, contenu, { upsert: false })
       );
       // « Déjà présent » : une tentative précédente a abouti sans que la réponse nous parvienne.
       const alreadyThere =
@@ -91,6 +91,8 @@ export function useUploads() {
           attempts,
         });
         if (result.success) {
+          // Le fichier est en sécurité : si la demande se perd, la fiche la refait à l'ouverture.
+          await demanderLecture(result.documentId).catch(() => undefined);
           patch(item.id, { status: "ok", duplicate: result.duplicate });
           return true;
         }

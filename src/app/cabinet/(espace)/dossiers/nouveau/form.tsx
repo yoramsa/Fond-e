@@ -68,7 +68,7 @@ export function NouveauDossierForm({
   if (createdId) {
     const failed = uploads.items.some((i) => i.status === "erreur" || i.status === "refuse");
     return (
-      <div className={shared.form} style={{ maxWidth: 480 }}>
+      <div className={`${shared.form} ${shared.formEtroit}`}>
         <p className={`${shared.alert} ${failed ? shared.alertError : shared.alertSuccess}`}>
           {failed
             ? "Le dossier est créé, mais certains documents n'ont pas pu être déposés."
@@ -97,7 +97,7 @@ export function NouveauDossierForm({
   }
 
   return (
-    <form onSubmit={submit} className={shared.form} style={{ maxWidth: 480 }}>
+    <form onSubmit={submit} className={`${shared.form} ${shared.formEtroit}`}>
       <div className={shared.field}>
         <label className={shared.label} htmlFor="formality_type">
           Formalité

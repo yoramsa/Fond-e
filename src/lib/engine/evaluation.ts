@@ -24,7 +24,7 @@ import { forme, presenter, rapprocher } from "./valeurs";
  */
 
 /** Au-delà, une lecture restée « en cours » a été interrompue et peut être relancée. */
-export const LECTURE_INTERROMPUE_MS = 6 * 60 * 1000;
+const LECTURE_INTERROMPUE_MS = 6 * 60 * 1000;
 
 export type DossierBrut = {
   formality_type: string;
@@ -53,7 +53,7 @@ export type Verification = {
   valeur: string | null;
 };
 
-export type ChampEvalue = {
+type ChampEvalue = {
   cle: ChampCle;
   label: string;
   valeur: string | null;
@@ -100,6 +100,8 @@ export type DocumentEvalue = {
   lecture: "a_lire" | "en_cours" | "lue" | "echouee";
   erreur: string | null;
   relancable: boolean;
+  /** Aucune lecture n'a encore été demandée. */
+  jamaisLu: boolean;
   corrige: boolean;
   analyse: Analyse | null;
   pieces: PieceEvaluee[];
@@ -323,6 +325,7 @@ function evaluerDocument(
       ancienne ||
       (brut.status === "echouee" && brut.retryable) ||
       (analyse !== null && !analyse.moteur.startsWith(moteur)),
+    jamaisLu: !brut,
     corrige: manuel !== null,
     analyse,
     pieces,
@@ -495,7 +498,7 @@ function enEcart({ controles }: PieceEvaluee): boolean {
   return controles.some(({ statut, leve }) => statut === "ecart" && !leve);
 }
 
-export function enAttente(controles: readonly ControleEvalue[]): number {
+function enAttente(controles: readonly ControleEvalue[]): number {
   return controles.filter(({ statut, leve }) => statut !== "conforme" && !leve).length;
 }
 

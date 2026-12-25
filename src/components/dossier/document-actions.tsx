@@ -3,12 +3,11 @@
 import { useState } from "react";
 import {
   getDocumentSignedUrlAction,
-  readDocumentAction,
-  readDocumentWithAiAction,
   setDocumentTypeAction,
 } from "@/app/cabinet/(espace)/dossiers/[id]/actions";
 import shared from "@/app/shared.module.css";
 import { PIECE_CODES, pieceDefinition } from "@/lib/engine/pieces";
+import { demanderLecture } from "@/lib/lecture-demande";
 import styles from "./document-actions.module.css";
 import { useAction } from "./use-action";
 
@@ -68,7 +67,13 @@ export function DocumentActions({
         value=""
         onChange={(event) => {
           const { value } = event.target;
-          void run(() => setDocumentTypeAction(documentId, value === "annuler" ? null : value));
+          void run(async () => {
+            const result = await setDocumentTypeAction(documentId, value === "annuler" ? null : value);
+            // Le type choisi dit quelles informations chercher : le document est relu avec lui.
+            // S'il n'y a rien de neuf à lire, le choix reste enregistré.
+            if (result.success) await demanderLecture(documentId).catch(() => undefined);
+            return result;
+          });
         }}
       >
         <option value="" disabled>
@@ -86,7 +91,7 @@ export function DocumentActions({
           type="button"
           className={petit}
           disabled={pending}
-          onClick={() => void run(() => readDocumentAction(documentId))}
+          onClick={() => void run(() => demanderLecture(documentId))}
         >
           {relire}
         </button>
@@ -107,7 +112,7 @@ export function DocumentActions({
             className={petit}
             disabled={pending}
             onClick={() =>
-              void run(() => readDocumentWithAiAction(documentId)).then(() => setDemandeIa(false))
+              void run(() => demanderLecture(documentId, "ia")).then(() => setDemandeIa(false))
             }
           >
             Envoyer ce document

@@ -2,15 +2,12 @@
 
 import { redirect } from "next/navigation";
 import type { Route } from "next";
+import { pageDeRetour } from "@/lib/auth/suite";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthFormState = {
   error: string | null;
 };
-
-function isSafeNextPath(value: FormDataEntryValue | null): value is string {
-  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//");
-}
 
 export async function signInAction(
   _prevState: AuthFormState,
@@ -18,7 +15,6 @@ export async function signInAction(
 ): Promise<AuthFormState> {
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
-  const next = formData.get("next");
 
   if (!email || !password) {
     return { error: "Merci de renseigner votre e-mail et votre mot de passe." };
@@ -31,5 +27,5 @@ export async function signInAction(
     return { error: "E-mail ou mot de passe incorrect." };
   }
 
-  redirect((isSafeNextPath(next) ? next : "/cabinet") as Route);
+  redirect(pageDeRetour(formData.get("next")) as Route);
 }
