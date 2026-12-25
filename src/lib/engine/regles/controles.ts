@@ -62,11 +62,12 @@ export const REGLES_CONTROLE: readonly RegleControle[] = [
       "TYPE",
       "Type de la pièce",
       "Demande confirmation si les indices ne suffisent pas à être certain du type, ou si le type vient d'une lecture par IA.",
-      { texte: "Règle interne : validation humaine en cas de doute" }
+      { texte: "Règle interne : validation humaine en cas de doute" },
+      2
     ),
     pieces: "toutes",
     verifier: ({ certitude, origine }) => {
-      if (origine === "cabinet") return { statut: "conforme", explication: "Type indiqué par le cabinet." };
+      if (origine === "cabinet") return { statut: "conforme", explication: "Type indiqué par une personne." };
       if (origine === "ia") return { statut: "a_verifier", explication: "Type proposé par une IA, à confirmer." };
       return certitude === "elevee"
         ? { statut: "conforme", explication: "Type reconnu sans ambiguïté." }
@@ -137,7 +138,8 @@ export const REGLES_CONTROLE: readonly RegleControle[] = [
       "SIGNATURE",
       "Signature",
       "Une signature électronique est détectée dans le PDF, sans vérifier son certificat. Une signature manuscrite ne peut pas être constatée par le moteur : une personne répond.",
-      SOURCES.bpifrance
+      SOURCES.bpifrance,
+      2
     ),
     pieces: ["statuts", "liste_souscripteurs", "declaration_non_condamnation", "acte_nomination", "procuration", "liste_beneficiaires_effectifs", "rapport_commissaire_apports"],
     verifier: ({ signature }) => {
@@ -145,7 +147,7 @@ export const REGLES_CONTROLE: readonly RegleControle[] = [
         case "electronique":
           return { statut: "conforme", explication: "Signature électronique présente dans le fichier (certificat non vérifié)." };
         case "oui":
-          return { statut: "conforme", explication: "Signature constatée par le cabinet." };
+          return { statut: "conforme", explication: "Signature constatée par une personne." };
         case "non":
           return { statut: "conforme", explication: "Pas encore signé. Ce n'est pas une anomalie : la signature viendra à son étape." };
         case "inconnue":

@@ -26,11 +26,14 @@ export function UploadZone({
   onFiles,
   onRemove,
   onRetry,
+  compact = false,
 }: {
   items: UploadItem[];
   onFiles: (files: FileList | null) => void;
   onRemove: (id: string) => void;
   onRetry?: (item: UploadItem) => void;
+  /** Un seul bouton, sans rappel des formats : plusieurs dépôts sur la même page. */
+  compact?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const small = `${shared.button} ${shared.buttonGhost} ${shared.buttonSmall}`;
@@ -38,16 +41,16 @@ export function UploadZone({
   return (
     <div>
       <div
-        className={styles.zone}
+        className={compact ? styles.compact : styles.zone}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
           onFiles(event.dataTransfer.files);
         }}
       >
-        <p className={styles.dragHint}>Glissez-déposez des fichiers ici, ou</p>
+        {compact ? null : <p className={styles.dragHint}>Glissez-déposez des fichiers ici, ou</p>}
         <button type="button" className={small} onClick={() => inputRef.current?.click()}>
-          Choisir des fichiers
+          {compact ? "Ajouter un fichier ou une photo" : "Choisir des fichiers"}
         </button>
         <input
           ref={inputRef}
@@ -61,7 +64,7 @@ export function UploadZone({
             event.target.value = "";
           }}
         />
-        <p>PDF, JPG, PNG, HEIC, DOC, DOCX — 20 Mo maximum par fichier.</p>
+        {compact ? null : <p>PDF, JPG, PNG, HEIC, DOC, DOCX — 20 Mo maximum par fichier.</p>}
       </div>
 
       {items.length > 0 ? (

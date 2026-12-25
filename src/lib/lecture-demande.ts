@@ -1,5 +1,10 @@
 /** Ce que l'interface et le moteur de lecture échangent. Aucun code du moteur ici. */
-export type DemandeLecture = { documentId: string; mode: "locale" | "ia" };
+export type DemandeLecture = {
+  documentId: string;
+  mode: "locale" | "ia";
+  /** Lien du client, quand c'est lui qui vient de déposer le document. */
+  jeton?: string;
+};
 export type ReponseLecture = { success: true } | { success: false; error: string };
 
 const enCours = new Map<string, Promise<ReponseLecture>>();
@@ -11,10 +16,11 @@ const enCours = new Map<string, Promise<ReponseLecture>>();
  */
 export function demanderLecture(
   documentId: string,
-  mode: DemandeLecture["mode"] = "locale"
+  mode: DemandeLecture["mode"] = "locale",
+  jeton?: string
 ): Promise<ReponseLecture> {
   const cle = `${mode}:${documentId}`;
-  const demande = enCours.get(cle) ?? envoyer({ documentId, mode }).finally(() => enCours.delete(cle));
+  const demande = enCours.get(cle) ?? envoyer({ documentId, mode, jeton }).finally(() => enCours.delete(cle));
   enCours.set(cle, demande);
   return demande;
 }

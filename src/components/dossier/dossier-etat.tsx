@@ -1,5 +1,5 @@
 import type { EvaluationDossier } from "@/lib/engine/evaluation";
-import styles from "@/app/cabinet/(espace)/dossiers/[id]/page.module.css";
+import styles from "./dossier.module.css";
 import { badge, BADGE_STYLE } from "./badge";
 
 export function DossierEtat({

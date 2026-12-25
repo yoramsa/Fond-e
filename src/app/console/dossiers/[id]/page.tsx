@@ -15,7 +15,7 @@ import {
   ligneSignalement,
   type LigneJournal,
 } from "@/lib/journal";
-import styles from "../../../cabinet/(espace)/dossiers/[id]/page.module.css";
+import styles from "@/components/dossier/dossier.module.css";
 
 export default async function ConsoleDossierPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

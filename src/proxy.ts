@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 
-const PROTECTED_PREFIXES = ["/cabinet", "/console"];
+const PROTECTED_PREFIXES = ["/cabinet", "/equipe", "/console", "/fichiers"];
 
 /** N'exécute que nos propres scripts, et n'échange qu'avec notre serveur et notre base. */
 function politique(nonce: string): string {

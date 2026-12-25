@@ -40,9 +40,13 @@ migrations (`ignoreCommand` dans `vercel.json`).
   même transaction, avec l'auteur et la date constatés par la base. L'application ne peut pas en déclarer.
   **Toute nouvelle action à tracer passe par un déclencheur ou une fonction de la base**, jamais par
   un appel de l'application.
+- Rôles : cabinet, équipe opérationnelle et administration technique sont séparés dans la base. Le détail est dans
+  [phase-3-communication.md](phase-3-communication.md). Les pages passent par `src/lib/auth/guards.ts`.
+- Aucune inscription libre : un compte naît d'une invitation, à usage unique, liée à une adresse.
 - Résultat d'une lecture : seule information du journal que la base ne constate pas elle-même. Le
-  serveur la signe (`src/lib/lecture/ordre.ts`, clé `LEGALGO_SIGNATURE`, même valeur que le secret
-  `legalgo_signature` du coffre Supabase). Ni le navigateur ni la session d'un cabinet n'y ont accès.
+  serveur la signe (`src/lib/ordre.ts`, clé `LEGALGO_SIGNATURE`, même valeur que le secret
+  `legalgo_signature` du coffre Supabase). Ni le navigateur ni la session d'un cabinet n'y ont accès. Les demandes du portail
+  client et la file de travail sont signées de la même façon.
 - Envois interrompus : dits par le navigateur, donc invérifiables. Ils sont dans `signalements_envoi`,
   montrés à la supervision à part, hors du journal.
 - Variables : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (publiques) et

@@ -43,7 +43,7 @@ export default async function ConsolePage() {
 
   const cabinets = cabinetsResult.data;
   const cabinetNameById = new Map(cabinets.map((c) => [c.id, c.name]));
-  const nomCabinet = (id: string) => cabinetNameById.get(id) ?? id;
+  const nomCabinet = (id: string | null) => (id ? (cabinetNameById.get(id) ?? id) : "Équipe Légalgo");
   const events = eventsResult.data.map((ligne) => ({
     ...ligneJournal(ligne),
     cabinetName: nomCabinet(ligne.cabinet_id),

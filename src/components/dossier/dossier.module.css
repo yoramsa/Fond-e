@@ -1,0 +1,178 @@
+.back {
+  display: inline-block;
+  margin-bottom: 16px;
+  padding: 4px 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-forest);
+  text-decoration: none;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.ref {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 4px;
+}
+
+.client {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.stateDescription {
+  color: var(--color-text-muted);
+  font-size: 13.5px;
+  margin-top: 6px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 20px;
+}
+
+.cardTitle {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+.docList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.docRow {
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.docHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.docMeta {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.docEmpty {
+  color: var(--color-text-muted);
+  font-size: 13.5px;
+  margin-bottom: 16px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.docStatus {
+  margin-top: 10px;
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+}
+
+.docError {
+  color: var(--color-danger);
+}
+
+.docFooter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.docLink {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-forest);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.docTitre {
+  font-size: 20px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.fichierLiens {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 8px;
+}
+
+/* Sur téléphone, ouvrir le document et corriger son type viennent en premier. */
+@media (max-width: 860px) {
+  .columnActions {
+    order: -1;
+  }
+}
+
+.retrecit {
+  min-width: 0;
+}
+
+.responsable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+}
+
+.responsable strong {
+  color: var(--color-text);
+  text-align: right;
+}
+
+.message {
+  padding: 14px 16px;
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

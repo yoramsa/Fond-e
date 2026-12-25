@@ -14,9 +14,11 @@ export type DossierInfosRow = {
 export function DossierInfos({
   dossier,
   cabinetName,
+  children,
 }: {
   dossier: DossierInfosRow;
   cabinetName?: string;
+  children?: React.ReactNode;
 }) {
   const rows: [string, string][] = [
     ...(cabinetName ? ([["Cabinet", cabinetName]] as [string, string][]) : []),
@@ -39,6 +41,7 @@ export function DossierInfos({
           </div>
         ))}
       </dl>
+      {children}
     </section>
   );
 }

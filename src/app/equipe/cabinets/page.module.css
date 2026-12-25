@@ -1,0 +1,32 @@
+.sousTitre {
+  margin: 6px 0 20px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.liste {
+  margin: 0;
+  padding: 4px 18px;
+  list-style: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.liste li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 170px);
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+}
+
+.liste li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 560px) {
+  .liste li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

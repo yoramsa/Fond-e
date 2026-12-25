@@ -14,11 +14,12 @@ import {
 } from "@/lib/engine/regles";
 import { ECART_MINIMAL, SEUIL_CERTAIN, SEUIL_POSSIBLE } from "@/lib/engine/regles/reconnaissance";
 import { formatDate } from "@/lib/format";
-import dossier from "../../cabinet/(espace)/dossiers/[id]/page.module.css";
+import dossier from "@/components/dossier/dossier.module.css";
 import styles from "./page.module.css";
 
 const INTRODUCTION: Record<Famille, string> = {
   attente: "Quels documents, à quelle étape, et fournis par qui.",
+  demande: "Posées seulement si aucune pièce ne donne la réponse, et toujours après relecture par l'équipe Légalgo.",
   reconnaissance: `Chaque indice trouvé apporte des points. À ${SEUIL_CERTAIN} points le type est certain, à ${SEUIL_POSSIBLE} il est à confirmer. Un écart de moins de ${ECART_MINIMAL} points entre deux types demande aussi une confirmation.`,
   information: "Les formulations cherchées dans le texte pour trouver chaque information.",
   controle: "Ce qui est vérifié dans chaque document pris seul.",

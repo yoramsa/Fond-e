@@ -4,7 +4,7 @@ import { useState } from "react";
 import {
   getDocumentSignedUrlAction,
   setDocumentTypeAction,
-} from "@/app/cabinet/(espace)/dossiers/[id]/actions";
+} from "./actions";
 import shared from "@/app/shared.module.css";
 import { PIECE_CODES, pieceDefinition } from "@/lib/engine/pieces";
 import { demanderLecture } from "@/lib/lecture-demande";
@@ -105,7 +105,7 @@ export function DocumentActions({
         <div className={styles.accord} role="group" aria-label="Accord avant envoi à une IA">
           <p>
             Le texte de ce document, avec ses données personnelles, sera envoyé à un fournisseur
-            d&apos;IA extérieur. Ne le faites que si votre client l&apos;accepte.
+            d&apos;IA extérieur. Ne le faites que si le client l&apos;accepte.
           </p>
           <button
             type="button"

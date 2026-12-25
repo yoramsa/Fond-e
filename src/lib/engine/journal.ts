@@ -1,4 +1,4 @@
-import { lireCible } from "./evaluation";
+import { CIBLE_HORS_SUJET, lireCible } from "./evaluation";
 import { formalite } from "./formalites";
 import { champDefinition, isPieceCode, pieceDefinition } from "./pieces";
 import { titreRegle } from "./regles";
@@ -27,7 +27,8 @@ export function precisionEvenement(evenement: Evenement, formalityType: string |
         null
       );
     case "controle":
-      return titreRegle(suite);
+      if (detail.cible === CIBLE_HORS_SUJET) return "Document sans rapport avec la formalité";
+      return objet === "reponse" ? "Réponse à une question libre, lue" : titreRegle(suite);
     case "comparaison":
       return titreRegle(objet);
     default:

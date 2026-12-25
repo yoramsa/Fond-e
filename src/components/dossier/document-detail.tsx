@@ -69,7 +69,7 @@ function Informations({ piece, contexte }: { piece: PieceEvaluee; contexte: Cont
               ) : null}
               {corrige ? (
                 <span className={styles.provenance}>
-                  Validé par le cabinet{lu && lu.valeur !== valeur ? ` · lu « ${lu.valeur} »` : ""}
+                  Validé par une personne{lu && lu.valeur !== valeur ? ` · lu « ${lu.valeur} »` : ""}
                 </span>
               ) : null}
               {lu ? <Provenance {...lu} fichier={fichier} /> : null}
@@ -146,7 +146,7 @@ export function Lecture({ analyse, technique }: { analyse: Analyse; technique: b
       <h2 className={styles.cardTitle}>Lecture</h2>
       <p>
         {analyse.origine === "ia"
-          ? "Lu par une IA extérieure, à la demande du cabinet."
+          ? "Lu par une IA extérieure, à la demande d'une personne."
           : "Lu sur notre serveur. Rien n'a été envoyé à une IA."}
       </p>
       <ul className={styles.lecture}>

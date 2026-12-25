@@ -5,7 +5,7 @@ import { DocumentDetail, Lecture } from "@/components/dossier/document-detail";
 import { LectureStatut } from "@/components/dossier/document-list";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
-import styles from "../../../../../cabinet/(espace)/dossiers/[id]/page.module.css";
+import styles from "@/components/dossier/dossier.module.css";
 
 /** La supervision voit ce que le moteur a fait et pourquoi, pas le fichier du client. */
 export default async function ConsoleDocumentPage({

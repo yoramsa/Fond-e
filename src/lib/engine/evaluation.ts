@@ -1,5 +1,6 @@
 import { AnalyseSchema, type Analyse, type ChampLu, type PieceLue } from "./analyse";
 import { formalite, type AttenteDefinition, type Categorie, type Faits } from "./formalites";
+import { estUtilisable, type Information } from "./informations";
 import {
   champDefinition,
   isChampCle,
@@ -19,7 +20,7 @@ import { forme, presenter, rapprocher } from "./valeurs";
 
 /**
  * Évalue un dossier à partir des seuls faits enregistrés : fichiers, lectures,
- * réponses du cabinet. Rien n'est stocké ni supposé. Une pièce d'une étape
+ * réponses reçues. Rien n'est stocké ni supposé. Une pièce d'une étape
  * future est « à venir » : ni anomalie, ni demande au client.
  */
 
@@ -30,6 +31,7 @@ export type DossierBrut = {
   formality_type: string;
   client_full_name: string;
   company_name: string | null;
+  informations?: readonly Information[];
 };
 
 export type DocumentBrut = {
@@ -58,7 +60,7 @@ type ChampEvalue = {
   label: string;
   valeur: string | null;
   lu: ChampLu | null;
-  /** Saisi ou confirmé par le cabinet. */
+  /** Saisi ou confirmé par une personne. */
   corrige: boolean;
   doute: string | null;
   indispensable: boolean;
@@ -103,6 +105,8 @@ export type DocumentEvalue = {
   /** Aucune lecture n'a encore été demandée. */
   jamaisLu: boolean;
   corrige: boolean;
+  /** Une personne a jugé que ce document ne concerne pas la formalité. */
+  ecarte: boolean;
   analyse: Analyse | null;
   pieces: PieceEvaluee[];
 };
@@ -127,8 +131,13 @@ export type AttenteEvaluee = {
   qui: string;
   description: string;
   question: string | null;
-  /** Réponse du cabinet à la condition, à distinguer d'une déduction. */
+  /** Réponse d'une personne à la condition, à distinguer d'une déduction. */
   reponse: "oui" | "non" | null;
+  /** Son étape est atteinte : tout ce qui doit la précéder est satisfait. */
+  ouverte: boolean;
+  /** À demander au client s'il manque ou ne convient pas. */
+  duClient: boolean;
+  regle: { id: string; version: number; provisoire: boolean };
 };
 
 export type DossierStateCode =
@@ -145,12 +154,18 @@ export type EvaluationDossier = {
   documents: DocumentEvalue[];
   comparaisons: ComparaisonEvaluee[];
   nonIdentifies: number;
+  /** Ce que les pièces et les réponses établissent. */
+  faits: Faits;
 };
 
 const ORDRE_CONTROLES: Record<StatutControle, number> = { ecart: 0, a_verifier: 1, conforme: 2 };
 
 export const cibleChamp = (piece: string, champ: ChampCle) => `champ:${piece}:${champ}`;
 export const cibleSignature = (piece: string) => `signature:${piece}`;
+/** Un document sans rapport avec la formalité, écarté par une personne. */
+export const CIBLE_HORS_SUJET = "controle:document:HORS-SUJET";
+/** Une réponse à une question libre, lue par une personne. Empreinte : la date de cette réponse. */
+export const cibleReponseLue = (code: string) => `controle:reponse:${code}`;
 export const cibleCondition = (code: string) => `condition:${code}`;
 
 export function lireCible(cible: string): { genre: string; champ: ChampCle | null } {
@@ -248,7 +263,7 @@ function evaluerPiece(
 
   const controles = REGLES_CONTROLE.flatMap((regle): ControleEvalue[] => {
     if (regle.pieces !== "toutes" && !regle.pieces.includes(type)) return [];
-    // Le type choisi par le cabinet dispense de confirmer le type, pas de vérifier ce qui a été lu.
+    // Le type choisi par une personne dispense de confirmer le type, pas de vérifier ce qui a été lu.
     const vue = regle.id === "CTL-TYPE" ? controlee : { ...controlee, origine: lue ? analyse!.origine : controlee.origine };
     const resultat = regle.verifier(vue, aujourdhui);
     if (!resultat) return [];
@@ -327,10 +342,17 @@ function evaluerDocument(
       (analyse !== null && !analyse.moteur.startsWith(moteur)),
     jamaisLu: !brut,
     corrige: manuel !== null,
+    ecarte: reponses.lire(document.id, CIBLE_HORS_SUJET) !== undefined,
     analyse,
     pieces,
   };
 }
+
+const ORIGINES: Record<Information["origine"], string> = {
+  client: "Réponse du client",
+  cabinet: "Réponse du cabinet",
+  equipe: "Renseigné par l'équipe",
+};
 
 function comparer(
   dossier: DossierBrut,
@@ -340,7 +362,15 @@ function comparer(
   type Element = ValeurComparee & { documentId: string | null; origine: string; cle: string };
 
   return REGLES_COMPARAISON.flatMap((regle) => {
-    const elements = regle.sources.flatMap(({ piece, champs }): Element[] => {
+    const elements = regle.sources.flatMap((source): Element[] => {
+      if (source.piece === "reponse") {
+        const reponse = dossier.informations?.find(({ code }) => code === source.code);
+        if (!reponse || !estUtilisable(reponse) || forme(regle.type, reponse.valeur) === null) return [];
+        return [
+          { piece: "reponse", valeur: reponse.valeur, documentId: null, cle: "reponse", origine: ORIGINES[reponse.origine] },
+        ];
+      }
+      const { piece, champs } = source;
       if (piece === "dossier") {
         const valeur = champs[0] === "client" ? dossier.client_full_name : dossier.company_name;
         return valeur
@@ -395,8 +425,8 @@ function evaluerAttentes(
   dossier: DossierBrut,
   documents: readonly DocumentEvalue[],
   reponses: Reponses
-): AttenteEvaluee[] {
-  const pieces = documents.flatMap((document) => document.pieces);
+): { attentes: AttenteEvaluee[]; faits: Faits } {
+  const pieces = documents.filter(({ ecarte }) => !ecarte).flatMap((document) => document.pieces);
   const valeurDe: Faits["valeur"] = (type, champ) =>
     pieces
       .filter((piece) => piece.type === type)
@@ -404,6 +434,7 @@ function evaluerAttentes(
   const faits: Faits = {
     valeur: valeurDe,
     denomination: valeurDe("statuts", "denomination") ?? dossier.company_name,
+    reponse: (code) => dossier.informations?.find((i) => i.code === code && estUtilisable(i))?.valeur ?? null,
   };
 
   const deLaSociete = (piece: PieceEvaluee, attendue: AttenteDefinition["societe"]): boolean => {
@@ -438,6 +469,8 @@ function evaluerAttentes(
       definition.signee === true &&
       pieces.some((piece) => definition.accepte.includes(piece.type) && piece.signature === "non");
 
+    const duClient = definition.categorie === "initial" || definition.qui === "Client";
+
     let statut: StatutAttente;
     if (candidates.some((piece) => piece.aVerifier.length === 0)) statut = "trouvee";
     else if (candidates.length > 0) statut = candidates.every(enEcart) ? "a_remplacer" : "a_verifier";
@@ -446,7 +479,7 @@ function evaluerAttentes(
     else if (!pretes) statut = "a_venir";
     else if (definition.categorie === "initial") statut = "a_fournir";
     else if (existeNonSignee) statut = "a_signer";
-    else if (definition.categorie === "conditionnel" && definition.qui === "Client") statut = "a_fournir";
+    else if (definition.categorie === "conditionnel" && duClient) statut = "a_fournir";
     else statut = definition.apres ? "possible" : "a_venir";
 
     const evaluee: AttenteEvaluee = {
@@ -459,11 +492,14 @@ function evaluerAttentes(
       description: definition.description,
       question: definition.condition?.question ?? null,
       reponse,
+      ouverte: pretes,
+      duClient,
+      regle: { id: definition.id, version: definition.version, provisoire: definition.validation !== "validee" },
     };
     evaluees.set(definition.code, evaluee);
     return evaluee;
   };
-  return definitions.map(evaluer);
+  return { attentes: definitions.map(evaluer), faits };
 }
 
 export function evaluerDossier(
@@ -476,25 +512,26 @@ export function evaluerDossier(
   const aujourdhui = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const reponses = new Reponses(verifications);
   const documents = bruts.map((brut) => evaluerDocument(brut, reponses, aujourdhui, now, moteur));
-  const comparaisons = comparer(dossier, documents, reponses);
-  const attentes = evaluerAttentes(
+  const comparaisons = comparer(dossier, documents.filter(({ ecarte }) => !ecarte), reponses);
+  const { attentes, faits } = evaluerAttentes(
     formalite(dossier.formality_type)?.attentes ?? [],
     dossier,
     documents,
     reponses
   );
-  const nonIdentifies = documents.filter(({ pieces }) => pieces.length === 0).length;
+  const nonIdentifies = documents.filter(({ pieces, ecarte }) => pieces.length === 0 && !ecarte).length;
   return {
-    state: deriveState(documents, attentes, comparaisons, nonIdentifies),
+    state: deriveState(documents.filter(({ ecarte }) => !ecarte), attentes, comparaisons, nonIdentifies),
     attentes,
     documents,
     comparaisons,
     nonIdentifies,
+    faits,
   };
 }
 
 /** Un contrôle a établi que la pièce ne convient pas : expirée, trop ancienne… */
-function enEcart({ controles }: PieceEvaluee): boolean {
+export function enEcart({ controles }: PieceEvaluee): boolean {
   return controles.some(({ statut, leve }) => statut === "ecart" && !leve);
 }
 
@@ -509,8 +546,7 @@ function deriveState(
   nonIdentifies: number
 ): EvaluationDossier["state"] {
   const aFournir = attentes.filter(
-    ({ statut, categorie, qui }) =>
-      statut === "a_fournir" || (statut === "a_remplacer" && (categorie === "initial" || qui === "Client"))
+    ({ statut, duClient }) => statut === "a_fournir" || (statut === "a_remplacer" && duClient)
   ).length;
   const enCours = documents.filter(({ lecture }) => lecture === "en_cours").length;
   const aVerifier =

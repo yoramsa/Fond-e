@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { repondreAction, type Reponse } from "@/app/cabinet/(espace)/dossiers/[id]/actions";
+import { repondreAction, type Reponse } from "./actions";
 import shared from "@/app/shared.module.css";
 import styles from "./reponses.module.css";
 import { useAction } from "./use-action";
@@ -30,7 +30,7 @@ export function OuiNon({
   if (reponse) {
     return (
       <span className={styles.ligne}>
-        <span className={styles.note}>Réponse du cabinet : {reponse}</span>
+        <span className={styles.note}>Réponse : {reponse}</span>
         <button
           type="button"
           className={styles.lien}
@@ -67,7 +67,7 @@ export function Verifier({ cible, leve, label }: { cible: Reponse; leve: boolean
   const { run, pending, error } = useAction();
   return (
     <span className={styles.ligne}>
-      {leve ? <span className={styles.note}>Vérifié par le cabinet</span> : null}
+      {leve ? <span className={styles.note}>Vérifié par une personne</span> : null}
       <button
         type="button"
         className={leve ? styles.lien : petit}

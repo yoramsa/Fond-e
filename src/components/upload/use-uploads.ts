@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  registerDocumentAction,
-  reportUploadFailureAction,
-} from "@/app/cabinet/(espace)/dossiers/[id]/actions";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { registerDocumentAction, reportUploadFailureAction, type RegisterResult } from "@/components/dossier/actions";
 import { buildStoragePath, isAllowedFile, mimeType } from "@/lib/engine/documents";
 import { demanderLecture } from "@/lib/lecture-demande";
 import { createClient } from "@/lib/supabase/client";
@@ -18,7 +16,32 @@ export type UploadItem = {
   duplicate?: boolean;
 };
 
-export type UploadTarget = { cabinetId: string; dossierId: string };
+/** Comment déposer un fichier, selon que la personne est connectée ou vient par un lien client. */
+export type Depot = {
+  /** Emplacement réservé au fichier, ou la raison d'un refus. */
+  preparer: (item: UploadItem) => Promise<{ chemin: string } | { refus: string; rejouable: boolean }>;
+  stockage: () => SupabaseClient;
+  enregistrer: (item: UploadItem) => Promise<RegisterResult>;
+  lire: (documentId: string) => Promise<unknown>;
+  signaler?: (item: UploadItem, technical: string) => Promise<void>;
+};
+
+export function depotMembre(cible: { cabinetId: string; dossierId: string; elementId?: string }): Depot {
+  return {
+    preparer: async ({ id, file }) => ({ chemin: buildStoragePath(cible.cabinetId, cible.dossierId, id, file.name) }),
+    stockage: createClient,
+    enregistrer: ({ id, file }) =>
+      registerDocumentAction({
+        dossierId: cible.dossierId,
+        elementId: cible.elementId,
+        uploadId: id,
+        filename: file.name,
+      }),
+    lire: demanderLecture,
+    signaler: ({ file }, technical) =>
+      reportUploadFailureAction({ dossierId: cible.dossierId, filename: file.name, sizeBytes: file.size, technical }),
+  };
+}
 
 const UPLOAD_TIMEOUT_MS = 3 * 60 * 1000;
 
@@ -63,18 +86,22 @@ export function useUploads() {
     setItems((prev) => prev.filter((item) => item.id !== id));
   }
 
-  async function send(item: UploadItem, target: UploadTarget): Promise<boolean> {
+  async function send(item: UploadItem, depot: Depot): Promise<boolean> {
     const attempts = item.attempts + 1;
     patch(item.id, { status: "envoi", attempts, error: undefined });
 
     let failure: string;
     let technical: string;
     try {
-      const path = buildStoragePath(target.cabinetId, target.dossierId, item.id, item.file.name);
+      const place = await depot.preparer(item);
+      if ("refus" in place) {
+        patch(item.id, { status: place.rejouable ? "erreur" : "refuse", error: place.refus });
+        return false;
+      }
       // Supabase retient le type porté par le contenu, et le navigateur l'ignore parfois (HEIC).
       const contenu = item.file.slice(0, item.file.size, mimeType(item.file.name));
       const { error } = await withTimeout(
-        createClient().storage.from("documents").upload(path, contenu, { upsert: false })
+        depot.stockage().storage.from("documents").upload(place.chemin, contenu, { upsert: false })
       );
       // « Déjà présent » : une tentative précédente a abouti sans que la réponse nous parvienne.
       const alreadyThere =
@@ -84,14 +111,10 @@ export function useUploads() {
         failure = "Envoi interrompu. Vérifiez votre connexion puis réessayez.";
         technical = error.message;
       } else {
-        const result = await registerDocumentAction({
-          dossierId: target.dossierId,
-          uploadId: item.id,
-          filename: item.file.name,
-        });
+        const result = await depot.enregistrer(item);
         if (result.success) {
           // Le fichier est en sécurité : si la demande se perd, la fiche la refait à l'ouverture.
-          await demanderLecture(result.documentId).catch(() => undefined);
+          await depot.lire(result.documentId).catch(() => undefined);
           patch(item.id, { status: "ok", duplicate: result.duplicate });
           return true;
         }
@@ -104,12 +127,7 @@ export function useUploads() {
     }
 
     patch(item.id, { status: "erreur", error: failure });
-    void reportUploadFailureAction({
-      dossierId: target.dossierId,
-      filename: item.file.name,
-      sizeBytes: item.file.size,
-      technical,
-    }).catch(() => undefined);
+    void depot.signaler?.(item, technical).catch(() => undefined);
     return false;
   }
 

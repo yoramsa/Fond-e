@@ -3,20 +3,31 @@ import { precisionEvenement } from "@/lib/engine/journal";
 
 /** Colonnes lues par la supervision, et leur mise en forme pour l'affichage. */
 export const COLONNES_JOURNAL =
-  "id, cabinet_id, category, actor_type, event_type, message_human, detail, created_at, dossiers(formality_type)";
+  "id, cabinet_id, category, actor_type, actor_role, event_type, message_human, detail, created_at, dossiers(formality_type)";
 export const COLONNES_SIGNALEMENTS = "id, cabinet_id, filename, size_bytes, erreur, created_at";
 
 export type LigneJournal = Pick<JournalRow, "id" | "category" | "message_human" | "detail" | "created_at"> & {
-  cabinet_id: string;
+  cabinet_id: string | null;
   actor_type: "utilisateur" | "systeme";
+  /** Rôle constaté par la base. Vide avant la phase 3, où seul un cabinet pouvait agir. */
+  actor_role: keyof typeof AUTEUR | null;
   event_type: string;
   dossiers: { formality_type: string } | null;
 };
 
+const AUTEUR = {
+  cabinet: "Cabinet",
+  equipe: "Équipe Légalgo",
+  administration: "Administration",
+  client: "Client",
+  systeme: "Légalgo",
+  utilisateur: "Utilisateur",
+} as const;
+
 export function ligneJournal(evenement: LigneJournal): JournalRow {
   return {
     ...evenement,
-    auteur: evenement.actor_type === "systeme" ? "Légalgo" : "Cabinet",
+    auteur: AUTEUR[evenement.actor_role ?? (evenement.actor_type === "systeme" ? "systeme" : "cabinet")],
     precision: precisionEvenement(evenement, evenement.dossiers?.formality_type ?? null),
   };
 }

@@ -24,6 +24,13 @@
       "motif": "Première version",
       "empreinte": "e7d4a1e021ff26b4",
       "code": "6f08b8005451cebe"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "dc6819728f534ee0",
+      "code": "6f08b8005451cebe"
     }
   ],
   "ATT-SASU-PRESIDENT-SOCIETE": [
@@ -33,6 +40,13 @@
       "motif": "Première version",
       "empreinte": "6f50d14a0e55e123",
       "code": "b73839cd9aaf00e1"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "b3345f16392312ad",
+      "code": "c15e2a5e00e46f95"
     }
   ],
   "ATT-SASU-ACTIVITE": [
@@ -41,6 +55,13 @@
       "date": "2026-12-24",
       "motif": "Première version",
       "empreinte": "bf1115e1fb8e1d19",
+      "code": "e3b0c44298fc1c14"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "04c046d59fbecfa9",
       "code": "e3b0c44298fc1c14"
     }
   ],
@@ -51,6 +72,13 @@
       "motif": "Première version",
       "empreinte": "c3069eb535269090",
       "code": "e3b0c44298fc1c14"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "95751b0c7f308b00",
+      "code": "3a726e785d1645af"
     }
   ],
   "ATT-SASU-PROCURATION": [
@@ -60,6 +88,13 @@
       "motif": "Première version",
       "empreinte": "e95d5148545029f9",
       "code": "e3b0c44298fc1c14"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "8a774d951aa61008",
+      "code": "e3b0c44298fc1c14"
     }
   ],
   "ATT-SASU-BENEFICIAIRES": [
@@ -68,6 +103,13 @@
       "date": "2026-12-24",
       "motif": "Première version",
       "empreinte": "9760d0ad57963d7a",
+      "code": "e3b0c44298fc1c14"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "2fe4e39263d49ab6",
       "code": "e3b0c44298fc1c14"
     }
   ],
@@ -131,6 +173,159 @@
       "date": "2026-12-24",
       "motif": "Première version",
       "empreinte": "9a75f4731f89f9da",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-DENOMINATION": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "5d6cfe2894b91865",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-SIGLE": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "dfe5e8a806017b22",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-ACTIVITE": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "279a45fe9a8e8dde",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-SIEGE-OCCUPATION": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "ac7e562b83ff38be",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-SIEGE-ADRESSE": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "b26f5a5c96fc9a5a",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-CAPITAL": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "18ed8ab054cc5df6",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-CAPITAL-VERSE": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "df87189bf1162201",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-NOMBRE-ACTIONS": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "7428d6f5c3ed09f0",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-APPORTS": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "927e0f525387fe3c",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENT": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "0eac05c83ce0ba5a",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PERE": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "e7e01e1fb68e3024",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-MERE": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "3a08df2ff084ea5f",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-SITUATION-MATRIMONIALE": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "8d257b2cc53ce116",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-CLOTURE": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "aed46a5f1dcbfc73",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-REGIME-FISCAL": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "05808ae87df67b4e",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-TVA": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "9f38987831756feb",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-REMUNERATION": [
+    {
+      "version": 1,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "13b0ee4256476790",
       "code": "e3b0c44298fc1c14"
     }
   ],
@@ -891,6 +1086,13 @@
       "motif": "Première version",
       "empreinte": "23e7a31fe62535af",
       "code": "add5db2b2f70f903"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "ebb32edaa5ae8bbe",
+      "code": "86fd115b27d229e6"
     }
   ],
   "CTL-LISIBILITE": [
@@ -934,6 +1136,13 @@
       "motif": "Première version",
       "empreinte": "c00bb0da81663033",
       "code": "1aef77cbfc010a5d"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "d49e248286b712b5",
+      "code": "ba7035de377a7cff"
     }
   ],
   "CTL-IDENTITE-VALIDITE": [
@@ -997,6 +1206,13 @@
       "motif": "Première version",
       "empreinte": "1208a1855597e604",
       "code": "f0eef6193caed476"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "d6e86da829f47747",
+      "code": "f0eef6193caed476"
     }
   ],
   "CMP-PRESIDENT": [
@@ -1042,6 +1258,13 @@
       "motif": "Première version",
       "empreinte": "ac17b0a2b01d6767",
       "code": "f0eef6193caed476"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "3efbf532d4812a5b",
+      "code": "f0eef6193caed476"
     }
   ],
   "CMP-LIBERATION": [
@@ -1069,6 +1292,13 @@
       "motif": "Première version",
       "empreinte": "f88acb04de1864e3",
       "code": "f0eef6193caed476"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "62bfa8b6d987a8a0",
+      "code": "f0eef6193caed476"
     }
   ],
   "CMP-SIEGE": [
@@ -1077,6 +1307,13 @@
       "date": "2026-12-24",
       "motif": "Première version",
       "empreinte": "83b033448c7d263e",
+      "code": "f0eef6193caed476"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-25",
+      "motif": "Phase 3 : informations à demander, réponses comparées aux pièces, décisions confiées à l'équipe",
+      "empreinte": "b290bf02febf078e",
       "code": "f0eef6193caed476"
     }
   ],

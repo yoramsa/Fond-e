@@ -2,7 +2,7 @@ import type { ComparaisonEvaluee, ControleEvalue } from "@/lib/engine/evaluation
 import styles from "./controles.module.css";
 import { OuiNon, Verifier } from "./reponses";
 
-/** Où écrire les réponses ; null en supervision, en lecture seule. */
+/** Où écrire les réponses ; null en lecture seule. */
 export type Edition = { dossierId: string } | null;
 
 const SYMBOLE = { conforme: "✓", a_verifier: "?", ecart: "!" } as const;
@@ -70,7 +70,7 @@ export function Controles({
               ) : (
                 <span className={styles.regle}>
                   {controle.regle.id} v{controle.regle.version}
-                  {controle.leve ? " · vérifié par le cabinet" : ""}
+                  {controle.leve ? " · vérifié par une personne" : ""}
                 </span>
               )}
             </div>

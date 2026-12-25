@@ -7,10 +7,10 @@ export default function NotFound() {
       <div className={styles.authCard}>
         <h1 className={styles.title}>Page introuvable</h1>
         <p className={styles.subtitle}>
-          Cet élément n&apos;existe pas ou n&apos;est pas accessible depuis votre cabinet.
+          Cet élément n&apos;existe pas ou ne vous est pas accessible.
         </p>
-        <Link href="/cabinet" className={`${styles.button} ${styles.buttonPrimary}`}>
-          Retour aux dossiers
+        <Link href="/" className={`${styles.button} ${styles.buttonPrimary}`}>
+          Retour à l&apos;accueil
         </Link>
       </div>
     </main>

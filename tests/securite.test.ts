@@ -18,7 +18,7 @@ test("après la connexion, on ne quitte jamais le site", () => {
     null,
     undefined,
   ]) {
-    assert.equal(pageDeRetour(adresse), "/cabinet", String(adresse));
+    assert.equal(pageDeRetour(adresse), "/", String(adresse));
   }
 });
 

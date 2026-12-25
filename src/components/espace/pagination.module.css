@@ -1,0 +1,20 @@
+.pagination {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+}
+
+.pagination a {
+  padding: 8px 0;
+  font-weight: 600;
+  color: var(--color-forest);
+  text-decoration: none;
+}
+
+.pagination > :last-child {
+  text-align: right;
+}

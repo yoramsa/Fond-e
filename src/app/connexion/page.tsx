@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import styles from "../shared.module.css";
@@ -15,7 +14,7 @@ export default async function ConnexionPage({
   } = await supabase.auth.getUser();
 
   if (user) {
-    redirect("/cabinet");
+    redirect("/");
   }
 
   const { next } = await searchParams;
@@ -28,10 +27,10 @@ export default async function ConnexionPage({
           <span className={styles.brandName}>Légalgo</span>
         </div>
         <h1 className={styles.title}>Connexion</h1>
-        <p className={styles.subtitle}>Accédez à l&apos;espace de votre cabinet.</p>
+        <p className={styles.subtitle}>Accédez à votre espace Légalgo.</p>
         <ConnexionForm next={next} />
         <p className={styles.footerLink}>
-          Pas encore de compte ? <Link href="/inscription">Créer un cabinet</Link>
+          Les comptes s&apos;ouvrent sur invitation de l&apos;équipe Légalgo.
         </p>
       </div>
     </main>

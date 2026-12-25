@@ -1,3 +1,4 @@
+import type { InformationDefinition } from "./informations";
 import type { ChampCle, PieceCode } from "./pieces";
 import { SOURCES, type RegleMeta } from "./regles/types";
 
@@ -33,6 +34,8 @@ export type Categorie = keyof typeof CATEGORIES;
 export type Faits = {
   valeur: (piece: PieceCode, champ: ChampCle) => string | null;
   denomination: string | null;
+  /** Réponse déclarée à une information demandée ; null si elle manque ou reste incertaine. */
+  reponse: (code: string) => string | null;
 };
 
 export type AttenteDefinition = RegleMeta & {
@@ -57,10 +60,17 @@ export type AttenteDefinition = RegleMeta & {
   societe?: "creee" | "autre";
 };
 
+/** Étape de l'organigramme. Terminée quand toutes ces attentes sont satisfaites. */
+type EtapeDefinition = { label: string; attentes: readonly string[] };
+
 export type FormaliteDefinition = {
   code: string;
   label: string;
+  etapes: readonly EtapeDefinition[];
   attentes: readonly AttenteDefinition[];
+  informations: readonly InformationDefinition[];
+  /** Les informations servent à préparer ce document : une fois là, il n'y a plus rien à demander. */
+  informationsPour: string;
 };
 
 type Saisie = Omit<AttenteDefinition, keyof RegleMeta> & {
@@ -79,11 +89,40 @@ function attente(saisie: Saisie): AttenteDefinition {
   };
 }
 
+function information(
+  saisie: Omit<InformationDefinition, keyof RegleMeta> & { titre: string; version?: number }
+): InformationDefinition {
+  return {
+    version: 1,
+    validation: "a_valider",
+    id: `DEM-SASU-${saisie.code.toUpperCase().replaceAll("_", "-")}`,
+    description: "Information nécessaire à la rédaction des actes, demandée seulement si aucune pièce ne la donne.",
+    source: SOURCES.parcours,
+    ...saisie,
+  };
+}
+
 const oui = (valeur: string | null) => (valeur?.toLowerCase() === "oui" ? "oui" : null);
+
+const PRESIDENT = {
+  moi: "L'associé unique lui-même",
+  autre: "Une autre personne",
+  societe: "Une société",
+} as const;
+const APPORTS = { argent: "De l'argent seulement", biens: "Des biens, avec ou sans argent" } as const;
 
 const CREATION_SASU: FormaliteDefinition = {
   code: "creation_sasu",
   label: "Création de SASU",
+  etapes: [
+    { label: "Ouverture et collecte", attentes: ["identite", "siege", "president_societe"] },
+    { label: "Audit et rédaction", attentes: ["projet_statuts"] },
+    { label: "Dépôt du capital", attentes: ["depot_fonds"] },
+    { label: "Signatures", attentes: ["statuts_signes", "nomination", "procuration"] },
+    { label: "Publicité et dépôt", attentes: ["annonce_legale"] },
+    { label: "Instruction du greffe", attentes: ["kbis"] },
+  ],
+  informationsPour: "projet_statuts",
   attentes: [
     attente({
       code: "identite",
@@ -108,6 +147,7 @@ const CREATION_SASU: FormaliteDefinition = {
 
     attente({
       code: "nomination",
+      version: 2,
       label: "Acte de nomination du président",
       categorie: "conditionnel",
       accepte: ["acte_nomination"],
@@ -127,6 +167,7 @@ const CREATION_SASU: FormaliteDefinition = {
     }),
     attente({
       code: "president_societe",
+      version: 2,
       label: "Extrait Kbis de la société présidente",
       categorie: "conditionnel",
       accepte: ["extrait_kbis"],
@@ -135,15 +176,20 @@ const CREATION_SASU: FormaliteDefinition = {
       qui: "Client",
       condition: {
         question: "Le président est-il une société ?",
-        deduire: ({ valeur }) =>
+        deduire: ({ valeur, reponse }) =>
           oui(valeur("statuts", "president_societe")) ??
-          (valeur("statuts", "president") ? "non" : null),
+          (valeur("statuts", "president") ? "non" : null) ??
+          { [PRESIDENT.societe]: "oui" as const, [PRESIDENT.moi]: "non" as const, [PRESIDENT.autre]: "non" as const }[
+            reponse("president") ?? ""
+          ] ??
+          null,
       },
       description: "Le président d'une SASU peut être une personne morale déjà immatriculée.",
       source: SOURCES.infogreffe,
     }),
     attente({
       code: "activite",
+      version: 2,
       label: "Autorisation, diplôme ou titre",
       categorie: "conditionnel",
       accepte: ["autorisation_activite"],
@@ -155,6 +201,7 @@ const CREATION_SASU: FormaliteDefinition = {
     }),
     attente({
       code: "apports",
+      version: 2,
       label: "Rapport du commissaire aux apports",
       categorie: "conditionnel",
       accepte: ["rapport_commissaire_apports"],
@@ -162,12 +209,15 @@ const CREATION_SASU: FormaliteDefinition = {
       qui: "Commissaire aux apports",
       condition: {
         question: "Y a-t-il un apport en nature qui exige un commissaire aux apports ?",
+        // Un apport en biens se discute au cas par cas : seule son absence est tranchée ici.
+        deduire: ({ reponse }) => (reponse("apports") === APPORTS.argent ? "non" : null),
       },
       description: "Dispense possible si aucun apport en nature ne dépasse 30 000 € et si leur total n'excède pas la moitié du capital.",
       source: SOURCES.apports,
     }),
     attente({
       code: "procuration",
+      version: 2,
       label: "Procuration",
       categorie: "conditionnel",
       accepte: ["procuration"],
@@ -175,12 +225,13 @@ const CREATION_SASU: FormaliteDefinition = {
       apres: ["statuts_signes"],
       quand: "Avant le dépôt de la formalité",
       qui: "Légalgo, puis signature du client",
-      condition: { question: "Le cabinet dépose-t-il la formalité au nom du client ?" },
-      description: "Pouvoir donné au cabinet pour accomplir la formalité.",
+      condition: { question: "Légalgo dépose-t-il la formalité au nom du client ?" },
+      description: "Pouvoir donné à Légalgo pour accomplir la formalité.",
       source: SOURCES.infogreffe,
     }),
     attente({
       code: "beneficiaires",
+      version: 2,
       label: "Liste des bénéficiaires effectifs",
       categorie: "conditionnel",
       accepte: ["liste_beneficiaires_effectifs"],
@@ -270,6 +321,153 @@ const CREATION_SASU: FormaliteDefinition = {
       qui: "Greffe",
       description: "Délivré une fois le dossier accepté. Il permet de débloquer le capital.",
       source: SOURCES.bpifrance,
+    }),
+  ],
+  informations: [
+    information({
+      code: "denomination",
+      titre: "Demander : nom de la société",
+      question: "Quel sera le nom de la société ?",
+      type: "texte",
+      qui: "client",
+      connue: [{ piece: "statuts", champ: "denomination" }, "nom_du_dossier"],
+    }),
+    information({
+      code: "sigle",
+      titre: "Demander : sigle",
+      question: "La société aura-t-elle un sigle ?",
+      aide: "Une abréviation du nom. Laissez vide s'il n'y en a pas.",
+      type: "texte",
+      qui: "client",
+      facultative: true,
+    }),
+    information({
+      code: "activite",
+      titre: "Demander : activité",
+      question: "Quelle sera l'activité de la société ?",
+      aide: "Décrivez en quelques phrases ce que vous allez vendre ou proposer, et à qui.",
+      type: "texte_long",
+      qui: "client",
+      connue: [{ piece: "statuts", champ: "objet" }],
+    }),
+    information({
+      code: "siege_occupation",
+      titre: "Demander : occupation du siège",
+      question: "Où sera installée la société ?",
+      type: "choix",
+      choix: ["Au domicile du président", "Dans un local loué", "Dans une société de domiciliation", "Chez un tiers"],
+      qui: "client",
+    }),
+    information({
+      code: "siege_adresse",
+      titre: "Demander : adresse du siège",
+      question: "À quelle adresse ?",
+      type: "adresse",
+      qui: "client",
+      connue: [
+        { piece: "statuts", champ: "siege" },
+        { piece: "justificatif_siege", champ: "adresse" },
+        { piece: "justificatif_domicile", champ: "adresse" },
+      ],
+    }),
+    information({
+      code: "capital",
+      titre: "Demander : montant du capital",
+      question: "Quel montant souhaitez-vous mettre au capital ?",
+      type: "montant",
+      qui: "client",
+      connue: [{ piece: "statuts", champ: "capital" }],
+    }),
+    information({
+      code: "capital_verse",
+      titre: "Demander : somme versée",
+      question: "Quelle somme verserez-vous dès la création ?",
+      aide: "Au moins la moitié des apports en argent ; le reste peut être versé plus tard.",
+      type: "montant",
+      qui: "client",
+    }),
+    information({
+      code: "nombre_actions",
+      titre: "Demander : nombre d'actions",
+      question: "En combien d'actions le capital sera-t-il divisé ?",
+      aide: "Laissez vide si vous n'avez pas de préférence.",
+      type: "entier",
+      qui: "client",
+      facultative: true,
+      connue: [{ piece: "statuts", champ: "nombre_actions" }],
+    }),
+    information({
+      code: "apports",
+      titre: "Demander : nature des apports",
+      question: "Qu'apportez-vous à la société ?",
+      type: "choix",
+      choix: Object.values(APPORTS),
+      qui: "client",
+    }),
+    information({
+      code: "president",
+      titre: "Demander : président",
+      question: "Qui sera président de la société ?",
+      type: "choix",
+      choix: Object.values(PRESIDENT),
+      qui: "client",
+    }),
+    information({
+      code: "pere",
+      titre: "Demander : père du président",
+      question: "Nom et prénoms du père du président",
+      aide: "Demandés par le greffe pour la déclaration de filiation.",
+      type: "nom",
+      qui: "client",
+      connue: [{ piece: "declaration_non_condamnation", champ: "pere" }],
+    }),
+    information({
+      code: "mere",
+      titre: "Demander : mère du président",
+      question: "Nom de naissance et prénoms de la mère du président",
+      type: "nom",
+      qui: "client",
+      connue: [{ piece: "declaration_non_condamnation", champ: "mere" }],
+    }),
+    information({
+      code: "situation_matrimoniale",
+      titre: "Demander : situation matrimoniale",
+      question: "Quelle est la situation matrimoniale de l'associé unique ?",
+      type: "choix",
+      choix: ["Célibataire", "En couple marié", "En couple pacsé", "Divorce prononcé", "Veuvage"],
+      qui: "client",
+    }),
+    information({
+      code: "cloture",
+      titre: "Demander : premier exercice",
+      question: "À quelle date se terminera le premier exercice ?",
+      aide: "Souvent le 31 décembre.",
+      type: "date",
+      qui: "cabinet",
+    }),
+    information({
+      code: "regime_fiscal",
+      titre: "Demander : régime fiscal",
+      question: "Quel régime fiscal retenir pour les bénéfices ?",
+      type: "choix",
+      choix: ["Impôt sur les sociétés", "Impôt sur le revenu (option temporaire)"],
+      qui: "cabinet",
+    }),
+    information({
+      code: "tva",
+      titre: "Demander : régime de TVA",
+      question: "Quel régime de TVA retenir ?",
+      type: "choix",
+      choix: ["Franchise en base", "Réel simplifié", "Réel normal"],
+      qui: "cabinet",
+    }),
+    information({
+      code: "remuneration",
+      titre: "Demander : rémunération du président",
+      question: "Le président sera-t-il rémunéré ?",
+      type: "choix",
+      choix: ["Oui", "Non", "À décider plus tard"],
+      qui: "cabinet",
     }),
   ],
 };

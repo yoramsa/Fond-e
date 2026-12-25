@@ -86,9 +86,25 @@
 
 .input,
 .select,
+.textarea {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 16px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  width: 100%;
+}
+
 .input:focus,
-.select:focus {
+.select:focus,
+.textarea:focus {
   border-color: var(--color-forest);
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 84px;
 }
 
 .button {
@@ -177,4 +193,43 @@
 
 .footerLink a:hover {
   text-decoration: underline;
+}
+
+.choixGroupe {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choixGroupe .optional {
+  font-size: 13px;
+}
+
+.choix {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 11px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.choix:has(:checked) {
+  border-color: var(--color-forest);
+  background: var(--color-bg);
+}
+
+.choix input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--color-forest);
 }

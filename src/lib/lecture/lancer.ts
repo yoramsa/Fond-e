@@ -12,12 +12,17 @@ import { isPieceCode, pieceDefinition, type PieceCode } from "@/lib/engine/piece
 import { MOTEUR } from "@/lib/engine/regles";
 import type { TexteDocument } from "@/lib/engine/texte";
 import { iaActive } from "@/lib/ia";
+import { signerOrdre } from "@/lib/ordre";
+import { portail } from "@/lib/portail";
 import { LectureError } from "./erreurs";
 import { lireParIa } from "./ia/lire";
 import { extraireTexte } from "./local";
-import { signerOrdre } from "./ordre";
 
-type Contexte = { supabase: SupabaseClient; userId: string; cabinetId: string };
+/** `jeton` : lecture demandée par le client, pour un document qu'il vient de déposer. */
+export type Contexte =
+  | { supabase: SupabaseClient; userId: string; jeton?: undefined }
+  | { supabase: SupabaseClient; userId: null; jeton: string };
+type DocumentALire = { storage_path: string; original_filename: string; manual_type: string | null };
 type Mode = "locale" | "ia";
 type Issue = "lancee" | "ignoree" | "ia_inutile";
 
@@ -39,19 +44,14 @@ export async function lancerLecture(
     if (!(await lectureLocaleIncertaine(contexte, documentId))) return "ia_inutile";
   }
 
-  const { data: document } = await contexte.supabase
-    .from("documents")
-    .select("storage_path, original_filename, manual_type")
-    .eq("id", documentId)
-    .eq("cabinet_id", contexte.cabinetId)
-    .maybeSingle();
+  const document = await trouver(contexte, documentId);
   if (!document) return "ignoree";
 
   const type = isPieceCode(document.manual_type) ? document.manual_type : null;
   const moteur = mode === "ia" ? "ia" : type ? `${MOTEUR}:${type}` : MOTEUR;
   const { data: attempt, error } = await contexte.supabase.rpc(
     "start_document_analysis",
-    signerOrdre("reserver", contexte.userId, { document_id: documentId, moteur })
+    signerOrdre("reserver", contexte.userId, { document_id: documentId, moteur, jeton: contexte.jeton })
   );
   if (error) {
     console.error("[lecture] réservation échouée", error);
@@ -63,13 +63,23 @@ export async function lancerLecture(
   return "lancee";
 }
 
+/** La base ne rend que les documents de la personne ; au client, que ceux qu'il a déposés. */
+async function trouver({ supabase, jeton }: Contexte, documentId: string): Promise<DocumentALire | null> {
+  if (jeton) return (await portail<DocumentALire | null>("portail_document", jeton, { document_id: documentId })).data;
+  const { data } = await supabase
+    .from("documents")
+    .select("storage_path, original_filename, manual_type")
+    .eq("id", documentId)
+    .maybeSingle<DocumentALire>();
+  return data;
+}
+
 /** Rien ne part à une IA pour un document que notre serveur a su lire. */
 async function lectureLocaleIncertaine(contexte: Contexte, documentId: string): Promise<boolean> {
   const { data } = await contexte.supabase
     .from("document_analyses")
     .select("result")
     .eq("document_id", documentId)
-    .eq("cabinet_id", contexte.cabinetId)
     .maybeSingle();
   const locale = AnalyseSchema.safeParse(data?.result);
   return locale.success && lectureIncertaine(locale.data);
@@ -77,7 +87,7 @@ async function lectureLocaleIncertaine(contexte: Contexte, documentId: string): 
 
 type Document = { id: string; storage_path: string; original_filename: string };
 
-/** Le cabinet a dit de quel document il s'agit : on y cherche les informations de ce type. */
+/** Une personne a dit de quel document il s'agit : on y cherche les informations de ce type. */
 function analyser(texte: TexteDocument, moteur: string, type: PieceCode | null): Analyse {
   const analyse = analyserTexte(texte, moteur);
   if (type && !analyse.pieces.some((piece) => piece.type === type)) {
@@ -86,7 +96,7 @@ function analyser(texte: TexteDocument, moteur: string, type: PieceCode | null):
       certitude: "moyenne",
       score: 0,
       pages: [1, texte.pages.at(-1)?.numero ?? 1],
-      regle: { id: "CTL-TYPE", version: 1 },
+      regle: { id: "CTL-TYPE", version: 2 },
       indices: [],
       ...extrairePourType(texte, type),
     });
@@ -113,7 +123,7 @@ function avecDelai<T>(travail: Promise<T>): Promise<T> {
 }
 
 async function executer(
-  { supabase, userId }: Contexte,
+  { supabase, userId, jeton }: Contexte,
   document: Document,
   attempt: number,
   moteur: string,
@@ -155,6 +165,7 @@ async function executer(
       "finish_document_analysis",
       signerOrdre("terminer", userId, {
         document_id: document.id,
+        jeton,
         essai: attempt,
         resultat,
         erreur: probleme?.human ?? null,
@@ -185,7 +196,7 @@ async function executer(
 function decrire(nom: string, lue: Analyse | null, echec: LectureError | null, mode: Mode): string {
   if (!lue) return `La lecture du document « ${nom} » a échoué. ${echec?.human ?? ""}`.trim();
   const labels = lue.pieces.map((piece) => pieceDefinition(piece.type).label);
-  const lecteur = mode === "ia" ? "par une IA, à la demande du cabinet" : "sur notre serveur";
+  const lecteur = mode === "ia" ? "par une IA, à la demande d'une personne" : "sur notre serveur";
   return `Document « ${nom} » lu ${lecteur} : ${labels.length > 0 ? labels.join(", ") : "aucune pièce connue reconnue"}.`;
 }
 

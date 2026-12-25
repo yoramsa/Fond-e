@@ -1,0 +1,144 @@
+"use server";
+
+import type { DocumentActionResult } from "@/components/dossier/actions";
+import { requireEquipe, requirePlatformAdmin } from "@/lib/auth/guards";
+import { chargerDossier } from "@/lib/dossiers";
+import { lienActif, proposerDemande, type Destinataire } from "@/lib/engine/demandes";
+import { isUuid } from "@/lib/engine/documents";
+
+/* Actions de l'équipe Légalgo et de l'administration. La base revérifie chaque droit. */
+
+const REESSAYER = "Modification non enregistrée. Réessayez.";
+const DESTINATAIRES: readonly Destinataire[] = ["client", "cabinet"];
+
+export type DemandeSaisie = {
+  dossierId: string;
+  /** Identifiants choisis par la page : la même demande ne peut pas être créée deux fois. */
+  ids: Record<Destinataire, string>;
+  message: string;
+  elements: { code: string; destinataire: Destinataire }[];
+  questions: { texte: string; destinataire: Destinataire }[];
+};
+export type ResultatDemande = { success: true; jeton: string | null } | { success: false; error: string };
+
+/**
+ * Une personne valide une demande préparée par le moteur. Les éléments sont relus ici
+ * d'après l'état réel du dossier : la page ne donne que ses choix, jamais les textes.
+ */
+export async function creerDemandeAction(saisie: DemandeSaisie): Promise<ResultatDemande> {
+  const { supabase } = await requireEquipe();
+  const charge = await chargerDossier(supabase, String(saisie.dossierId));
+  if (!charge || !DESTINATAIRES.every((d) => isUuid(String(saisie.ids?.[d])))) {
+    return { success: false, error: "Demande invalide." };
+  }
+  const { dossier, evaluation } = charge;
+  const proposes = proposerDemande(dossier, evaluation);
+  const questions = saisie.questions.filter(({ texte }) => texte.trim());
+  if (saisie.elements.length + questions.length === 0) {
+    return { success: false, error: "Choisissez au moins un élément à demander." };
+  }
+  if (saisie.elements.some(({ code }) => !proposes.some((propose) => propose.code === code))) {
+    return { success: false, error: "Le dossier a changé entre-temps. Relisez la demande avant de la valider." };
+  }
+  if (questions.some(({ texte }) => texte.trim().length > 300)) {
+    return { success: false, error: "Une question ne peut pas dépasser 300 caractères." };
+  }
+
+  let pourClient = false;
+  for (const destinataire of DESTINATAIRES) {
+    const elements = [
+      ...proposes
+        .filter(({ code }) => saisie.elements.some((e) => e.code === code && e.destinataire === destinataire))
+        .map(({ genre, code, libelle, aide, regle, provisoire }) => ({ genre, code, libelle, aide, regle, provisoire })),
+      ...questions
+        .filter((question) => question.destinataire === destinataire)
+        .map(({ texte }) => ({ genre: "question", libelle: texte.trim(), provisoire: false })),
+    ];
+    if (elements.length === 0) continue;
+    const { error } = await supabase.rpc("creer_demande", {
+      p_id: saisie.ids[destinataire],
+      p_dossier_id: dossier.id,
+      p_destinataire: destinataire,
+      p_message: saisie.message.slice(0, 1000),
+      p_elements: elements,
+    });
+    if (error) {
+      console.error("[demandes] création échouée", error);
+      return { success: false, error: error.code === "P0001" ? error.message : "Demande non enregistrée. Réessayez." };
+    }
+    pourClient ||= destinataire === "client";
+  }
+
+  // Le client a déjà un lien valable : il y trouvera cette demande.
+  if (!pourClient || lienActif(dossier)) return { success: true, jeton: null };
+  const lien = await creerLienAction(dossier.id);
+  return { success: true, jeton: "jeton" in lien ? lien.jeton : null };
+}
+
+export async function annulerDemandeAction(id: string): Promise<DocumentActionResult> {
+  const { supabase } = await requireEquipe();
+  return enregistrer(await supabase.rpc("annuler_demande", { p_id: id }));
+}
+
+/** Le lien n'est montré qu'une fois : la base n'en garde que l'empreinte. */
+export async function creerLienAction(dossierId: string): Promise<{ jeton: string } | { error: string }> {
+  const { supabase } = await requireEquipe();
+  const { data, error } = await supabase.rpc("creer_lien_client", { p_dossier_id: dossierId });
+  if (error) {
+    console.error("[lien client] création échouée", error);
+    return { error: error.code === "P0001" ? error.message : "Lien non créé. Réessayez." };
+  }
+  return { jeton: data };
+}
+
+export async function couperLienAction(dossierId: string): Promise<DocumentActionResult> {
+  const { supabase } = await requireEquipe();
+  return enregistrer(await supabase.rpc("revoquer_lien_client", { p_dossier_id: dossierId }));
+}
+
+export async function affecterDossierAction(dossierId: string, userId: string): Promise<DocumentActionResult> {
+  const { supabase } = await requireEquipe();
+  return enregistrer(await supabase.rpc("affecter_dossier", { p_dossier_id: dossierId, p_user_id: userId }));
+}
+
+export async function affecterCabinetAction(cabinetId: string, userId: string): Promise<DocumentActionResult> {
+  const { supabase } = await requireEquipe();
+  return enregistrer(await supabase.rpc("affecter_interlocuteur", { p_cabinet_id: cabinetId, p_user_id: userId }));
+}
+
+/** L'équipe invite les cabinets ; l'administration invite l'équipe. */
+export async function inviterAction(
+  type: "cabinet" | "equipe",
+  email: string,
+  cabinet: string
+): Promise<{ jeton: string } | { error: string }> {
+  const { supabase } = type === "equipe" ? await requirePlatformAdmin() : await requireEquipe();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return { error: "Adresse e-mail non valable." };
+  if (type === "cabinet" && !cabinet.trim()) return { error: "Indiquez le nom du cabinet." };
+  const { data, error } = await supabase.rpc("inviter", {
+    p_type: type,
+    p_email: email,
+    p_cabinet_nom: type === "cabinet" ? cabinet.slice(0, 200) : null,
+  });
+  if (error) {
+    console.error("[invitations] création échouée", error);
+    return { error: error.code === "23505" ? "Un compte existe déjà avec cette adresse." : "Invitation non créée. Réessayez." };
+  }
+  return { jeton: data };
+}
+
+export async function annulerInvitationAction(type: "cabinet" | "equipe", id: string): Promise<DocumentActionResult> {
+  const { supabase } = type === "equipe" ? await requirePlatformAdmin() : await requireEquipe();
+  return enregistrer(await supabase.rpc("revoquer_invitation", { p_id: id }));
+}
+
+export async function activerMembreAction(userId: string, actif: boolean): Promise<DocumentActionResult> {
+  const { supabase } = await requirePlatformAdmin();
+  return enregistrer(await supabase.rpc("activer_membre_equipe", { p_user_id: userId, p_actif: actif }));
+}
+
+function enregistrer({ error }: { error: { message: string } | null }): DocumentActionResult {
+  if (!error) return { success: true };
+  console.error("[équipe]", error.message);
+  return { success: false, error: REESSAYER };
+}

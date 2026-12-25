@@ -3,13 +3,20 @@ import { forme, rapprocher, type TypeValeur } from "../valeurs";
 import type { ResultatControle } from "./controles";
 import { SOURCES, type RegleMeta } from "./types";
 
-/** Comparaisons entre pièces, et avec ce que le cabinet a saisi à la création du dossier. */
-export type ValeurComparee = { piece: PieceCode | "dossier"; valeur: string };
+/** Comparaisons entre pièces, avec la saisie d'ouverture du dossier et avec les réponses reçues. */
+export type Origine = PieceCode | "dossier" | "reponse";
+export type ValeurComparee = { piece: Origine; valeur: string };
+
+type SourceComparee =
+  | { piece: PieceCode; champs: readonly ChampCle[] }
+  | { piece: "dossier"; champs: readonly ["client" | "societe"] }
+  /** Réponse déclarée à une information demandée. */
+  | { piece: "reponse"; code: string };
 
 export type RegleComparaison = RegleMeta & {
   type: TypeValeur;
   /** La première source présente sert de référence ; les suivantes lui sont comparées. */
-  sources: readonly { piece: PieceCode | "dossier"; champs: readonly (ChampCle | "client" | "societe")[] }[];
+  sources: readonly SourceComparee[];
   comparer: (reference: ValeurComparee, autre: ValeurComparee) => ResultatControle;
 };
 
@@ -26,9 +33,9 @@ const egal =
     }
   };
 
-const meta = (id: string, titre: string, description: string, source: RegleMeta["source"]): RegleMeta => ({
+const meta = (id: string, titre: string, description: string, source: RegleMeta["source"], version = 1): RegleMeta => ({
   id: `CMP-${id}`,
-  version: 1,
+  version,
   titre,
   description,
   source,
@@ -39,7 +46,7 @@ const COHERENCE = { texte: "Cohérence attendue entre les pièces d'un même dos
 
 export const REGLES_COMPARAISON: readonly RegleComparaison[] = [
   {
-    ...meta("DENOMINATION", "Dénomination", "La dénomination doit être la même dans toutes les pièces.", COHERENCE),
+    ...meta("DENOMINATION", "Dénomination", "La dénomination doit être la même dans toutes les pièces.", COHERENCE, 2),
     type: "texte",
     sources: [
       { piece: "statuts", champs: ["denomination"] },
@@ -49,6 +56,7 @@ export const REGLES_COMPARAISON: readonly RegleComparaison[] = [
       { piece: "attestation_annonce_legale", champs: ["denomination"] },
       { piece: "acte_nomination", champs: ["denomination"] },
       { piece: "justificatif_siege", champs: ["denomination"] },
+      { piece: "reponse", code: "denomination" },
     ],
     comparer: egal("texte"),
   },
@@ -94,11 +102,12 @@ export const REGLES_COMPARAISON: readonly RegleComparaison[] = [
     comparer: egal("date"),
   },
   {
-    ...meta("CAPITAL", "Montant du capital", "Le capital de l'annonce légale doit être celui des statuts.", COHERENCE),
+    ...meta("CAPITAL", "Montant du capital", "Le capital de l'annonce légale doit être celui des statuts.", COHERENCE, 2),
     type: "montant",
     sources: [
       { piece: "statuts", champs: ["capital"] },
       { piece: "attestation_annonce_legale", champs: ["capital"] },
+      { piece: "reponse", code: "capital" },
     ],
     comparer: egal("montant"),
   },
@@ -129,22 +138,24 @@ export const REGLES_COMPARAISON: readonly RegleComparaison[] = [
     comparer: egal("montant"),
   },
   {
-    ...meta("ACTIONS", "Nombre d'actions", "Le nombre d'actions souscrites doit être celui des statuts.", COHERENCE),
+    ...meta("ACTIONS", "Nombre d'actions", "Le nombre d'actions souscrites doit être celui des statuts.", COHERENCE, 2),
     type: "entier",
     sources: [
       { piece: "statuts", champs: ["nombre_actions"] },
       { piece: "liste_souscripteurs", champs: ["nombre_actions"] },
+      { piece: "reponse", code: "nombre_actions" },
     ],
     comparer: egal("entier"),
   },
   {
-    ...meta("SIEGE", "Adresse du siège", "L'adresse du siège doit être la même partout. Le justificatif de domicile n'est comparé que s'il n'y a ni bail ni domiciliation.", COHERENCE),
+    ...meta("SIEGE", "Adresse du siège", "L'adresse du siège doit être la même partout. Le justificatif de domicile n'est comparé que s'il n'y a ni bail ni domiciliation.", COHERENCE, 2),
     type: "adresse",
     sources: [
       { piece: "statuts", champs: ["siege"] },
       { piece: "justificatif_siege", champs: ["adresse"] },
       { piece: "justificatif_domicile", champs: ["adresse"] },
       { piece: "attestation_annonce_legale", champs: ["siege"] },
+      { piece: "reponse", code: "siege_adresse" },
     ],
     comparer: egal("adresse"),
   },

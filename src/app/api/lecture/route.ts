@@ -1,8 +1,9 @@
-import { identifierMembre } from "@/lib/auth/guards";
+import { identifier, intervenant } from "@/lib/auth/guards";
 import { memeOrigine } from "@/lib/auth/origine";
 import { isUuid } from "@/lib/engine/documents";
 import type { DemandeLecture, ReponseLecture } from "@/lib/lecture-demande";
-import { lancerLecture } from "@/lib/lecture/lancer";
+import { lancerLecture, type Contexte } from "@/lib/lecture/lancer";
+import { clientAnonyme } from "@/lib/supabase/anonyme";
 
 /**
  * Seul point d'entrée du moteur de lecture. Lui seul embarque l'OCR, les lecteurs
@@ -15,23 +16,25 @@ function repondre(reponse: ReponseLecture, status: number): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  // Une page extérieure ne doit pas pouvoir agir avec la session du cabinet.
+  // Une page extérieure ne doit pas pouvoir agir avec la session de la personne.
   if (!memeOrigine(request.headers)) return repondre({ success: false, error: "Demande refusée." }, 403);
 
-  const membre = await identifierMembre();
-  if (typeof membre === "string") {
-    return repondre({ success: false, error: "Votre session a expiré. Reconnectez-vous." }, 401);
-  }
-
   const demande = (await request.json().catch(() => null)) as Partial<DemandeLecture> | null;
+  const contexte = await identifierDemandeur(demande?.jeton);
+  if (!contexte) return repondre({ success: false, error: "Votre session a expiré. Reconnectez-vous." }, 401);
+
   const documentId = demande?.documentId;
   const mode = demande?.mode;
-  if (typeof documentId !== "string" || !isUuid(documentId) || (mode !== "locale" && mode !== "ia")) {
+  // L'aide d'une IA ne peut être demandée que par une personne connectée.
+  if (
+    typeof documentId !== "string" ||
+    !isUuid(documentId) ||
+    (mode !== "locale" && (mode !== "ia" || contexte.userId === null))
+  ) {
     return repondre({ success: false, error: "Demande invalide." }, 400);
   }
 
-  const { supabase, user, cabinetId } = membre;
-  switch (await lancerLecture({ supabase, userId: user.id, cabinetId }, documentId, mode)) {
+  switch (await lancerLecture(contexte, documentId, mode)) {
     case "lancee":
       return repondre({ success: true }, 202);
     case "ia_inutile":
@@ -48,4 +51,11 @@ export async function POST(request: Request): Promise<Response> {
         409
       );
   }
+}
+
+/** Le client est reconnu par son lien, que la base vérifie ; les autres, par leur session. */
+async function identifierDemandeur(jeton: unknown): Promise<Contexte | null> {
+  if (typeof jeton === "string") return { supabase: clientAnonyme(), userId: null, jeton };
+  const personne = await identifier();
+  return intervenant(personne) ? { supabase: personne.supabase, userId: personne.user.id } : null;
 }

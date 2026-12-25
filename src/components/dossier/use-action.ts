@@ -1,29 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type { DocumentActionResult } from "@/app/cabinet/(espace)/dossiers/[id]/actions";
+import type { DocumentActionResult } from "./actions";
 
 /** Exécute une action serveur : un seul envoi à la fois, erreur lisible, page actualisée. */
 export function useAction() {
   const router = useRouter();
-  const [pending, setPending] = useState(false);
+  const [enCours, setEnCours] = useState(false);
+  const [actualise, actualiser] = useTransition();
+  const pending = enCours || actualise;
   const [error, setError] = useState<string | null>(null);
 
   async function run(action: () => Promise<DocumentActionResult>): Promise<boolean> {
     if (pending) return false;
-    setPending(true);
+    setEnCours(true);
     setError(null);
     try {
       const result = await action();
       if (!result.success) setError(result.error);
-      router.refresh();
+      actualiser(() => router.refresh());
       return result.success;
     } catch {
       setError("Connexion interrompue. Réessayez.");
       return false;
     } finally {
-      setPending(false);
+      setEnCours(false);
     }
   }
 

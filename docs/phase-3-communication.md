@@ -1,81 +1,54 @@
-# Phase 3 : communication avec le client (proposition)
+# Phase 3 : espace Légalgo, demandes et portail client
 
-Rien n'est encore développé. Ce document est à valider avant de commencer.
+En place : les parties 1 à 3 (espace Légalgo et espace cabinet, demande groupée, portail client).
+Pas encore : e-mails, relances, facturation.
+
+## Qui fait quoi
+
+| Rôle | Peut | Ne peut pas |
+|---|---|---|
+| Cabinet | Confier une formalité, suivre, répondre à ce qui lui est demandé, changer l'autorisation de contact | Voir les doutes, les règles, le journal, un autre cabinet |
+| Équipe Légalgo | Traiter les dossiers de tous les cabinets, trancher, valider les demandes, créer les liens clients, inviter un cabinet | Lire le journal, gérer l'équipe, changer l'autorisation donnée par le cabinet |
+| Administration technique | Lire le journal et les règles, inviter ou désactiver un membre de l'équipe | Trancher, demander, ouvrir un fichier |
+| Client | Répondre avec son lien, sans compte, à ce qui lui est demandé | Voir autre chose que cette liste |
+
+Une même personne peut avoir plusieurs rôles ; chacun garde son espace. Les droits sont imposés
+par la base, pas seulement par les écrans.
 
 ## Le parcours
 
-1. **Légalgo constate ce qui manque.** Seulement ce qui est nécessaire maintenant : un document « à venir » ou « à préciser » n'est jamais demandé.
-2. **Légalgo prépare une seule demande groupée**, en français simple.
-3. **Le cabinet relit et envoie.** Il peut modifier ou retirer un élément.
-4. **Le client reçoit un e-mail** avec un lien personnel. Il répond depuis son téléphone, sans créer de compte : il photographie ses documents et remplit les informations manquantes.
-5. **Légalgo lit les documents reçus** avec le moteur actuel. Si une pièce est illisible ou expirée, le client le voit tout de suite.
-6. **Le dossier reprend.** Ce qui est clair avance, ce qui est douteux va au cabinet.
-7. **Légalgo relance** si le client ne répond pas, puis prévient le cabinet.
+1. Le cabinet confie la formalité et dit si Légalgo peut contacter son client. Aucune réponse n'est cochée d'avance.
+2. Les documents déposés sont lus. Le dossier entre dans la file de l'équipe.
+3. Le moteur propose une seule demande, limitée à l'étape en cours. Ce qui est déjà connu n'est pas redemandé.
+4. **Une personne de l'équipe relit, retire, ajoute, puis valide.** Rien n'est demandé sans ce geste, et chaque élément tiré d'une règle non validée est signalé comme provisoire.
+5. L'équipe transmet elle-même le lien sécurisé. Aucun e-mail ne part.
+6. Le client dépose ses pièces et répond, en une ou plusieurs fois. « Je ne sais pas » est une réponse.
+7. Les pièces sont lues. Contradictions et incertitudes remontent à l'équipe, jamais au cabinet ni au client.
+8. Le dossier passe à l'étape suivante quand rien ne manque.
 
-## Les états, sans fausse annonce
+## Priorités de la file
 
-| État | Qui agit |
-|---|---|
-| Demande préparée | Cabinet : relire et envoyer |
-| Envoi en cours, ou envoi échoué | Légalgo réessaie ; après échec, cabinet |
-| Envoyée | Client |
-| Remise à la messagerie du client | Client |
-| Adresse refusée | Cabinet : corriger l'adresse |
-| Réponse partielle | Client, seulement pour ce qui manque encore |
-| Réponse à vérifier | Cabinet |
-| Complète | Légalgo |
+1. Contradictions · 2. Points à vérifier · 3. Demandes à préparer ou lien à transmettre ·
+4. Questions à trancher et travaux à préparer · 5. Attente du client ou du cabinet. À priorité égale, le plus ancien d'abord.
 
-« Envoyée » ne s'affiche qu'après confirmation du service d'e-mail. L'ouverture de l'e-mail n'est pas suivie.
+La file est calculée par le moteur puis enregistrée (`suivi_dossiers`). Elle est recalculée quand le
+dossier ou les règles changent. Il n'existe aucun nombre de tâches fixé d'avance.
 
-## Supervision humaine
+## Le lien du client
 
-- Aucun premier envoi sans accord du cabinet.
-- Une réponse du client est une **déclaration**, jamais une preuve. Si elle contredit un document, une personne tranche.
-- Une information incertaine n'est jamais acceptée automatiquement : même règle que pour la lecture.
-- Le cabinet peut suspendre les relances d'un dossier à tout moment.
-- La supervision voit tous les envois, échecs et réponses, avec leurs détails techniques. Les cabinets voient l'état de la demande, pas le journal.
-- Aucune IA : les réponses passent par un formulaire, donc rien n'est à interpréter.
+- Un seul dossier, impossible à deviner, 30 jours, un seul lien valable à la fois. Seule son empreinte est enregistrée : il n'est affiché qu'une fois.
+- Coupé par l'équipe, remplacé par un nouveau, ou suspendu dès que le cabinet retire son autorisation.
+- La page ne montre ni les documents déjà déposés, ni ce qui y a été lu, ni les réponses déjà données.
+- Les ordres du portail sont signés par le serveur : le lien seul ne donne aucun accès direct à la base.
 
-## Sécurité
+## Provisoire, à valider par l'expert-comptable
 
-- Lien personnel à un seul dossier, impossible à deviner, limité dans le temps, révocable ; seule son empreinte est enregistrée.
-- La page client n'affiche ni les documents déjà déposés, ni les informations lues dedans. Un lien transféré par erreur ne révèle que la liste des éléments demandés.
-- Aucune pièce en pièce jointe : la CNIL juge la messagerie rarement sûre pour transmettre des données personnelles ([fiche CNIL](https://www.cnil.fr/fr/securite-securiser-les-echanges-avec-dautres-organismes)).
-- Fichiers envoyés vers le stockage privé actuel, avec une autorisation temporaire par fichier.
-- Séparation des cabinets vérifiée comme en phase 2, plus les liens expirés, révoqués, modifiés ou réutilisés.
-- **Garde-fou d'essai :** tant que vous ne l'avez pas levé, les e-mails ne partent que vers une liste d'adresses autorisées. Les dossiers de démonstration ne peuvent écrire à personne.
+- La liste des informations demandées, et à qui (`src/lib/engine/informations.ts`, [parcours-sasu.md](parcours-sasu.md)).
+- La liste des documents et leurs conditions.
 
-## Incidents prévus
+## Reste à faire
 
-| Incident | Comportement |
-|---|---|
-| Double clic, coupure pendant l'envoi | Un seul e-mail part |
-| Service d'e-mail indisponible | Nouvel essai, puis alerte au cabinet |
-| Document reçu juste avant une relance | La relance est recalculée ou annulée |
-| Coupure pendant le dépôt sur téléphone | Reprise sans doublon, réponses conservées |
-| Deux personnes ouvrent le même lien | Pas d'écrasement silencieux |
-| Le besoin change après l'envoi | L'élément devenu inutile disparaît de la page client |
-
-## Technique
-
-- **Moteur :** module indépendant de l'interface, qui calcule la demande à partir de l'évaluation existante. Une autre formalité n'ajoute que ses informations et documents.
-- **Informations attendues :** nouveau registre, versionné et visible dans la console comme les règles actuelles. Contenu : [parcours-sasu.md](parcours-sasu.md).
-- **Base :** demandes, éléments demandés, envois, liens d'accès, réponses. Le journal reste inaltérable et reçoit un nouvel auteur : le client.
-- **Envoi :** Resend. Les confirmations de remise et de refus arrivent par notification signée ([événements](https://resend.com/docs/webhooks/event-types)).
-- **Relances :** planificateur de Supabase, déjà installé sur le projet.
-- **Réponse directe par e-mail :** Resend sait recevoir des messages ([documentation](https://resend.com/docs/dashboard/receiving/introduction)), mais il faudrait interpréter du texte libre. Proposé plus tard ; d'ici là, l'e-mail invite à utiliser le lien.
-
-## Ordre de réalisation
-
-1. Demande préparée et relue par le cabinet, sans envoi.
-2. Page client : informations et documents, lecture, reprise du dossier.
-3. Envoi réel vers les seules adresses autorisées, suivi de remise.
-4. Relances, alertes et supervision.
-
-Chaque partie est testée sur ordinateur et smartphone. Une prévisualisation est livrée à la fin, puis arrêt pour validation.
-
-## Ce qui bloque
-
-- **Domaine d'envoi :** Resend n'a pas de domaine vérifié pour Légalgo. Les parties 1 et 2 peuvent avancer sans lui, pas la partie 3.
-- **Adresse publique :** la prévisualisation est protégée, un vrai client ne peut pas l'ouvrir. Il faudra une adresse publique avant tout essai avec un client.
-- **Liste des informations et documents :** à valider avec l'expert-comptable.
+- **E-mails et relances** : domaine d'envoi à vérifier, adresses autorisées pendant les essais, puis premiers envois supervisés.
+- **Adresse publique** : la prévisualisation est protégée, un vrai client ne peut pas ouvrir son lien.
+- Mot de passe oublié, ajout d'un collaborateur dans un cabinet, facturation.
+- Rédaction du projet de statuts.

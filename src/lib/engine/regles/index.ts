@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { CATEGORIES, FORMALITES } from "../formalites";
+import type { InformationDefinition } from "../informations";
 import { CHAMPS, pieceDefinition, type PieceCode } from "../pieces";
-import { REGLES_COMPARAISON } from "./comparaisons";
+import { REGLES_COMPARAISON, type Origine } from "./comparaisons";
 import { REGLES_CONTROLE } from "./controles";
 import { REGLES_EXTRACTION } from "./informations";
 import { REGLES_RECONNAISSANCE, SEUIL_CERTAIN, SEUIL_POSSIBLE } from "./reconnaissance";
@@ -15,6 +16,7 @@ import verrou from "./verrou.json";
  */
 export const FAMILLES = {
   attente: "Documents attendus",
+  demande: "Informations à demander",
   reconnaissance: "Reconnaissance des pièces",
   information: "Lecture des informations",
   controle: "Contrôles d'une pièce",
@@ -33,8 +35,14 @@ export type RegleDecrite = RegleMeta & {
   exemple?: { texte: string; piece: PieceCode };
 };
 
-const label = (piece: PieceCode | "dossier") =>
-  piece === "dossier" ? "Saisie du cabinet" : pieceDefinition(piece).label;
+const AUTRES_SOURCES = { dossier: "Saisie du cabinet", reponse: "Réponse reçue" } as const;
+const label = (piece: Origine) =>
+  piece === "dossier" || piece === "reponse" ? AUTRES_SOURCES[piece] : pieceDefinition(piece).label;
+
+const TYPES_REPONSE: Record<InformationDefinition["type"], string> = {
+  texte: "Texte court", texte_long: "Texte libre", choix: "Choix dans une liste", montant: "Montant", date: "Date",
+  entier: "Nombre", nom: "Nom et prénoms", adresse: "Adresse", oui_non: "Oui ou non", siren: "Numéro SIREN",
+};
 
 function decrire(): RegleDecrite[] {
   return [
@@ -60,11 +68,32 @@ function decrire(): RegleDecrite[] {
           ...(a.condition
             ? [{
                 libelle: "Condition",
-                valeur: `${a.condition.question} ${a.condition.deduire ? "Déduite des pièces si possible, sinon posée au cabinet." : "Toujours posée au cabinet."}`,
+                valeur: `${a.condition.question} ${a.condition.deduire ? "Déduite des pièces si possible, sinon posée à l'équipe Légalgo." : "Toujours posée à l'équipe Légalgo."}`,
               }]
             : []),
         ],
         code: a.condition?.deduire?.toString(),
+      }))
+    ),
+    ...FORMALITES.flatMap((formalite) =>
+      formalite.informations.map((i): RegleDecrite => ({
+        ...base(i),
+        famille: "demande",
+        portee: formalite.label,
+        details: [
+          { libelle: "Question", valeur: i.question },
+          ...(i.aide ? [{ libelle: "Aide", valeur: i.aide }] : []),
+          { libelle: "Réponse", valeur: i.choix ? i.choix.join(", ") : TYPES_REPONSE[i.type] },
+          { libelle: "Posée au", valeur: i.qui },
+          ...(i.facultative ? [{ libelle: "Facultative", valeur: "Oui" }] : []),
+          {
+            libelle: "Déjà connue si",
+            valeur:
+              i.connue
+                ?.map((s) => (s === "nom_du_dossier" ? "Nom saisi à l'ouverture du dossier" : `${label(s.piece)} : ${CHAMPS[s.champ].label}`))
+                .join(", ") ?? "Jamais",
+          },
+        ],
       }))
     ),
     ...REGLES_RECONNAISSANCE.map((r): RegleDecrite => ({
@@ -152,6 +181,9 @@ export const MOTEUR = sha(
     .concat(`seuils ${SEUIL_CERTAIN}/${SEUIL_POSSIBLE}`)
     .join("\n")
 ).slice(0, 8);
+
+/** Change dès qu'une règle change : le résumé d'un dossier est alors recalculé. */
+export const EMPREINTE_REGLES = sha(REGISTRE.map(({ id, version }) => `${id}@${version}`).join("\n"));
 
 const TITRES = new Map(REGISTRE.map((regle) => [regle.id, regle.titre]));
 export function titreRegle(id: string): string {

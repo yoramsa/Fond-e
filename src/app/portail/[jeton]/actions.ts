@@ -1,0 +1,78 @@
+"use server";
+
+import type { RegisterResult, ResultatReponses } from "@/components/dossier/actions";
+import { lireReponses } from "@/lib/engine/demandes";
+import { buildStoragePath, isAllowedFile, isUuid } from "@/lib/engine/documents";
+import { ouvrirPortail, portail } from "@/lib/portail";
+
+/*
+ * Actions du client, sans compte : le lien l'identifie, et la base revérifie à chaque appel
+ * qu'il est valable et que l'élément lui a bien été demandé.
+ */
+const LIEN_FERME = "Ce lien ne fonctionne plus. Demandez-en un nouveau à votre interlocuteur.";
+
+export async function visiterAction(jeton: string): Promise<void> {
+  const { error } = await portail("portail_visite", String(jeton));
+  if (error) console.error("[portail] visite non enregistrée", error.message);
+}
+
+export async function repondreClientAction(
+  jeton: string,
+  reponses: Record<string, string>
+): Promise<ResultatReponses> {
+  const ouvert = await ouvrirPortail(String(jeton));
+  if (ouvert.etat !== "ouvert") return { success: false, error: LIEN_FERME };
+  const lues = lireReponses(ouvert.dossier.formality_type, reponses);
+  if ("erreurs" in lues) {
+    return { success: false, error: "Certaines réponses sont à corriger. Rien n'a été enregistré.", champs: lues.erreurs };
+  }
+  const { error } = await portail("portail_repondre", jeton, { reponses: lues.valeurs });
+  if (error) {
+    console.error("[portail] réponses non enregistrées", error.message);
+    return { success: false, error: "Réponses non enregistrées. Réessayez." };
+  }
+  return { success: true };
+}
+
+type Fichier = { elementId: string; uploadId: string; nom: string; taille: number };
+
+async function emplacement(jeton: string, { elementId, uploadId, nom, taille }: Fichier): Promise<{ chemin: string } | { refus: string }> {
+  if (!isUuid(String(elementId)) || !isUuid(String(uploadId))) return { refus: "Demande invalide." };
+  const verification = isAllowedFile(String(nom), Number(taille));
+  if (!verification.ok) return { refus: verification.reason };
+  const ouvert = await ouvrirPortail(String(jeton));
+  if (ouvert.etat !== "ouvert") return { refus: LIEN_FERME };
+  return { chemin: buildStoragePath(ouvert.dossier.cabinet_id, ouvert.dossier.id, uploadId, nom) };
+}
+
+/** Ouvre, pour un quart d'heure, un emplacement unique où déposer ce fichier. */
+export async function autoriserDepotAction(
+  jeton: string,
+  fichier: Fichier
+): Promise<{ chemin: string } | { refus: string; rejouable: boolean }> {
+  const place = await emplacement(jeton, fichier);
+  if ("refus" in place) return { ...place, rejouable: false };
+  const { error } = await portail("portail_autoriser_depot", jeton, { chemin: place.chemin, element_id: fichier.elementId });
+  if (error) {
+    console.error("[portail] dépôt non autorisé", error.message);
+    return error.message.includes("Trop de fichiers")
+      ? { refus: "Trop de fichiers envoyés. Contactez votre interlocuteur.", rejouable: false }
+      : { refus: "Envoi impossible pour le moment. Réessayez.", rejouable: true };
+  }
+  return place;
+}
+
+export async function deposerAction(jeton: string, fichier: Fichier): Promise<RegisterResult> {
+  const place = await emplacement(jeton, fichier);
+  if ("refus" in place) return { success: false, retryable: false, error: place.refus };
+  const { data, error } = await portail<string>("portail_deposer", jeton, {
+    chemin: place.chemin,
+    element_id: fichier.elementId,
+    nom: String(fichier.nom).slice(0, 255),
+  });
+  if (error) {
+    console.error("[portail] document non enregistré", error.message);
+    return { success: false, retryable: true, error: "Fichier non reçu. Réessayez." };
+  }
+  return { success: true, documentId: data, duplicate: false };
+}

@@ -25,8 +25,8 @@ La colonne « Aujourd'hui dans Légalgo » décrit ce que fait la version actuel
 
 ## Informations à demander au client
 
-Légalgo suit aujourd'hui des documents, pas les informations nécessaires à la rédaction des statuts.
-Liste de départ, à corriger :
+Légalgo prépare ces questions, mais elles restent provisoires : une personne de l'équipe valide chaque
+demande tant que l'expert-comptable n'a pas confirmé la liste.
 
 | Information | Déjà connue si… |
 |---|---|
@@ -39,5 +39,5 @@ Liste de départ, à corriger :
 | Noms et prénoms des parents du président | jamais |
 | Situation matrimoniale | jamais |
 | Date de clôture du premier exercice | jamais |
-| Régime fiscal, TVA | jamais ; à répondre par le cabinet ? |
-| Rémunération du président | jamais ; à répondre par le cabinet ? |
+| Régime fiscal, TVA | jamais ; demandé au cabinet, à confirmer |
+| Rémunération du président | jamais ; demandé au cabinet, à confirmer |
