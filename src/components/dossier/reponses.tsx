@@ -63,18 +63,30 @@ export function OuiNon({
 }
 
 /** Lève un doute après vérification, ou annule cette vérification. */
-export function Verifier({ cible, leve, label }: { cible: Reponse; leve: boolean; label: string }) {
+export function Verifier({
+  cible,
+  leve,
+  label,
+  fait = "Vérifié par une personne",
+  annuler = "Annuler",
+}: {
+  cible: Reponse;
+  leve: boolean;
+  label: string;
+  fait?: string;
+  annuler?: string;
+}) {
   const { run, pending, error } = useAction();
   return (
     <span className={styles.ligne}>
-      {leve ? <span className={styles.note}>Vérifié par une personne</span> : null}
+      {leve ? <span className={styles.note}>{fait}</span> : null}
       <button
         type="button"
         className={leve ? styles.lien : petit}
         disabled={pending}
         onClick={() => void run(() => repondreAction(cible, leve))}
       >
-        {leve ? "Annuler" : label}
+        {leve ? annuler : label}
       </button>
       <Erreur message={error} />
     </span>

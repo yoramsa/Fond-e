@@ -1,6 +1,7 @@
 import { cibleReponseLue, enEcart, type EvaluationDossier, type Verification } from "./evaluation";
 import { formalite, type FormaliteDefinition } from "./formalites";
 import { dejaLue, estIncertaine, lireReponse, type Information, type InformationDefinition } from "./informations";
+import type { PieceCode } from "./pieces";
 
 /**
  * Demandes groupées et prochaine action d'un dossier. Tout est déduit des faits
@@ -74,6 +75,18 @@ function etatElement(
   const reponse = dossier.informations.find(({ code }) => code === element.code);
   // Une question reposée attend une réponse plus récente qu'elle.
   return reponse && Date.parse(reponse.updated_at) >= Date.parse(element.created_at) ? "accepte" : "attendu";
+}
+
+/** Ce qui était demandé quand ce document a été déposé, et les types de pièces qui y répondent. */
+export function demandeDuDocument(
+  dossier: DossierSuivi,
+  documentId: string
+): { libelle: string; accepte: readonly PieceCode[] } | null {
+  const origine = dossier.documents.find(({ id }) => id === documentId)?.element_id;
+  const element = dossier.demandes.flatMap((demande) => demande.demande_elements).find(({ id }) => id === origine);
+  if (!element) return null;
+  const attente = formalite(dossier.formality_type)?.attentes.find(({ code }) => code === element.code);
+  return { libelle: element.libelle, accepte: attente?.accepte ?? [] };
 }
 
 export type ElementPropose = {
@@ -226,6 +239,8 @@ type Doutes = {
   contradictions: number;
   points: number;
   documents: number;
+  /** Les documents où se trouvent ces doutes. */
+  fichiers: string[];
   reponses: number;
   questions: number;
 };
@@ -237,8 +252,8 @@ export function compterDoutes(dossier: DossierSuivi, evaluation: EvaluationDossi
   );
   const aRegler = evaluation.documents
     .filter(({ ecarte }) => !ecarte)
-    .flatMap(({ pieces }) => pieces)
-    .filter((piece) => {
+    .flatMap(({ id, pieces }) => pieces.map((piece) => ({ id, piece })))
+    .filter(({ piece }) => {
       if (piece.aVerifier.length === 0) return false;
       const concernees = evaluation.attentes.filter(({ code }) => accepte.get(code)?.includes(piece.type));
       // Remplacée par une autre pièce, ou à redemander au client : plus rien à vérifier ici.
@@ -247,6 +262,9 @@ export function compterDoutes(dossier: DossierSuivi, evaluation: EvaluationDossi
         concernees.every(({ statut, duClient }) => statut === "trouvee" || (statut === "a_remplacer" && duClient))
       );
     });
+  const nonReconnus = evaluation.documents.filter(
+    ({ pieces, ecarte, lecture }) => pieces.length === 0 && !ecarte && lecture !== "en_cours"
+  );
   const reposees = new Set(
     suivreElements(dossier, evaluation).filter(({ etat }) => etat === "attendu").map(({ code }) => code)
   );
@@ -254,11 +272,10 @@ export function compterDoutes(dossier: DossierSuivi, evaluation: EvaluationDossi
   return {
     contradictions: evaluation.comparaisons.filter(({ statut, leve }) => statut === "ecart" && !leve).length,
     points:
-      aRegler.reduce((total, { aVerifier }) => total + aVerifier.length, 0) +
+      aRegler.reduce((total, { piece }) => total + piece.aVerifier.length, 0) +
       evaluation.comparaisons.filter(({ statut, leve }) => statut === "a_verifier" && !leve).length,
-    documents: evaluation.documents.filter(
-      ({ pieces, ecarte, lecture }) => pieces.length === 0 && !ecarte && lecture !== "en_cours"
-    ).length,
+    documents: nonReconnus.length,
+    fichiers: [...new Set([...aRegler, ...nonReconnus].map(({ id }) => id))],
     reponses: dossier.informations.filter(
       (information) =>
         (estIncertaine(information) && !reposees.has(information.code)) ||

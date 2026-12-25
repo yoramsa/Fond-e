@@ -4,11 +4,7 @@ import shared from "@/app/shared.module.css";
 import type { DemandeFaite as Resultat } from "./actions";
 import styles from "./equipe.module.css";
 import { Copier, LienACopier } from "./lien-a-copier";
-
-const PREMIER = (lien: string) =>
-  `Bonjour,\n\nPour avancer sur votre formalité, il nous manque quelques éléments. Vous pouvez répondre ici, sans créer de compte :\n${lien}\n\nCe lien est personnel, merci de ne pas le transmettre.`;
-const COMPLEMENT =
-  "Bonjour,\n\nIl nous manque encore un complément pour votre formalité. Rouvrez le lien que nous vous avons déjà envoyé : la nouvelle demande y est affichée.";
+import { COMPLEMENT, PREMIER } from "./messages";
 
 /** Après la validation : qui reçoit quoi, où, et ce que l'équipe doit encore faire elle-même. */
 export function DemandeFaite({ client, cabinet }: Resultat) {

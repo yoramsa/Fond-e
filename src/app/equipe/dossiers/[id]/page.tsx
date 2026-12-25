@@ -126,7 +126,14 @@ export default async function DossierEquipePage({ params }: { params: Promise<{ 
           <PiecesAttendues evaluation={evaluation} dossierId={id} />
         </div>
         <div className={styles.column}>
-          <LienDuClient dossierId={id} contactAutorise={dossier.contact_autorise} lien={lienActif(dossier)} />
+          <LienDuClient
+            dossierId={id}
+            contactAutorise={dossier.contact_autorise}
+            lien={lienActif(dossier)}
+            attendu={suivreElements(dossier, evaluation).some(
+              ({ destinataire, etat }) => destinataire === "client" && etat === "attendu"
+            )}
+          />
           <DossierInfos dossier={dossier} cabinetName={cabinet.data?.name}>
             <div className={styles.responsable}>
               <span>Responsable</span>

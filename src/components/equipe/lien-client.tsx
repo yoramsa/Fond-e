@@ -7,7 +7,8 @@ import type { LienClient } from "@/lib/engine/demandes";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { couperLienAction, creerLienAction } from "./actions";
 import styles from "./equipe.module.css";
-import { LienACopier } from "./lien-a-copier";
+import { Copier, LienACopier } from "./lien-a-copier";
+import { PREMIER, RAPPEL } from "./messages";
 
 const petit = `${shared.button} ${shared.buttonGhost} ${shared.buttonSmall}`;
 
@@ -15,10 +16,13 @@ export function LienDuClient({
   dossierId,
   contactAutorise,
   lien,
+  attendu,
 }: {
   dossierId: string;
   contactAutorise: boolean | null;
   lien: LienClient | null;
+  /** Le client a encore quelque chose à fournir. */
+  attendu: boolean;
 }) {
   const { run, pending, error } = useAction();
   const [jeton, setJeton] = useState<string | null>(null);
@@ -35,6 +39,40 @@ export function LienDuClient({
       </section>
     );
   }
+  const boutons = (
+    <div className={styles.actions}>
+      <button
+        type="button"
+        className={petit}
+        disabled={pending}
+        onClick={() =>
+          void run(async () => {
+            const resultat = await creerLienAction(dossierId);
+            if ("error" in resultat) return { success: false, error: resultat.error };
+            setJeton(resultat.jeton);
+            return { success: true };
+          })
+        }
+      >
+        {lien ? "Créer un nouveau lien" : "Créer le lien"}
+      </button>
+      {lien ? (
+        <button
+          type="button"
+          className={styles.bouton}
+          disabled={pending}
+          onClick={() =>
+            void run(async () => {
+              setJeton(null);
+              return couperLienAction(dossierId);
+            })
+          }
+        >
+          Désactiver
+        </button>
+      ) : null}
+    </div>
+  );
   return (
     <section id="lien-client" className={styles.card}>
       <h2 className={styles.titre}>Lien sécurisé du client</h2>
@@ -47,49 +85,32 @@ export function LienDuClient({
       </p>
       {lien ? (
         <p className={styles.texte}>
-          Le client garde ce même lien jusqu&apos;au bout : chaque nouvelle demande s&apos;y ajoute toute seule. Créez-en un
-          nouveau seulement s&apos;il l&apos;a perdu, l&apos;ancien cessera de fonctionner.
+          Il garde ce lien jusqu&apos;au bout : chaque nouvelle demande s&apos;y ajoute toute seule. Par sécurité,
+          l&apos;adresse n&apos;est montrée qu&apos;à sa création.
         </p>
       ) : null}
       {jeton ? (
         <LienACopier
           key={jeton}
           chemin={`/portail/${jeton}`}
-          consigne="À transmettre vous-même : il n'est affiché qu'une fois. Tout lien précédent ne fonctionne plus."
+          consigne="Envoyez-lui ce lien vous-même : il n'est affiché qu'une fois. Tout lien précédent ne fonctionne plus."
+          message={PREMIER}
         />
+      ) : lien && attendu ? (
+        <div className={styles.suite}>
+          <p className={styles.modele}>{RAPPEL}</p>
+          <Copier texte={RAPPEL} label="Copier ce rappel" principal />
+        </div>
       ) : null}
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className={petit}
-          disabled={pending}
-          onClick={() =>
-            void run(async () => {
-              const resultat = await creerLienAction(dossierId);
-              if ("error" in resultat) return { success: false, error: resultat.error };
-              setJeton(resultat.jeton);
-              return { success: true };
-            })
-          }
-        >
-          {lien ? "Créer un nouveau lien" : "Créer le lien"}
-        </button>
-        {lien ? (
-          <button
-            type="button"
-            className={styles.bouton}
-            disabled={pending}
-            onClick={() =>
-              void run(async () => {
-                setJeton(null);
-                return couperLienAction(dossierId);
-              })
-            }
-          >
-            Désactiver
-          </button>
-        ) : null}
-      </div>
+      {lien ? (
+        <details className={styles.demande}>
+          <summary>Il a perdu son lien ?</summary>
+          <p className={styles.texte}>Créez-en un nouveau et envoyez-le-lui : l&apos;ancien cessera de fonctionner.</p>
+          {boutons}
+        </details>
+      ) : (
+        boutons
+      )}
       {error ? (
         <p role="alert" className={styles.erreur}>
           {error}

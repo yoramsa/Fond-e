@@ -149,14 +149,17 @@ export function Lecture({ analyse, technique }: { analyse: Analyse; technique: b
           ? "Lu par une IA extérieure, à la demande d'une personne."
           : "Lu sur notre serveur. Rien n'a été envoyé à une IA."}
       </p>
-      <ul className={styles.lecture}>
-        {pages.map(({ numero, methode, confiance }) => (
-          <li key={numero}>
-            Page {numero} : {METHODE[methode]}
-            {confiance === null ? "" : `, ${confiance} % de confiance`}
-          </li>
-        ))}
-      </ul>
+      <details className={styles.indices} open={technique}>
+        <summary>Détail par page</summary>
+        <ul className={styles.lecture}>
+          {pages.map(({ numero, methode, confiance }) => (
+            <li key={numero}>
+              Page {numero} : {METHODE[methode]}
+              {confiance === null ? "" : `, ${confiance} % de confiance`}
+            </li>
+          ))}
+        </ul>
+      </details>
       {avertissements.map((avertissement) => (
         <p key={avertissement} className={styles.doute}>
           {avertissement}

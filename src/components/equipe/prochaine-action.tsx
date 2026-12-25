@@ -1,8 +1,36 @@
+import type { ReactNode } from "react";
+import type { Route } from "next";
+import Link from "next/link";
 import { compterDoutes, suivreElements, type Action } from "@/lib/engine/demandes";
 import type { DossierEvalue } from "@/lib/dossiers";
 import styles from "./equipe.module.css";
 
-type Consigne = { titre: string; texte: string; lien?: { href: string; label: string } };
+export type Consigne = { titre: string; texte: string; lien?: { href: string; label: string } };
+
+/** Une seule chose à faire, dite en clair, avec l'endroit où la faire. */
+export function CarteConsigne({ consigne: { titre, texte, lien }, children }: { consigne: Consigne; children?: ReactNode }) {
+  return (
+    <section className={styles.maintenant} aria-labelledby="maintenant">
+      <p className={styles.surtitre}>À faire maintenant</p>
+      <h2 id="maintenant" className={styles.consigne}>
+        {titre}
+      </h2>
+      <p className={styles.texte}>{texte}</p>
+      {lien ? (
+        lien.href.startsWith("#") ? (
+          <a href={lien.href} className={styles.bouton}>
+            {lien.label}
+          </a>
+        ) : (
+          <Link href={lien.href as Route} className={styles.bouton}>
+            {lien.label}
+          </Link>
+        )
+      ) : null}
+      {children}
+    </section>
+  );
+}
 
 const DOCUMENTS = { href: "#documents", label: "Voir les documents" };
 
@@ -16,17 +44,17 @@ function consigne(action: Action, charge: DossierEvalue): Consigne {
         lien: { href: "#comparaisons", label: "Voir ce qui se contredit" },
       };
     case "verifier": {
-      const { documents } = compterDoutes(dossier, evaluation);
+      const { fichiers } = compterDoutes(dossier, evaluation);
       const comparaison = evaluation.comparaisons.some(({ statut, leve }) => statut === "a_verifier" && !leve);
-      const surDocument =
-        documents > 0 || evaluation.documents.some(({ ecarte, pieces }) => !ecarte && pieces.some((p) => p.aVerifier.length > 0));
       return {
         titre: "Vérifiez ce que Légalgo n'a pas pu confirmer",
         texte: `${suivi.libelle} avant de continuer. Rien n'est accepté sans votre accord.`,
         lien: comparaison
           ? { href: "#comparaisons", label: "Voir les points" }
-          : surDocument
-            ? DOCUMENTS
+          : fichiers.length > 0
+            ? fichiers.length === 1
+              ? { href: `/equipe/dossiers/${dossier.id}/documents/${fichiers[0]}`, label: "Ouvrir le document à vérifier" }
+              : DOCUMENTS
             : { href: "#informations", label: "Voir les réponses" },
       };
     }
@@ -65,7 +93,7 @@ function consigne(action: Action, charge: DossierEvalue): Consigne {
       return {
         titre: "Rien à faire : le client doit répondre",
         texte: "Il répond avec le lien que vous lui avez transmis. Aucun e-mail ne part pour l'instant : relancez-le vous-même si besoin.",
-        lien: { href: "#lien-client", label: "Voir son lien" },
+        lien: { href: "#lien-client", label: "Relancer le client" },
       };
     case "attendre_cabinet":
       return {
@@ -82,24 +110,13 @@ function consigne(action: Action, charge: DossierEvalue): Consigne {
 
 /** En tête de dossier : la seule chose à faire maintenant, et ce que chacun doit encore fournir. */
 export function ProchaineAction({ charge }: { charge: DossierEvalue }) {
-  const { titre, texte, lien } = consigne(charge.suivi.action, charge);
-  const attendus = suivreElements(charge.dossier, charge.evaluation).filter(({ etat }) => etat === "attendu");
+    const attendus = suivreElements(charge.dossier, charge.evaluation).filter(({ etat }) => etat === "attendu");
   const compter = (qui: "client" | "cabinet") => {
     const nombre = attendus.filter(({ destinataire }) => destinataire === qui).length;
     return nombre === 0 ? "rien d'attendu" : nombre === 1 ? "1 élément attendu" : `${nombre} éléments attendus`;
   };
   return (
-    <section className={styles.maintenant} aria-labelledby="maintenant">
-      <p className={styles.surtitre}>À faire maintenant</p>
-      <h2 id="maintenant" className={styles.consigne}>
-        {titre}
-      </h2>
-      <p className={styles.texte}>{texte}</p>
-      {lien ? (
-        <a href={lien.href} className={styles.bouton}>
-          {lien.label}
-        </a>
-      ) : null}
+    <CarteConsigne consigne={consigne(charge.suivi.action, charge)}>
       {charge.dossier.demandes.length > 0 ? (
         <p className={styles.attentes}>
           <span>
@@ -110,6 +127,6 @@ export function ProchaineAction({ charge }: { charge: DossierEvalue }) {
           </span>
         </p>
       ) : null}
-    </section>
+    </CarteConsigne>
   );
 }

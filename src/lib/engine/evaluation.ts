@@ -104,7 +104,10 @@ export type DocumentEvalue = {
   relancable: boolean;
   /** Aucune lecture n'a encore été demandée. */
   jamaisLu: boolean;
+  /** Type choisi par une personne : il l'emporte sur la lecture. */
   corrige: boolean;
+  /** Ce que la lecture a reconnu seule, quel que soit le type choisi ensuite. */
+  reconnus: PieceCode[];
   /** Une personne a jugé que ce document ne concerne pas la formalité. */
   ecarte: boolean;
   analyse: Analyse | null;
@@ -342,6 +345,14 @@ function evaluerDocument(
       (analyse !== null && !analyse.moteur.startsWith(moteur)),
     jamaisLu: !brut,
     corrige: manuel !== null,
+    // Une pièce sans aucun indice n'a pas été reconnue : elle vient du type choisi à la main.
+    reconnus: [
+      ...new Set(
+        (analyse?.pieces ?? [])
+          .filter(({ score, indices }) => analyse?.origine === "ia" || score > 0 || indices.length > 0)
+          .map(({ type }) => type)
+      ),
+    ],
     ecarte: reponses.lire(document.id, CIBLE_HORS_SUJET) !== undefined,
     analyse,
     pieces,

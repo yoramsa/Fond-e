@@ -2,7 +2,9 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { DossierCharge } from "@/lib/dossiers";
 import { formatFileSize } from "@/lib/engine/documents";
+import { demandeDuDocument } from "@/lib/engine/demandes";
 import { CIBLE_HORS_SUJET, type DocumentEvalue } from "@/lib/engine/evaluation";
+import { pieceDefinition, type PieceCode } from "@/lib/engine/pieces";
 import { formatDate } from "@/lib/format";
 import styles from "./dossier.module.css";
 import { badge } from "./badge";
@@ -26,7 +28,7 @@ export function LectureStatut({ document }: { document: DocumentEvalue }) {
     case "a_lire":
       return <p className={styles.docStatus}>Pas encore lu.</p>;
     case "lue":
-      if (document.ecarte) return <p className={styles.docStatus}>Écarté : sans rapport avec la formalité.</p>;
+      if (document.ecarte) return <p className={styles.docStatus}>Écarté : il ne compte plus dans le dossier.</p>;
       return document.pieces.length === 0 ? (
         <p className={styles.docStatus}>Document non reconnu. Indiquez son type.</p>
       ) : null;
@@ -41,9 +43,17 @@ export function HorsSujet({ dossierId, document }: { dossierId: string; document
     <Verifier
       cible={{ dossierId, documentId: document.id, cible: CIBLE_HORS_SUJET }}
       leve={document.ecarte}
-      label="Sans rapport avec la formalité"
+      label="Écarter ce document"
+      fait="Écarté par l'équipe"
+      annuler="Le reprendre"
     />
   );
+}
+
+/** Type lu par Légalgo, seulement s'il contredit celui choisi par une personne. */
+export function typeContredit({ corrige, reconnus, pieces }: DocumentEvalue): PieceCode | null {
+  if (!corrige || pieces.some(({ type }) => reconnus.includes(type))) return null;
+  return reconnus[0] ?? null;
 }
 
 /** `edition` absent : lecture seule, pour la supervision. */
@@ -67,6 +77,8 @@ export function DocumentList({
         const fichier = dossier.documents.find(({ id }) => id === document.id)!;
         const points = document.ecarte ? 0 : pointsDuDocument(document).length;
         const homonyme = documents.some(({ id, nom }) => id !== document.id && nom === document.nom);
+        const demande = demandeDuDocument(dossier, document.id);
+        const contredit = edition && !document.ecarte ? typeContredit(document) : null;
         const agir = edition && document.lecture !== "en_cours" && document.pieces.length === 0;
         return (
           <div key={document.id} className={styles.docRow}>
@@ -83,10 +95,16 @@ export function DocumentList({
                   {fichier.size_bytes ? ` · ${formatFileSize(fichier.size_bytes)}` : ""}
                   {homonyme ? " · un autre fichier porte le même nom" : ""}
                 </div>
+                {demande ? <div className={styles.docMeta}>En réponse à : {demande.libelle}</div> : null}
               </div>
               {edition ? <Telecharger documentId={document.id} nom={document.nom} /> : null}
             </div>
-            {document.pieces.length > 0 && document.lecture !== "en_cours" ? (
+            {contredit ? (
+              <p className={`${styles.docStatus} ${styles.docError}`}>
+                Type à vérifier : Légalgo y lit plutôt « {pieceDefinition(contredit).label} ».
+              </p>
+            ) : null}
+            {document.pieces.length > 0 && document.lecture !== "en_cours" && !document.ecarte ? (
               <div className={styles.docFooter}>
                 <span className={`${badge.badge} ${points > 0 ? badge.attention : badge.succes}`}>
                   {points > 1 ? `${points} points à vérifier` : points === 1 ? "1 point à vérifier" : "Rien à vérifier"}
@@ -102,8 +120,10 @@ export function DocumentList({
                 <DocumentActions
                   documentId={document.id}
                   nom={document.nom}
-                  identifie={false}
+                  actuel={null}
                   corrige={document.corrige}
+                  attendus={demande?.accepte ?? []}
+                  reconnu={null}
                   relire={libelleRelecture(document)}
                   iaPossible={false}
                 />
