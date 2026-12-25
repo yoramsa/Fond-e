@@ -176,3 +176,13 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.suite {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  font-size: 14px;
+}
+
+.suite li + li {
+  margin-top: 8px;
+}

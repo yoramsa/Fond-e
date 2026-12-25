@@ -21,10 +21,13 @@ par la base, pas seulement par les écrans.
 2. Les documents déposés sont lus. Le dossier entre dans la file de l'équipe.
 3. Le moteur propose une seule demande, limitée à l'étape en cours. Ce qui est déjà connu n'est pas redemandé.
 4. **Une personne de l'équipe relit, retire, ajoute, puis valide.** Rien n'est demandé sans ce geste, et chaque élément tiré d'une règle non validée est signalé comme provisoire.
-5. L'équipe transmet elle-même le lien sécurisé. Aucun e-mail ne part.
+5. L'écran dit ce qu'il reste à faire : transmettre le lien au client la première fois ; ensuite il garde le même lien, où chaque nouvelle demande s'ajoute. Le cabinet n'a pas de lien : il répond dans son espace. Aucun e-mail ne part.
 6. Le client dépose ses pièces et répond, en une ou plusieurs fois. « Je ne sais pas » est une réponse.
 7. Les pièces sont lues. Contradictions et incertitudes remontent à l'équipe, jamais au cabinet ni au client.
 8. Le dossier passe à l'étape suivante quand rien ne manque.
+
+En tête de chaque dossier, « À faire maintenant » donne à l'équipe une seule consigne
+(`src/components/equipe/prochaine-action.tsx`), tirée de la même priorité que la file.
 
 ## Priorités de la file
 

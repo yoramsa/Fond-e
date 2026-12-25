@@ -53,3 +53,9 @@
   font-weight: 600;
   color: var(--color-forest);
 }
+
+.consultation {
+  margin-bottom: 20px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}

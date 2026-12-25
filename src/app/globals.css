@@ -73,3 +73,8 @@ p {
   outline: 2px solid var(--color-forest);
   outline-offset: 2px;
 }
+
+/* L'en-tête reste affiché : il ne doit pas masquer la partie visée par un lien interne. */
+:target {
+  scroll-margin-top: 84px;
+}

@@ -58,6 +58,20 @@ export default async function DossierPage({ params }: { params: Promise<{ id: st
 
       <div className={styles.grid}>
         <div className={styles.column}>
+          {dossier.demandes.length === 0 ? (
+            <section className={styles.card}>
+              <h2 className={styles.cardTitle}>Et maintenant ?</h2>
+              <ol className={styles.suite}>
+                <li>Légalgo vérifie ce que vous avez déposé et prépare la liste de ce qui manque.</li>
+                <li>
+                  {dossier.contact_autorise
+                    ? "Légalgo demande directement à votre client ce que lui seul possède."
+                    : "Légalgo vous adresse la liste ici : vous voyez avec votre client."}
+                </li>
+                <li>Si une réponse doit venir de vous, la question s&apos;affiche ici.</li>
+              </ol>
+            </section>
+          ) : null}
           {enCours ? (
             <section aria-label="À vous" className={styles.column}>
               {message ? <p className={styles.message}>{message}</p> : null}

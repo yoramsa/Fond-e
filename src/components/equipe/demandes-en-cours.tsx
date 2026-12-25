@@ -10,15 +10,21 @@ import styles from "./equipe.module.css";
 const ETAT = {
   attendu: { label: "Attendu", style: badge.neutre },
   recu: { label: "Reçu, à contrôler", style: badge.attention },
-  accepte: { label: "Satisfait", style: badge.succes },
+  a_remplacer: { label: "Ne convient pas, à redemander", style: badge.danger },
+  accepte: { label: "C'est bon", style: badge.succes },
 } as const;
 
 export type DemandeAffichee = {
   id: string;
   destinataire: "client" | "cabinet";
   created_at: string;
-  elements: Pick<ElementSuivi, "id" | "libelle" | "etat">[];
+  elements: (Pick<ElementSuivi, "id" | "libelle"> & { etat: keyof typeof ETAT })[];
 };
+
+const OU = {
+  client: "Le client répond sur sa page, avec le lien que vous lui avez transmis.",
+  cabinet: "Le cabinet répond dans son espace, sous «\u00a0À vous\u00a0».",
+} as const;
 
 export function DemandesEnCours({ demandes }: { demandes: readonly DemandeAffichee[] }) {
   const { run, pending, error } = useAction();
@@ -36,6 +42,7 @@ export function DemandesEnCours({ demandes }: { demandes: readonly DemandeAffich
             Au {demande.destinataire}, le {formatDateTime(demande.created_at)} ·{" "}
             {demande.elements.filter(({ etat }) => etat !== "attendu").length} sur {demande.elements.length} reçus
           </summary>
+          <p className={styles.texte}>{OU[demande.destinataire]}</p>
           <ul className={styles.elements}>
             {demande.elements.map(({ id, libelle, etat }) => (
               <li key={id} className={styles.element}>

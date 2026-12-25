@@ -86,6 +86,7 @@ let courante;
     !/vérifier|contradiction|règle|confiance|journal/i.test(t),
     t,
   );
+  ok("cabinet : la suite est expliquée", t.includes("Et maintenant ?") && t.includes("directement à votre client"), t);
   ok("cabinet : interlocuteur affiché", t.includes("Léa Morel"));
   await vue(cab, "cabinet suit");
   ok(
@@ -118,7 +119,7 @@ let courante;
       .innerText()
       .then((x) => /Ouverture et collecte/.test(x)),
   );
-  const form = eq.locator("form").filter({ hasText: "Demande à préparer" });
+  const form = eq.locator("#demande");
   const prop = await form.innerText();
   ok(
     "demande limitée à l'étape : justificatif du siège, pas la carte déjà reçue ni les étapes suivantes",
@@ -127,6 +128,12 @@ let courante;
   );
   ok("société déjà connue : non redemandée", !/nom de la société/.test(prop));
   ok("règles provisoires signalées", /Règles? provisoire/.test(prop));
+  ok("équipe : une seule action, en tête", /À faire maintenant\s+Relisez et validez la demande/.test(t), t);
+  ok(
+    "demande répartie : qui répond, et où",
+    /Pour le client \(\d+\)/.test(prop) && prop.includes("Pour le cabinet (4)") && prop.includes("Aucun lien à lui envoyer"),
+    prop,
+  );
   const bouton = form.getByRole("button", { name: /^Valider/ });
   const lib = await bouton.innerText();
   ok("une demande groupée client + cabinet", /\d+ au client, 4 au cabinet/.test(lib), lib);
@@ -143,11 +150,14 @@ let courante;
   await eq.getByRole("heading", { name: "Demandes faites" }).waitFor();
   t = await T(eq);
   ok("demande enregistrée, aucun e-mail", t.includes("Aucun e-mail n'est parti"), t);
+  ok("après validation : cabinet, rien à envoyer", t.includes("Aucun lien à lui envoyer"), t);
+  ok("équipe : on attend le client", /À faire maintenant\s+(Rien à faire : le client doit répondre|Il reste 1 élément)/.test(t), t);
   ok("lien secret de 64 caractères", /\/portail\/[0-9a-f]{64}$/.test(lien), lien);
   await vue(eq, "equipe validee");
   ok(
     "point retiré par la personne : reste proposé, non demandé",
-    (await form.innerText()).includes("père du président"),
+    (await form.innerText()).includes("Pas encore demandé (1)") &&
+      (await form.textContent()).includes("père du président"),
   );
 
   // 3. Client, sans compte
@@ -217,6 +227,7 @@ let courante;
     /3 mois/.test(await form.innerText()),
     await form.innerText(),
   );
+  ok("justificatif refusé : dit clairement dans la demande faite", t.includes("Ne convient pas, à redemander"), t);
   ok("document rattaché à la demande", t.includes("Déposé par le client"));
   await eq.goto(BASE + "/equipe?action=trancher&a=moi");
   ok("contradiction en tête de file", (await T(eq)).includes(nom));
@@ -259,11 +270,18 @@ let courante;
   await form.getByRole("button", { name: /^Valider/ }).click();
   await form.getByText("Demande validée").waitFor();
   ok("lien encore valable : pas de nouveau lien", (await form.getByLabel("Lien à transmettre").count()) === 0);
+  ok(
+    "l'équipe sait que le client garde le même lien, avec un message à copier",
+    (await form.innerText()).includes("Il garde le même lien") &&
+      (await form.getByRole("button", { name: "Copier ce message" }).count()) === 1,
+    await form.innerText(),
+  );
   await vue(eq, "equipe redemande");
 
   // 6. Le client complète avec le même lien
   await cl.goto(lien);
   t = await T(cl);
+  ok("client : sait que son document est à remplacer", t.includes("Le document déjà reçu ne convient pas"), t);
   ok("client : seul ce qui manque est ouvert", /Justificatif du siège/.test(t) && /père du président/.test(t), t);
   await cl
     .locator("li")
@@ -327,7 +345,7 @@ let courante;
   t = await T(eq);
   ok(
     "équipe : contact direct impossible",
-    t.includes("Le cabinet demande que Légalgo passe par lui") && !/Au client/.test(await form.innerText()),
+    t.includes("Le cabinet demande que Légalgo passe par lui") && !/au client|pour le client/i.test(await form.innerText()),
     t.slice(0, 1500),
   );
   await cab.getByRole("radio", { name: "Légalgo le contacte directement" }).click();
@@ -357,6 +375,7 @@ let courante;
   ok("administration : pas d'accès à l'espace opérationnel", !ad.url().includes("/equipe"), ad.url());
   await ad.goto(BASE + "/console/dossiers/" + id);
   t = await T(ad);
+  ok("supervision : consultation seule, dit clairement", t.includes("Consultation seule"), t.slice(0, 500));
   for (const x of [
     "Le cabinet autorise Légalgo",
     "relue et validée par",

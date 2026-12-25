@@ -36,7 +36,7 @@ export function LienDuClient({
     );
   }
   return (
-    <section className={styles.card}>
+    <section id="lien-client" className={styles.card}>
       <h2 className={styles.titre}>Lien sécurisé du client</h2>
       <p className={styles.texte}>
         {lien
@@ -45,6 +45,12 @@ export function LienDuClient({
             }`
           : "Aucun lien valable. Le client ne peut pas encore répondre en ligne."}
       </p>
+      {lien ? (
+        <p className={styles.texte}>
+          Le client garde ce même lien jusqu&apos;au bout : chaque nouvelle demande s&apos;y ajoute toute seule. Créez-en un
+          nouveau seulement s&apos;il l&apos;a perdu, l&apos;ancien cessera de fonctionner.
+        </p>
+      ) : null}
       {jeton ? (
         <LienACopier
           key={jeton}

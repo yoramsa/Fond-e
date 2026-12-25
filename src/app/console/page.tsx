@@ -55,6 +55,9 @@ export default async function ConsolePage() {
 
   return (
     <div>
+      <p className={styles.consultation}>
+        Supervision, en consultation seule. Les dossiers se traitent avec un compte de l&apos;équipe Légalgo.
+      </p>
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Cabinets ({cabinets.length})</h2>
         {cabinets.length === 0 ? (

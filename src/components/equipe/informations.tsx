@@ -127,7 +127,7 @@ export function Informations({
   const doute = ({ reponse, aLire }: InformationAffichee) => aLire !== null || reponse?.valeur === NE_SAIT_PAS;
   const connues = informations.filter(({ reponse, lue }) => reponse ?? lue).length;
   return (
-    <section className={styles.card}>
+    <section id="informations" className={styles.card}>
       <details open={informations.some(doute)}>
         <summary className={styles.resume}>
           <span className={styles.titre}>Informations du client</span>

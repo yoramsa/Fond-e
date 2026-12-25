@@ -12,6 +12,7 @@ import { Affecter } from "@/components/equipe/affecter";
 import { Composeur } from "@/components/equipe/composeur";
 import { DemandesEnCours, type DemandeAffichee } from "@/components/equipe/demandes-en-cours";
 import { Informations, type InformationAffichee } from "@/components/equipe/informations";
+import { ProchaineAction } from "@/components/equipe/prochaine-action";
 import { LienDuClient } from "@/components/equipe/lien-client";
 import { DepotMembre } from "@/components/upload/upload-widget";
 import { requireEquipe } from "@/lib/auth/guards";
@@ -51,7 +52,10 @@ function lireInformations({ dossier, evaluation }: DossierEvalue): InformationAf
 }
 
 function lireDemandes({ dossier, evaluation }: DossierEvalue): DemandeAffichee[] {
-  const suivis = suivreElements(dossier, evaluation);
+  const refuse = (code: string) => evaluation.attentes.some((a) => a.code === code && a.statut === "a_remplacer");
+  const suivis = suivreElements(dossier, evaluation).map(({ id, libelle, code, genre, etat }) => ({
+    id, libelle, etat: genre === "document" && etat === "recu" && refuse(code) ? ("a_remplacer" as const) : etat,
+  }));
   return dossier.demandes
     .filter(({ annulee_le }) => !annulee_le)
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -75,6 +79,9 @@ export default async function DossierEquipePage({ params }: { params: Promise<{ 
   ]);
   const etape = etapeActuelle(dossier, evaluation);
   const urgence = suivi.priorite === 1 ? badge.danger : suivi.attendu === "equipe" ? badge.attention : badge.neutre;
+  // En haut quand il y a quelque chose à trancher, plus bas quand tout concorde.
+  const incoherent = evaluation.comparaisons.some(({ statut, leve }) => statut !== "conforme" && !leve);
+  const comparaisons = <Comparaisons comparaisons={evaluation.comparaisons} edition={{ dossierId: id }} />;
 
   return (
     <div>
@@ -96,9 +103,11 @@ export default async function DossierEquipePage({ params }: { params: Promise<{ 
         documentIds={evaluation.documents.filter(({ jamaisLu }) => jamaisLu).map((document) => document.id)}
       />
 
+      <ProchaineAction charge={charge} />
+
       <div className={styles.grid}>
         <div className={styles.column}>
-          <Comparaisons comparaisons={evaluation.comparaisons} edition={{ dossierId: id }} />
+          {incoherent ? comparaisons : null}
           <Composeur
             dossierId={id}
             etape={etape.label}
@@ -106,12 +115,13 @@ export default async function DossierEquipePage({ params }: { params: Promise<{ 
             contactAutorise={dossier.contact_autorise === true}
           />
           <DemandesEnCours demandes={lireDemandes(charge)} />
-          <div className={styles.card}>
+          <div id="documents" className={styles.card}>
             <h2 className={styles.cardTitle}>Documents reçus ({dossier.documents.length})</h2>
             <DocumentList dossier={dossier} documents={evaluation.documents} edition />
             <h2 className={styles.cardTitle}>Ajouter des documents</h2>
             <DepotMembre cabinetId={dossier.cabinet_id} dossierId={id} />
           </div>
+          {incoherent ? null : comparaisons}
           <Informations dossierId={id} informations={lireInformations(charge)} />
           <PiecesAttendues evaluation={evaluation} dossierId={id} />
         </div>

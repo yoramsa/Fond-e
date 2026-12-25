@@ -8,7 +8,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
       accueil="/console"
       titre="Console de supervision"
       liens={[
-        { href: "/console/equipe", label: "Équipe" },
+        { href: "/console/equipe", label: "Membres" },
         { href: "/console/regles", label: "Règles" },
       ]}
     >

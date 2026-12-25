@@ -48,6 +48,9 @@ export default async function ConsoleDossierPage({ params }: { params: Promise<{
         ← Supervision
       </Link>
       <DossierEtat dossier={dossier} state={evaluation.state} />
+      <p className={styles.message}>
+        Consultation seule. Ce dossier est traité par l&apos;équipe Légalgo, avec un compte de l&apos;équipe.
+      </p>
       <div className={styles.grid}>
         <div className={styles.column}>
           <PiecesAttendues evaluation={evaluation} />

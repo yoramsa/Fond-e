@@ -61,7 +61,7 @@ export function PiecesAttendues({
   if (attentes.length === 0) return null;
 
   return (
-    <section className={styles.card}>
+    <section id="pieces" className={styles.card}>
       <h2 className={styles.title}>Documents de la formalité</h2>
       {nonIdentifies > 0 ? (
         <p className={styles.hint}>

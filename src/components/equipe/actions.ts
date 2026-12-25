@@ -19,7 +19,12 @@ export type DemandeSaisie = {
   elements: { code: string; destinataire: Destinataire }[];
   questions: { texte: string; destinataire: Destinataire }[];
 };
-export type ResultatDemande = { success: true; jeton: string | null } | { success: false; error: string };
+/** `client` : comment le client trouve la demande. `inchange` : elle est déjà dans le lien qu'il possède. */
+export type DemandeFaite = {
+  client: { lien: "nouveau"; jeton: string } | { lien: "inchange" | "echec" } | null;
+  cabinet: number;
+};
+export type ResultatDemande = ({ success: true } & DemandeFaite) | { success: false; error: string };
 
 /**
  * Une personne valide une demande préparée par le moteur. Les éléments sont relus ici
@@ -44,7 +49,7 @@ export async function creerDemandeAction(saisie: DemandeSaisie): Promise<Resulta
     return { success: false, error: "Une question ne peut pas dépasser 300 caractères." };
   }
 
-  let pourClient = false;
+  const nombre = { client: 0, cabinet: 0 };
   for (const destinataire of DESTINATAIRES) {
     const elements = [
       ...proposes
@@ -66,13 +71,15 @@ export async function creerDemandeAction(saisie: DemandeSaisie): Promise<Resulta
       console.error("[demandes] création échouée", error);
       return { success: false, error: error.code === "P0001" ? error.message : "Demande non enregistrée. Réessayez." };
     }
-    pourClient ||= destinataire === "client";
+    nombre[destinataire] = elements.length;
   }
 
+  const { cabinet } = nombre;
+  if (nombre.client === 0) return { success: true, cabinet, client: null };
   // Le client a déjà un lien valable : il y trouvera cette demande.
-  if (!pourClient || lienActif(dossier)) return { success: true, jeton: null };
+  if (lienActif(dossier)) return { success: true, cabinet, client: { lien: "inchange" } };
   const lien = await creerLienAction(dossier.id);
-  return { success: true, jeton: "jeton" in lien ? lien.jeton : null };
+  return { success: true, cabinet, client: "jeton" in lien ? { lien: "nouveau", jeton: lien.jeton } : { lien: "echec" } };
 }
 
 export async function annulerDemandeAction(id: string): Promise<DocumentActionResult> {

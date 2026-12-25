@@ -6,34 +6,23 @@ import shared from "@/app/shared.module.css";
 import { badge } from "@/components/dossier/badge";
 import { insecable } from "@/lib/format";
 import type { Destinataire, ElementPropose } from "@/lib/engine/demandes";
-import { creerDemandeAction } from "./actions";
+import { creerDemandeAction, type DemandeFaite as Resultat } from "./actions";
+import { DemandeFaite } from "./demande-faite";
 import styles from "./equipe.module.css";
-import { LienACopier } from "./lien-a-copier";
 
 type Question = { cle: string; texte: string; destinataire: Destinataire };
 
-function Choix({
-  valeur,
-  onChange,
-  contactAutorise,
-  sujet,
-}: {
-  valeur: Destinataire;
-  onChange: (valeur: Destinataire) => void;
-  contactAutorise: boolean;
-  sujet: string;
-}) {
-  if (!contactAutorise) return <span className={styles.texte}>Au cabinet</span>;
+const AUTRE = { client: "cabinet", cabinet: "client" } as const;
+const GROUPES = {
+  client: { titre: "Pour le client", ou: "Il répond sur sa page, avec son lien." },
+  cabinet: { titre: "Pour le cabinet", ou: "Il répond dans son espace Légalgo. Aucun lien à lui envoyer." },
+} as const;
+
+function Basculer({ vers, sujet, onClick }: { vers: Destinataire; sujet: string; onClick: () => void }) {
   return (
-    <select
-      className={styles.select}
-      value={valeur}
-      aria-label={`Destinataire : ${sujet}`}
-      onChange={(event) => onChange(event.target.value as Destinataire)}
-    >
-      <option value="client">Au client</option>
-      <option value="cabinet">Au cabinet</option>
-    </select>
+    <button type="button" className={styles.basculer} aria-label={`Demander plutôt au ${vers} : ${sujet}`} onClick={onClick}>
+      Plutôt au {vers}
+    </button>
   );
 }
 
@@ -63,7 +52,7 @@ export function Composeur({
   const [actualise, actualiser] = useTransition();
   const pending = enCours || actualise;
   const [error, setError] = useState<string | null>(null);
-  const [fait, setFait] = useState<{ jeton: string | null } | null>(null);
+  const [fait, setFait] = useState<Resultat | null>(null);
 
   const choisi = ({ code, enPlus, facultatif }: ElementPropose) => !(retires[code] ?? (enPlus || facultatif));
   const vers = ({ code, destinataire }: ElementPropose): Destinataire =>
@@ -92,7 +81,7 @@ export function Composeur({
       actualiser(() => {
         router.refresh();
         if (!resultat.success) return setError(resultat.error);
-        setFait({ jeton: resultat.jeton });
+        setFait({ client: resultat.client, cabinet: resultat.cabinet });
         setQuestions([]);
         setMessage("");
         setRetires({});
@@ -105,26 +94,52 @@ export function Composeur({
     }
   }
 
-  const reussite = fait ? (
-    <div role="status" className={styles.fait}>
-      <p className={`${shared.alert} ${shared.alertSuccess}`}>Demande validée et enregistrée. Aucun e-mail n&apos;est parti.</p>
-      {fait.jeton ? (
-        <LienACopier
-          chemin={`/portail/${fait.jeton}`}
-          consigne="Lien sécurisé du client, à lui transmettre vous-même. Il n'est affiché qu'une fois et reste valable 30 jours."
-        />
-      ) : null}
-    </div>
-  ) : null;
+  const indispensables = proposes.filter(({ facultatif, enPlus }) => !facultatif && !enPlus);
+  const autres = proposes.filter(({ facultatif, enPlus }) => facultatif || enPlus);
 
-  return (
-    <form className={styles.card} onSubmit={(event) => void valider(event)}>
-      <h2 className={styles.titre}>Demande à préparer</h2>
-      {reussite}
+  const precisions = (element: ElementPropose) => [
+    ...(element.genre === "document" ? ["Document"] : []),
+    ...(element.facultatif ? ["Facultatif"] : []),
+    ...(autres.includes(element) ? [`Pour le ${vers(element)}`] : []),
+  ];
+
+  const ligne = (element: ElementPropose) => (
+    <li key={element.code} className={styles.element}>
+      <label className={styles.coche}>
+        <input
+          type="checkbox"
+          checked={choisi(element)}
+          onChange={(event) => setRetires({ ...retires, [element.code]: !event.target.checked })}
+        />
+        <span className={styles.corps}>
+          <span className={styles.libelle}>{insecable(element.libelle)}</span>
+          {element.motif ? <span className={styles.motif}>{element.motif}</span> : null}
+          {precisions(element).length > 0 ? <span className={styles.texte}>{precisions(element).join(" · ")}</span> : null}
+        </span>
+      </label>
+      <span className={styles.cote}>
+        {element.provisoire && !toutProvisoire ? (
+          <span className={`${badge.badge} ${badge.attention}`} title={`Règle ${element.regle}, à valider par l'expert-comptable`}>
+            Règle provisoire
+          </span>
+        ) : null}
+        {contactAutorise ? (
+          <Basculer
+            vers={AUTRE[vers(element)]}
+            sujet={element.libelle}
+            onClick={() => setDestinataires({ ...destinataires, [element.code]: AUTRE[vers(element)] })}
+          />
+        ) : null}
+      </span>
+    </li>
+  );
+
+  const saisie = (
+    <>
       <p className={styles.texte}>
-        {proposes.some(({ facultatif, enPlus }) => !facultatif && !enPlus)
-          ? `Tout ce qui manque à l'étape « ${etape} », en une seule fois. Relisez, puis validez.`
-          : "Rien d'indispensable ne manque à cette étape. Vous pouvez poser une question."}
+        {indispensables.length > 0
+          ? `Tout ce qui manque à l'étape « ${etape} », en une seule fois. Décochez ce que vous ne voulez pas demander, puis validez.`
+          : "Rien d'indispensable ne manque à cette étape."}
         {contactAutorise ? "" : " Le cabinet n'a pas autorisé le contact direct : la demande lui sera adressée."}
       </p>
       {toutProvisoire ? (
@@ -133,63 +148,47 @@ export function Composeur({
           l&apos;expert-comptable. Rien ne part sans votre relecture.
         </p>
       ) : null}
-      {proposes.length > 0 ? (
-        <ul className={styles.elements}>
-          {proposes.map((element) => (
-            <li key={element.code} className={styles.element}>
-              <label className={styles.coche}>
-                <input
-                  type="checkbox"
-                  checked={choisi(element)}
-                  onChange={(event) => setRetires({ ...retires, [element.code]: !event.target.checked })}
-                />
-                <span className={styles.corps}>
-                  <span className={styles.libelle}>{insecable(element.libelle)}</span>
-                  {element.motif ? <span className={styles.motif}>{element.motif}</span> : null}
-                  <span className={styles.texte}>
-                    {element.genre === "document" ? "Document" : "Question"}
-                    {element.facultatif ? " · facultatif" : ""}
-                    {element.enPlus ? " · en option" : ""}
-                  </span>
-                </span>
-              </label>
-              <span className={styles.cote}>
-                {element.provisoire && !toutProvisoire ? (
-                  <span className={`${badge.badge} ${badge.attention}`} title={`Règle ${element.regle}, à valider par l'expert-comptable`}>
-                    Règle provisoire
-                  </span>
-                ) : null}
-                <Choix
-                  valeur={vers(element)}
-                  sujet={element.libelle}
-                  contactAutorise={contactAutorise}
-                  onChange={(valeur) => setDestinataires({ ...destinataires, [element.code]: valeur })}
-                />
-              </span>
-            </li>
-          ))}
-        </ul>
+      {(["client", "cabinet"] as const).map((destinataire) => {
+        const groupe = indispensables.filter((element) => vers(element) === destinataire);
+        return groupe.length > 0 ? (
+          <section key={destinataire} className={styles.groupe}>
+            <h3 className={styles.titre}>
+              {GROUPES[destinataire].titre} ({groupe.length})
+            </h3>
+            <p className={styles.texte}>{GROUPES[destinataire].ou}</p>
+            <ul className={styles.elements}>{groupe.map(ligne)}</ul>
+          </section>
+        ) : null;
+      })}
+      {autres.length > 0 ? (
+        <details className={styles.demande}>
+          <summary>Autres points possibles ({autres.length}), non demandés d&apos;office</summary>
+          <ul className={styles.elements}>{autres.map(ligne)}</ul>
+        </details>
       ) : null}
       {questions.map((question, index) => (
         <div key={question.cle} className={styles.question}>
           <input
             className={shared.input}
             aria-label={`Question ${index + 1}`}
-            placeholder="Votre question"
+            placeholder={`Votre question au ${contactAutorise ? question.destinataire : "cabinet"}`}
             maxLength={300}
             value={question.texte}
             onChange={(event) =>
               setQuestions(questions.map((q) => (q.cle === question.cle ? { ...q, texte: event.target.value } : q)))
             }
           />
-          <Choix
-            valeur={question.destinataire}
-            sujet={`question ${index + 1}`}
-            contactAutorise={contactAutorise}
-            onChange={(destinataire) =>
-              setQuestions(questions.map((q) => (q.cle === question.cle ? { ...q, destinataire } : q)))
-            }
-          />
+          {contactAutorise ? (
+            <Basculer
+              vers={AUTRE[question.destinataire]}
+              sujet={`question ${index + 1}`}
+              onClick={() =>
+                setQuestions(
+                  questions.map((q) => (q.cle === question.cle ? { ...q, destinataire: AUTRE[q.destinataire] } : q))
+                )
+              }
+            />
+          ) : null}
           <button
             type="button"
             className={styles.bouton}
@@ -233,6 +232,23 @@ export function Composeur({
           </button>
         </>
       ) : null}
+    </>
+  );
+
+  return (
+    <form id="demande" className={styles.card} onSubmit={(event) => void valider(event)}>
+      <h2 className={styles.titre}>{indispensables.length > 0 && !fait ? "Demande à préparer" : "Demandes"}</h2>
+      {fait ? <DemandeFaite {...fait} /> : null}
+      {indispensables.length > 0 && !fait ? (
+        saisie
+      ) : (
+        <details className={styles.demande}>
+          <summary>
+            {indispensables.length > 0 ? `Pas encore demandé (${indispensables.length})` : "Demander autre chose"}
+          </summary>
+          <div className={styles.suite}>{saisie}</div>
+        </details>
+      )}
       {error ? (
         <p role="alert" className={`${shared.alert} ${shared.alertError}`}>
           {error}

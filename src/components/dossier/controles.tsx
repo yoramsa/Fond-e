@@ -94,7 +94,7 @@ export function Comparaisons({
   const ouvertes = comparaisons.filter(({ statut, leve }) => statut !== "conforme" && !leve);
   const reglees = comparaisons.filter((comparaison) => !ouvertes.includes(comparaison));
   return (
-    <section className={styles.card}>
+    <section id="comparaisons" className={styles.card}>
       <h2 className={styles.cardTitle}>{titre}</h2>
       <Controles controles={ouvertes} documentId={null} edition={edition} />
       {reglees.length > 0 ? (

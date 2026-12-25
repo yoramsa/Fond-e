@@ -136,7 +136,8 @@ export function proposerDemande(dossier: DossierSuivi, evaluation: EvaluationDos
         genre: "document",
         code: attente.code,
         libelle: attente.label,
-        aide: attente.description,
+        // La personne sait qu'il faut un autre document, sans que lui soit montré ce qui y a été lu.
+        aide: motifs.length > 0 ? `Le document déjà reçu ne convient pas : il en faut un autre. ${attente.description}` : attente.description,
         destinataire: versClient,
         regle: `${attente.regle.id} v${attente.regle.version}`,
         provisoire: attente.regle.provisoire,
@@ -230,7 +231,7 @@ type Doutes = {
 };
 
 /** Ce qui attend une décision de l'équipe. Une pièce déjà remplacée par une bonne n'en demande plus. */
-function compterDoutes(dossier: DossierSuivi, evaluation: EvaluationDossier): Doutes {
+export function compterDoutes(dossier: DossierSuivi, evaluation: EvaluationDossier): Doutes {
   const accepte = new Map(
     formalite(dossier.formality_type)?.attentes.map(({ code, accepte }) => [code, accepte as readonly string[]])
   );
