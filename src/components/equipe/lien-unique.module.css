@@ -1,0 +1,15 @@
+.lien {
+  width: 100%;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  animation: monter 0.4s var(--elan) both;
+}
+.message {
+  width: 100%;
+  padding: 18px 20px;
+  border-radius: 20px 20px 20px 5px;
+  background: var(--tendre);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

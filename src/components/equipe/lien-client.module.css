@@ -1,0 +1,27 @@
+.carte {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  padding: 24px 26px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--o2);
+}
+.perdu summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  color: var(--doux);
+}
+.perdu p {
+  margin-bottom: 14px;
+}
+@media (max-width: 700px) {
+  .carte {
+    padding: 20px 18px;
+  }
+}
+.form {
+  width: 100%;
+}

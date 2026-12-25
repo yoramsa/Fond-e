@@ -1,0 +1,78 @@
+.compte {
+  position: relative;
+}
+.compte summary {
+  list-style: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.compte summary::-webkit-details-marker {
+  display: none;
+}
+/* Un appui à côté referme le menu. */
+.compte[open] summary::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.menu {
+  position: absolute;
+  z-index: 41;
+  width: 260px;
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: var(--o3);
+  animation: monter 0.22s var(--elan) both;
+}
+.menu p {
+  padding: 10px 12px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--trait);
+}
+.menu p b,
+.menu p span {
+  display: block;
+}
+.menu p span {
+  font-size: 14px;
+  color: var(--doux);
+}
+.menu a,
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-weight: 570;
+}
+.haut .menu {
+  left: 4px;
+  bottom: 50px;
+}
+.bas .menu {
+  right: 0;
+  top: 50px;
+}
+@media (hover: hover) {
+  .menu a:hover,
+  .menu button:hover {
+    background: var(--fond);
+  }
+}
+@media (max-width: 700px) {
+  .compte .menu {
+    left: auto;
+    right: 0;
+    top: 50px;
+    bottom: auto;
+  }
+}

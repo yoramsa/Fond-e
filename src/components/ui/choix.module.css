@@ -1,0 +1,83 @@
+/* Choix exclusifs : grandes cartes dans un parcours, lignes compactes ailleurs. */
+.cartes,
+.petits {
+  display: grid;
+  gap: 12px;
+}
+.cartes label,
+.petits label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--trait);
+  cursor: pointer;
+  transition:
+    background-color 0.18s,
+    box-shadow 0.18s,
+    transform 0.16s var(--elan);
+}
+.cartes label:active {
+  transform: scale(0.985);
+}
+.cartes label {
+  gap: 18px;
+  padding: 22px;
+}
+.cartes svg {
+  width: 46px;
+  height: 46px;
+  padding: 11px;
+  border-radius: 14px;
+  background: var(--tendre);
+}
+.cartes b {
+  display: block;
+  font-size: 18px;
+}
+.cartes span {
+  color: var(--doux);
+  line-height: 1.35;
+}
+.cartes b {
+  color: var(--texte);
+}
+.cartes input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.petits {
+  margin: 12px 0;
+  gap: 8px;
+}
+.petits label {
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 16px;
+  border-radius: 14px;
+}
+.petits input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--foret);
+}
+.cartes label:has(input:checked),
+.petits label:has(input:checked) {
+  background: var(--tendre);
+  box-shadow: inset 0 0 0 2.5px var(--foret);
+}
+.cartes label:has(input:focus-visible) {
+  outline: 3px solid var(--mousse);
+  outline-offset: 3px;
+}
+.petits:disabled label {
+  opacity: 0.6;
+}

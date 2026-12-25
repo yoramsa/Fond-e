@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { RepondreDemande } from "@/components/demande/repondre";
+import { Parcours } from "@/components/demande/parcours";
+import type { Suite } from "@/components/demande/fin";
 import type { Depot, UploadItem } from "@/components/upload/use-uploads";
 import type { ElementAffiche } from "@/lib/engine/demandes";
 import { demanderLecture } from "@/lib/lecture-demande";
@@ -18,15 +19,37 @@ function depotClient(jeton: string, elementId: string): Depot {
   };
 }
 
-export function FormulaireClient({ jeton, elements }: { jeton: string; elements: readonly ElementAffiche[] }) {
+export function ParcoursClient({
+  jeton,
+  prenom,
+  societe,
+  cabinet,
+  ...reste
+}: {
+  jeton: string;
+  prenom: string;
+  /** Absent si la société n'a pas encore de nom, ou si la formalité n'est pas une création. */
+  societe: string | null;
+  cabinet: string;
+  elements: readonly ElementAffiche[];
+  message: string | null;
+  suite: Suite;
+}) {
   // Signalée par la page affichée, pour qu'un simple aperçu du lien ne compte pas comme une ouverture.
   useEffect(() => {
     void visiterAction(jeton).catch(() => undefined);
   }, [jeton]);
 
   return (
-    <RepondreDemande
-      elements={elements}
+    <Parcours
+      {...reste}
+      titre={`Créons ${societe ?? "votre société"}`}
+      accueil={
+        <>
+          Bonjour {prenom}, créons <mark>{societe ?? "votre société"}</mark>
+        </>
+      }
+      origine={`${cabinet} nous a confié la création de votre société.`}
       depot={(elementId) => depotClient(jeton, elementId)}
       envoyer={(reponses) => repondreClientAction(jeton, reponses)}
     />

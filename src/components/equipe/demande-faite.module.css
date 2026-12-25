@@ -1,0 +1,84 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 40px;
+}
+.cadre {
+  width: min(1020px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  gap: 80px;
+  align-items: center;
+}
+.cadre h1 {
+  margin-top: 34px;
+  font-size: 54px;
+  animation: monter 0.4s var(--elan) 0.12s both;
+}
+.phrase {
+  margin: 16px 0 26px;
+  color: var(--doux);
+  font-size: 18px;
+}
+.action p {
+  margin: 16px 0 6px;
+  color: var(--doux);
+  font-size: 15px;
+}
+.message {
+  padding: 28px 30px;
+  border-radius: 24px 24px 24px 6px;
+  background: var(--surface);
+  box-shadow: var(--o3);
+  font-size: 17px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  animation: poser 0.6s var(--elan) 0.2s both;
+}
+.cabinet {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid var(--trait);
+}
+.cabinet p {
+  color: var(--doux);
+  font-size: 15px;
+}
+.cabinet svg {
+  margin-left: auto;
+  color: #4c8a3a;
+}
+@media (max-width: 900px) {
+  .page {
+    display: block;
+    padding: 34px 20px 28px;
+  }
+  .cadre {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .cadre h1 {
+    font-size: 38px;
+  }
+  .phrase {
+    margin: 12px 0 0;
+    font-size: 16.5px;
+  }
+  .message {
+    padding: 20px 22px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 700px) {
+  .action {
+    margin-top: 20px;
+  }
+  .action > button {
+    width: 100%;
+  }
+}

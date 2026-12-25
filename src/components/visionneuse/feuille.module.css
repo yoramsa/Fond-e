@@ -1,0 +1,41 @@
+.feuille {
+  position: relative;
+  flex: none;
+  background: #fff;
+  overflow: hidden;
+}
+.feuille canvas {
+  display: block;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.prete canvas {
+  opacity: 1;
+}
+.image {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  animation: paraitre 0.25s ease-out both;
+}
+.lu,
+.actif {
+  position: absolute;
+  border-radius: 4px;
+  mix-blend-mode: multiply;
+  background: #bde6a373;
+  pointer-events: none;
+  transform-origin: left;
+  animation: etendre 0.45s var(--elan) both;
+}
+.actif {
+  background: #a9dc88;
+  box-shadow: 0 0 0 1.5px var(--foret);
+  animation-delay: 0.12s;
+}
+@keyframes etendre {
+  from {
+    transform: scaleX(0);
+  }
+}

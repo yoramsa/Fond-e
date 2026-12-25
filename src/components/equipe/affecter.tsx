@@ -2,7 +2,7 @@
 
 import { useAction } from "@/components/dossier/use-action";
 import { affecterCabinetAction, affecterDossierAction } from "./actions";
-import styles from "./equipe.module.css";
+import styles from "./affecter.module.css";
 
 /** Responsable d'un dossier, ou interlocuteur d'un cabinet. */
 export function Affecter({

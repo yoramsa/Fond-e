@@ -1,38 +1,24 @@
-import { createClient } from "@/lib/supabase/server";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import styles from "../shared.module.css";
+import { PageSimple } from "@/components/ui/page-simple";
+import { createClient } from "@/lib/supabase/server";
 import { ConnexionForm } from "./form";
 
-export default async function ConnexionPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ next?: string }>;
-}) {
+export const metadata: Metadata = { title: "Connexion" };
+
+export default async function ConnexionPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  if (user) {
-    redirect("/");
-  }
+  if (user) redirect("/");
 
   const { next } = await searchParams;
-
   return (
-    <main className={styles.authShell}>
-      <div className={styles.authCard}>
-        <div className={styles.brand}>
-          <span className={styles.brandMark}>L</span>
-          <span className={styles.brandName}>Légalgo</span>
-        </div>
-        <h1 className={styles.title}>Connexion</h1>
-        <p className={styles.subtitle}>Accédez à votre espace Légalgo.</p>
-        <ConnexionForm next={next} />
-        <p className={styles.footerLink}>
-          Les comptes s&apos;ouvrent sur invitation de l&apos;équipe Légalgo.
-        </p>
-      </div>
-    </main>
+    <PageSimple titre="Bonjour" accueil>
+      <p>Connectez-vous pour retrouver vos dossiers.</p>
+      <ConnexionForm next={next} />
+      <p className="petit">Pas encore d&apos;accès ? Il s&apos;ouvre sur invitation de l&apos;équipe Légalgo.</p>
+    </PageSimple>
   );
 }

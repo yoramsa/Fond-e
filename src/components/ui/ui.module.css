@@ -1,0 +1,245 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 560 25px/1 var(--titre);
+  letter-spacing: -0.02em;
+  color: var(--foret);
+}
+.logo svg {
+  width: 28px;
+  height: 28px;
+}
+.logoClair {
+  color: #fff;
+}
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tendre);
+  color: var(--foret);
+  font-weight: 680;
+  font-size: 12.5px;
+}
+.avatarSociete {
+  background: #dde6f0;
+  color: #28425e;
+}
+.avatarVide {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px #a9bdb1;
+  color: var(--doux);
+}
+
+.coche {
+  width: 96px;
+  height: 96px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--nuit);
+  position: relative;
+  animation: eclore 0.35s var(--elan) both;
+}
+.coche::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  animation: halo 1s ease-out 0.3s both;
+}
+.coche svg {
+  width: 52px;
+  height: 52px;
+}
+.coche path {
+  animation: tracer 0.45s var(--elan) 0.18s both;
+}
+.cocheMoyenne {
+  width: 72px;
+  height: 72px;
+}
+.cocheMoyenne svg {
+  width: 38px;
+  height: 38px;
+}
+.cocheSombre {
+  background: var(--foret);
+  color: var(--accent);
+}
+
+.mini {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  width: 98px;
+}
+.mini i {
+  height: 5px;
+  border-radius: 3px;
+  background: #d3ded5;
+}
+.mini .miniFait {
+  background: var(--foret);
+}
+.mini .miniActuel {
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--foret);
+}
+
+.route {
+  position: relative;
+  padding-top: 58px;
+  --fait: var(--foret);
+  --reste: var(--trait-fort);
+  --base: var(--fond);
+}
+.route > svg {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 58px;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+}
+.reste {
+  stroke: var(--reste);
+  stroke-width: 2;
+  stroke-dasharray: 1 7;
+}
+.fait {
+  stroke: var(--fait);
+  stroke-width: 3;
+  animation: devoiler 1.1s ease-in-out 0.15s both;
+}
+@keyframes devoiler {
+  from {
+    clip-path: inset(-10px 100% -10px 0);
+  }
+  to {
+    clip-path: inset(-10px -10px -10px 0);
+  }
+}
+.route ol {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 14.5px;
+  line-height: 1.25;
+  font-weight: 540;
+  color: var(--doux);
+}
+.route li {
+  position: relative;
+  padding: 0 6px;
+}
+.route small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.route .liActuel {
+  color: var(--texte);
+  font-weight: 680;
+}
+.noeud {
+  position: absolute;
+  left: 50%;
+  top: -18px;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--base);
+  box-shadow: inset 0 0 0 2px var(--reste);
+}
+.route li:nth-child(even) .noeud {
+  top: -44px;
+}
+.noeud svg {
+  width: 15px;
+  height: 15px;
+}
+.liFait .noeud {
+  background: var(--fait);
+  color: var(--accent);
+  box-shadow: none;
+}
+.liActuel .noeud {
+  background: var(--accent);
+  box-shadow:
+    0 0 0 7px #bde6a355,
+    inset 0 0 0 7px var(--foret);
+  animation: eclore 0.5s var(--elan) 0.9s both;
+}
+.routeClaire {
+  --fait: var(--accent);
+  --reste: #5d8474;
+  --base: var(--foret);
+}
+.routeClaire ol {
+  color: #a9c2b6;
+}
+.routeClaire .liActuel {
+  color: #fff;
+}
+.routeClaire .liFait .noeud {
+  color: var(--foret);
+}
+.routeClaire .liActuel .noeud {
+  background: #fff;
+  box-shadow:
+    0 0 0 7px #bde6a340,
+    inset 0 0 0 7px var(--accent);
+}
+
+@media (max-width: 860px) {
+  .route {
+    padding: 0;
+  }
+  .route > svg {
+    display: none;
+  }
+  .route ol {
+    display: block;
+    text-align: left;
+    font-size: 16px;
+  }
+  .route li {
+    padding: 0 0 20px 44px;
+    min-height: 46px;
+  }
+  .route li:last-child {
+    padding-bottom: 0;
+  }
+  .route li .noeud,
+  .route li:nth-child(even) .noeud {
+    left: 0;
+    top: -2px;
+    margin: 0;
+  }
+  .route li:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 12px;
+    top: 24px;
+    bottom: 2px;
+    width: 2px;
+    background: var(--reste);
+  }
+  .route .liFait:not(:last-child)::before {
+    background: var(--fait);
+  }
+}

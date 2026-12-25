@@ -25,7 +25,7 @@ import { forme, presenter, rapprocher } from "./valeurs";
  */
 
 /** Au-delà, une lecture restée « en cours » a été interrompue et peut être relancée. */
-const LECTURE_INTERROMPUE_MS = 6 * 60 * 1000;
+export const LECTURE_INTERROMPUE_MS = 6 * 60 * 1000;
 
 export type DossierBrut = {
   formality_type: string;
@@ -143,7 +143,7 @@ export type AttenteEvaluee = {
   regle: { id: string; version: number; provisoire: boolean };
 };
 
-export type DossierStateCode =
+type DossierStateCode =
   | "nouveau"
   | "documents_recus"
   | "lecture_en_cours"

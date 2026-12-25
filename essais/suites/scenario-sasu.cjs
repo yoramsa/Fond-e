@@ -42,51 +42,87 @@ let courante;
   };
   const T = async (p) => {
     courante = p;
-    return (await p.locator("main").innerText()).replace(/[\u00a0\u202f]/g, " ");
+    // Le contenu arrive après le cadre de la page.
+    await p.locator("main h1:visible, main h2:visible").first().waitFor();
+    return (await p.locator("main").innerText()).replace(/[\u00a0\u202f]/g, " ").replace(/\u2060/g, "");
   };
   const vue = async (p, nom) => {
-    ok(nom + " : sans débordement", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    ok(nom + " : sans débordement", await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
     await p.screenshot({
       path: `${DIR}/s-${M}-${String(++num).padStart(2, "0")}-${nom.replace(/\W+/g, "-")}.png`,
       fullPage: true,
     });
   };
   const lu = (p) =>
-    p.waitForFunction(() => !/Lecture en cours|Lecture des documents en cours/.test(document.body.innerText), null, {
+    p.waitForFunction(() => !/Lecture en cours|Légalgo lit les documents|Chargement/.test(document.body.innerText), null, {
       timeout: 120000,
       polling: 500,
     });
+
+  // Le parcours pose une question par écran : on répond à celles que l'on connaît, dans l'ordre où elles viennent.
+  const titreDe = (p) => p.locator("main h1").first();
+  const suivant = async (p, geste) => {
+    const avant = await titreDe(p).innerText();
+    await geste();
+    await p.waitForFunction((x) => document.querySelector("main h1")?.innerText !== x, avant);
+  };
+  const parcourir = async (p, reponses) => {
+    const vues = [];
+    for (let i = 0; i < 30; i++) {
+      const q = (await titreDe(p).innerText()).replace(/[\u00a0\u202f]/g, " ").replace(/\u2060/g, "");
+      if (!(await p.locator("form #question").count())) return { vues, arret: q };
+      const [, v] = reponses.find(([r]) => q.includes(r)) ?? [];
+      if (v === undefined) return { vues, arret: q };
+      vues.push(q);
+      if (v === null) await suivant(p, () => p.getByRole("button", { name: "Je ne sais pas" }).click());
+      else {
+        if (await p.locator("input[type=radio]").count())
+          await (typeof v === "number" ? p.getByRole("radio").nth(v) : p.getByRole("radio", { name: v })).check();
+        else await p.locator("#reponse").fill(v);
+        await suivant(p, () => p.getByRole("button", { name: "Continuer" }).click());
+      }
+    }
+    throw new Error("Parcours sans fin");
+  };
 
   // 1. Cabinet
   const cab = await page("cabinet", tel);
   await login(cab, "test.cabinet.epsilon", "/cabinet");
   await cab.getByRole("link", { name: "Confier une formalité" }).click();
   await cab.waitForSelector("#client_full_name");
-  await cab.selectOption("#formality_type", "creation_sasu");
+  ok("cabinet : la formalité confiée est nommée", (await cab.locator("main").innerText()).includes("Création de SASU"));
   const nom = "Camille Durantin";
   await cab.fill("#client_full_name", nom);
   await cab.fill("#client_email", "camille@exemple.fr");
   await cab.fill("#company_name", "Atelier Boréal");
-  await cab.locator("input[type=file]").setInputFiles(C("A-cni.photo.jpg"));
-  await cab.getByRole("button", { name: "Confier la formalité" }).click();
+  await vue(cab, "cabinet qui");
+  await cab.getByRole("button", { name: "Continuer" }).click();
+  await cab.waitForSelector("input[name=contact]");
   ok(
     "contact : question sans réponse par défaut, choix obligatoire",
-    /nouveau$/.test(cab.url()) && (await cab.locator("input[name=contact]:checked").count()) === 0,
+    (await cab.locator("input[name=contact]:checked").count()) === 0 &&
+      (await cab.getByRole("button", { name: "Continuer" }).isDisabled()),
   );
-  await cab.getByText("Oui, Légalgo lui demande").click();
+  await cab.getByRole("radio", { name: /Légalgo, directement/ }).check();
+  await vue(cab, "cabinet contact");
+  await cab.getByRole("button", { name: "Continuer" }).click();
+  await cab.locator("input[type=file]").first().setInputFiles(C("A-cni.photo.jpg"));
   await vue(cab, "cabinet confie");
-  await cab.getByRole("button", { name: "Confier la formalité" }).click();
+  ok("rien n'est créé avant la dernière étape", /nouveau$/.test(cab.url()));
+  await cab.getByRole("button", { name: "Confier à Légalgo" }).click();
   await cab.waitForURL(/dossiers\/[0-9a-f-]{36}$/, { timeout: 60000 });
   const id = cab.url().split("/").pop();
+  await cab.getByText("En ce moment").waitFor();
+  await vue(cab, "cabinet lecture");
   await lu(cab);
   let t = await T(cab);
   ok("cabinet : rien à faire, Légalgo s'en occupe", t.includes("Légalgo s'en occupe") && !/À vous/.test(t), t);
   ok(
     "cabinet : ni règle, ni contradiction, ni contrôle affiché",
-    !/vérifier|contradiction|règle|confiance|journal/i.test(t),
+    !/à vérifier|contradiction|règle|confiance|journal/i.test(t),
     t,
   );
-  ok("cabinet : la suite est expliquée", t.includes("Et maintenant ?") && t.includes("directement à votre client"), t);
+  ok("cabinet : la suite est expliquée", t.includes("prépare la liste") && t.includes("directement à votre client"), t);
   ok("cabinet : interlocuteur affiché", t.includes("Léa Morel"));
   await vue(cab, "cabinet suit");
   ok(
@@ -98,67 +134,82 @@ let courante;
 
   // 2. Équipe
   const eq = await page("equipe", tel);
+  const D = BASE + "/equipe/dossiers/" + id;
   await login(eq, "test.equipe.lea", "/equipe");
   // La fiche se met à jour seule : on attend la fin de la lecture avant de regarder la file.
-  await eq.goto(BASE + "/equipe/dossiers/" + id);
+  await eq.goto(D);
   await lu(eq);
   await eq.goto(BASE + "/equipe?a=moi&q=boréal+durantin");
   t = await T(eq);
   ok(
-    "équipe : dossier du cabinet dans « Mes dossiers », action claire",
-    /\d+ éléments à demander/.test(t) && t.includes("Léa Morel") && t.includes("Cabinet Lumière"),
+    "équipe : dossier du cabinet dans « Les miens », action claire",
+    /Valider une demande de \d+ éléments/.test(t) && /Atelier Boréal|Camille Durantin/.test(t),
     t,
   );
   await vue(eq, "equipe file");
-  await eq.goto(BASE + "/equipe/dossiers/" + id);
+  await eq.goto(D);
   t = await T(eq);
+  ok("étape 1 en cours", /Étape 1 sur 7/i.test(await eq.locator("main").textContent()), t);
   ok(
-    "étape 1 en cours",
-    await eq
-      .locator("[aria-current=step]")
-      .innerText()
-      .then((x) => /Ouverture et collecte/.test(x)),
+    "équipe : une seule action, en tête",
+    /La demande est prête, relisez-la/.test(t) && (await eq.locator("[aria-label=Maintenant] a.btn").count()) === 1,
+    t,
   );
-  const form = eq.locator("#demande");
-  const prop = await form.innerText();
+  await vue(eq, "equipe dossier");
+  await eq.goto(D + "/demandes");
+  ok("rien n'est demandé avant validation", (await T(eq)).includes("Rien n'a encore été demandé"));
+  await vue(eq, "equipe aucune demande");
+  await eq.goto(D + "/demande");
+  const prop = await T(eq);
+  const pourClient = eq.getByRole("region", { name: nom });
+  const pourCabinet = eq.getByRole("region", { name: "Cabinet Lumière" });
   ok(
     "demande limitée à l'étape : justificatif du siège, pas la carte déjà reçue ni les étapes suivantes",
     /Justificatif du siège/.test(prop) && !/Pièce d'identité|Attestation|Kbis|Statuts/.test(prop),
     prop,
   );
-  ok("société déjà connue : non redemandée", !/nom de la société/.test(prop));
-  ok("règles provisoires signalées", /Règles? provisoire/.test(prop));
-  ok("équipe : une seule action, en tête", /À faire maintenant\s+Relisez et validez la demande/.test(t), t);
+  ok("société déjà connue : non redemandée", !/nom de la société/i.test(prop));
+  ok("règles provisoires signalées", /Liste provisoire/.test(prop));
+  const compte = async (r) => (await r.locator("ul > li").count()) - 1;
+  const nCab = await compte(pourCabinet);
   ok(
     "demande répartie : qui répond, et où",
-    /Pour le client \(\d+\)/.test(prop) && prop.includes("Pour le cabinet (4)") && prop.includes("Aucun lien à lui envoyer"),
+    (await compte(pourClient)) > 0 && nCab === 4 && /sans lien|dans son espace/i.test(await pourCabinet.innerText()),
     prop,
   );
-  const bouton = form.getByRole("button", { name: /^Valider/ });
-  const lib = await bouton.innerText();
-  ok("une demande groupée client + cabinet", /\d+ au client, 4 au cabinet/.test(lib), lib);
-  await form.getByRole("checkbox", { name: /père du président/ }).uncheck();
-  await form.getByRole("button", { name: "Ajouter une question" }).click();
-  await form.getByLabel("Question 1", { exact: true }).fill("Avez-vous déjà choisi une banque ?");
-  await form.locator("textarea").fill("Bonjour, voici ce qu'il nous faut pour préparer vos statuts.");
-  await vue(eq, "equipe prepare");
-  ok("rien n'est demandé avant validation", !(await T(eq)).includes("Demandes faites"));
-  await bouton.click();
-  const champ = form.getByLabel("Lien à transmettre");
-  await champ.waitFor();
-  const lien = await champ.inputValue();
-  await eq.getByRole("heading", { name: "Demandes faites" }).waitFor();
-  t = await T(eq);
-  ok("demande enregistrée, aucun e-mail", t.includes("Aucun e-mail n'est parti"), t);
-  ok("après validation : cabinet, rien à envoyer", t.includes("Aucun lien à lui envoyer"), t);
-  ok("équipe : on attend le client", /À faire maintenant\s+(Rien à faire : le client doit répondre|Il reste 1 élément)/.test(t), t);
-  ok("lien secret de 64 caractères", /\/portail\/[0-9a-f]{64}$/.test(lien), lien);
-  await vue(eq, "equipe validee");
+  await pourClient.getByLabel(/^Options : .*père du président/).click();
+  await vue(eq, "equipe options");
+  await pourClient.getByRole("button", { name: "Ne pas demander" }).click();
+  await pourClient.getByRole("button", { name: "Ajouter une question" }).click();
+  await eq.getByLabel("Votre question à " + nom).fill("Avez-vous déjà choisi une banque ?");
+  await eq.getByRole("button", { name: "Ajouter un message" }).click();
+  await eq.locator("#message-demande").fill("Bonjour, voici ce qu'il nous faut pour préparer vos statuts.");
+  const nClient = await compte(pourClient);
+  const bouton = eq.getByRole("button", { name: /^Valider/ });
+  ok(
+    "une demande groupée client + cabinet",
+    (await bouton.innerText()).includes(`Valider les ${nClient + nCab} éléments`),
+    await bouton.innerText(),
+  );
   ok(
     "point retiré par la personne : reste proposé, non demandé",
-    (await form.innerText()).includes("Pas encore demandé (1)") &&
-      (await form.textContent()).includes("père du président"),
+    (await eq.locator("main > details").textContent()).includes("père du président"),
   );
+  await vue(eq, "equipe prepare");
+  await bouton.click();
+  await eq.getByRole("heading", { name: "Envoyez ce message à Camille" }).waitFor();
+  t = await T(eq);
+  const lien = t.match(/https?:\/\/\S+\/portail\/[0-9a-f]{64}/)?.[0] ?? "";
+  ok("demande enregistrée, aucun e-mail : l'équipe envoie elle-même", t.includes("La demande est enregistrée") && t.includes("ne s'affiche qu'une fois"), t);
+  ok("après validation : cabinet, rien à envoyer", t.includes("Cabinet Lumière : rien à envoyer"), t);
+  ok("lien secret de 64 caractères", lien !== "", t);
+  ok("message prêt à copier", (await eq.getByRole("button", { name: "Copier ce message" }).count()) === 1);
+  await vue(eq, "equipe validee");
+  eq.once("dialog", (d) => d.accept());
+  await eq.goto(D);
+  t = await T(eq);
+  ok("équipe : on attend le client", /Le client doit répondre|élément reste à demander/.test(t), t);
+  await vue(eq, "equipe attend");
 
   // 3. Client, sans compte
   const cl = await page("client", true);
@@ -180,101 +231,151 @@ let courante;
     !/provisoire|DEM-SASU|ATT-SASU|TVA|régime fiscal|1988|IDFRA/i.test(brut) && !/A-cni/.test(brut),
   );
   await vue(cl, "client arrive");
-  const li = (x) => cl.locator("li").filter({ hasText: x }).last();
-  await cl
-    .locator("li")
-    .filter({ hasText: "Justificatif du siège" })
-    .locator("input[type=file]")
-    .setInputFiles(C("A-energie.ombre.jpg"));
-  await cl.getByText("Reçu, en vérification").or(cl.getByText("C'est bon")).first().waitFor({ timeout: 60000 });
-  ok("photo déposée depuis le téléphone", (await T(cl)).includes("1 fichier reçu"));
-  await li("activité de la société").locator("textarea").fill("Création et vente de mobilier en bois");
-  await li("Où sera installée").locator("select").selectOption("Au domicile du président");
-  await li("À quelle adresse").locator("input:not([type=checkbox])").fill("14 avenue Jean Jaurès, 69007 Lyon");
-  await li("mettre au capital").locator("input:not([type=checkbox])").fill("beaucoup");
-  await cl.getByRole("button", { name: "Envoyer mes réponses" }).click();
-  await cl.getByText("Certaines réponses sont à corriger").waitFor();
-  ok(
-    "réponse mal formée refusée, saisie conservée",
-    (await T(cl)).includes("Indiquez un montant") &&
-      (await li("activité de la société").locator("textarea").inputValue()) !== "",
-  );
-  await li("mettre au capital").locator("input:not([type=checkbox])").fill("1000");
-  await li("Qu'apportez-vous").getByText("Je ne sais pas").click();
-  await li("choisi une banque").locator("textarea").fill("Oui, la Banque du Rhône.");
-  await vue(cl, "client repond");
-  await cl.getByRole("button", { name: "Envoyer mes réponses" }).click();
-  await cl.getByText("bien reçues").waitFor();
+  await suivant(cl, () => cl.getByRole("button", { name: "Commencer" }).click());
+  const REPONSES = [
+    ["activité de la société", "Création et vente de mobilier en bois"],
+    ["Où sera installée", "Au domicile du président"],
+    ["À quelle adresse", "14 avenue Jean Jaurès, 69007 Lyon"],
+    ["Qu'apportez-vous", null],
+    ["choisi une banque", "Oui, la Banque du Rhône."],
+  ];
+  const vues = [];
+  let etape = await parcourir(cl, REPONSES);
+  vues.push(...etape.vues);
+  await vue(cl, "client question");
+  // On avance jusqu'au capital, puis jusqu'au document, quel que soit l'ordre des questions.
+  let capital = false, photo = false;
+  for (let i = 0; i < 12 && !(capital && photo); i++) {
+    if (etape.arret.includes("capital")) {
+      await cl.locator("#reponse").fill("beaucoup");
+      await cl.getByRole("button", { name: "Continuer" }).click();
+      await cl.getByText("Indiquez un montant").waitFor();
+      ok("réponse mal formée refusée, saisie conservée", (await cl.locator("#reponse").inputValue()) === "beaucoup");
+      await vue(cl, "client erreur");
+      await cl.locator("#reponse").fill("1000");
+      await suivant(cl, () => cl.getByRole("button", { name: "Continuer" }).click());
+      capital = true;
+    } else if (etape.arret.includes("Justificatif du siège")) {
+      await vue(cl, "client photo");
+      await cl.getByLabel("Prendre une photo", { exact: true }).setInputFiles(C("A-energie.ombre.jpg"));
+      await cl.getByRole("heading", { name: /C'est bien reçu|C'est bon/ }).waitFor({ timeout: 60000 });
+      ok("photo déposée depuis le téléphone", true);
+      await vue(cl, "client recu");
+      await suivant(cl, () => cl.getByRole("button", { name: /Continuer|Terminer/ }).click());
+      photo = true;
+    } else break;
+    etape = await parcourir(cl, REPONSES);
+    vues.push(...etape.vues);
+  }
+  ok("client : une question par écran, capital et document compris", capital && photo && vues.length >= 3, vues.join(" / ") + " puis " + etape.arret);
+  // Le client s'arrête ici : ce qu'il a répondu est gardé, et rien n'est annoncé comme fini.
+  await cl.getByText("Enregistré").first().waitFor();
+  await cl.goto(lien);
   t = await T(cl);
-  ok("réponses partielles acceptées", t.includes("Réponse reçue") && /Il nous manque \d+ éléments/.test(t), t);
+  ok("réponses partielles acceptées, reprise au bon endroit", /Il reste \d+ éléments?/.test(t) && t.includes("est gardé") && !/Votre part est terminée/.test(t), t);
   ok("réponses non réaffichées", !(await cl.content()).includes("Jaurès"));
-  await vue(cl, "client a repondu");
+  await vue(cl, "client reprend");
+  // Depuis la liste, il répond dans l'ordre qu'il veut.
+  for (const x of [/Les apports/, /choisi une banque/]) {
+    await suivant(cl, () => cl.locator("main").getByRole("button", { name: x }).click());
+    await parcourir(cl, REPONSES);
+    await cl.getByText("Enregistré").first().waitFor();
+    await cl.goto(lien);
+  }
 
   // 4. Les doutes remontent à l'équipe
-  await eq.goto(BASE + "/equipe/dossiers/" + id);
+  await eq.goto(D);
   await lu(eq);
   t = await T(eq);
   await vue(eq, "equipe doutes");
-  ok(
-    "contradiction : adresse déclarée ≠ pièce",
-    /contradiction/.test(t) && t.includes("Adresse du siège") && t.includes("Jaurès") && t.includes("Tilleuls"),
-    t,
-  );
-  ok("« ne sait pas » remonte", t.includes("Incertain"));
-  ok("question libre à lire", t.includes("Banque du Rhône") && t.includes("À lire"));
-  ok(
-    "justificatif trop ancien : remplacement proposé avec son motif",
-    /3 mois/.test(await form.innerText()),
-    await form.innerText(),
-  );
+  ok("contradiction en tête du dossier : une seule chose à faire", /adresse/i.test(await eq.locator("[aria-label=Maintenant]").innerText()), t);
+  await eq.locator("[aria-label=Maintenant] a.btn").click();
+  await eq.waitForURL(/comparaison/);
+  t = await T(eq);
+  ok("contradiction : adresse déclarée ≠ pièce", t.includes("Jaurès") && t.includes("Tilleuls") && t.includes("Les deux sont exactes"), t);
+  await eq.waitForTimeout(1200);
+  await vue(eq, "equipe comparaison");
+  await eq.goto(D + "/informations");
+  t = await T(eq);
+  ok("« ne sait pas » remonte", t.includes("Incertain"), t);
+  ok("question libre à lire", t.includes("Banque du Rhône") && /réponses? à lire/.test(t), t);
+  await vue(eq, "equipe informations");
+  await eq.goto(D + "/demande");
+  t = await T(eq);
+  ok("justificatif trop ancien : remplacement proposé avec son motif", /3 mois/.test(t), t);
+  await eq.goto(D + "/demandes");
+  t = await T(eq);
   ok("justificatif refusé : dit clairement dans la demande faite", t.includes("Ne convient pas, à redemander"), t);
-  ok("document rattaché à la demande", t.includes("Déposé par le client"));
+  await vue(eq, "equipe demandes");
+  await eq.goto(D + "/documents");
+  ok("document rattaché à la demande", /par le client|Camille/i.test(await T(eq)), await T(eq));
+  await vue(eq, "equipe documents");
 
   // Un mauvais type choisi à la main est signalé, et se corrige d'un geste.
-  const fiche = eq.locator("main");
-  await eq.locator("#documents").getByRole("link", { name: "Justificatif de domicile", exact: true }).click();
+  await eq.locator("main").getByRole("link", { name: /Justificatif de domicile/ }).first().click();
   await eq.waitForURL(/documents\//);
+  await eq.getByRole("link", { name: "Le redemander" }).waitFor();
   t = await T(eq);
-  ok("document refusé : dit quoi faire", /À faire maintenant\s+Ce document ne convient pas/.test(t), t);
-  ok("document : rappelle ce qui était demandé", /Ce qui était demandé\s+Justificatif du siège/.test(t), t);
-  ok("le type retenu est affiché", (await fiche.getByRole("combobox").inputValue()) === "justificatif_domicile");
-  await fiche.getByRole("combobox").selectOption("statuts");
-  await eq.getByText("Vérifiez le type de ce document").waitFor({ timeout: 60000 });
+  ok("document refusé : dit quoi faire", /3 mois/.test(t) && t.includes("Il convient quand même"), t);
+  ok("le fichier s'ouvre à côté, dans un nouvel onglet", (await eq.getByRole("link", { name: "Ouvrir le fichier" }).getAttribute("target")) === "_blank");
+  await eq.waitForTimeout(1500);
+  await vue(eq, "equipe document");
+  await eq.getByText("Ce fichier", { exact: true }).click();
+  ok("document : rappelle ce qui était demandé", /en réponse à : Justificatif du siège/.test(await T(eq)), await T(eq));
+  await eq.getByRole("button", { name: "Changer le type, ou l'écarter" }).click();
+  ok(
+    "le type retenu est affiché",
+    (await eq.locator("button[aria-pressed=true]").first().innerText()).includes("Justificatif de domicile"),
+  );
+  await eq.getByRole("group", { name: "Type du document" }).getByRole("button", { name: "Projet de statuts" }).or(eq.getByRole("group", { name: "Type du document" }).getByRole("button", { name: /^Statuts/ })).first().click();
+  const bien = eq.getByRole("button", { name: "C'est bien : Justificatif de domicile" });
+  await bien.waitFor({ timeout: 60000 });
   await vue(eq, "equipe mauvais type");
-  await fiche.getByRole("button", { name: "C'est bien : Justificatif de domicile" }).click();
-  await eq.getByText("Ce document ne convient pas").waitFor({ timeout: 60000 });
+  await bien.click();
+  await eq.getByRole("link", { name: "Le redemander" }).waitFor({ timeout: 60000 });
   ok("mauvais type signalé puis corrigé", true);
-  await fiche.getByRole("button", { name: "Écarter ce document" }).click();
-  await eq.getByText("Document écarté").waitFor();
+  await eq.getByRole("button", { name: "Ce n'est pas le bon document" }).click();
+  await eq.getByRole("button", { name: "Écarter ce document" }).click();
+  // Tant que la page est ouverte sur le choix du type, le bouton devient « Reprendre ».
+  await eq.getByRole("button", { name: "Reprendre ce document" }).waitFor();
+  await eq.reload();
   t = await T(eq);
-  ok("document écarté : plus aucune question", !/Contrôles réalisés|J'ai vérifié/.test(t), t);
-  await fiche.getByRole("button", { name: "Le reprendre" }).click();
-  await eq.getByText("Ce document ne convient pas").waitFor();
+  ok("document écarté : plus aucune question", t.includes("Document écarté") && !/Il convient quand même|Le redemander/.test(t), t);
+  await eq.getByRole("button", { name: "Reprendre ce document" }).click();
+  await eq.getByRole("link", { name: "Le redemander" }).waitFor();
   await eq.goto(BASE + "/equipe?action=trancher&a=moi");
-  ok("contradiction en tête de file", (await T(eq)).includes(nom));
-  await cab.goto(BASE + "/cabinet");
+  ok("contradiction en tête de file", /Atelier Boréal|Camille Durantin/.test(await T(eq)), await T(eq));
+  await cab.goto(BASE + "/cabinet/formalites");
   t = await T(cab);
   ok("cabinet : seulement ses 4 éléments", t.includes("À vous : 4 éléments") && !/contradiction/i.test(t), t);
   await vue(cab, "cabinet liste");
+  await cab.goto(BASE + "/cabinet");
+  await vue(cab, "cabinet accueil");
   await cab.goto(BASE + "/cabinet/dossiers/" + id);
   t = await T(cab);
-  ok(
-    "cabinet : aucun doute affiché, questions du cabinet seulement",
-    !/Jaurès|contradiction|Incertain/.test(t) && /TVA/.test(t) && !/banque/.test(t),
-    t,
-  );
-  const ca = (x) => cab.locator("li").filter({ hasText: x }).last();
-  await ca("premier exercice").locator("input[type=date]").fill("2027-12-31");
-  await ca("régime fiscal").locator("select").selectOption("Impôt sur les sociétés");
-  await ca("régime de TVA").locator("select").selectOption("Réel simplifié");
-  await ca("rémunéré").locator("select").selectOption("Non");
-  await vue(cab, "cabinet repond");
-  await cab.getByRole("button", { name: "Envoyer mes réponses" }).click();
-  await cab.getByText("Légalgo s'en occupe").or(cab.getByText("Chez votre client")).first().waitFor();
-  ok("cabinet : plus rien à faire", !/À vous/.test(await T(cab)));
+  ok("cabinet : aucun doute affiché", !/Jaurès|contradiction|Incertain/.test(t) && t.includes("Nous avons besoin de vous"), t);
+  await vue(cab, "cabinet dossier a vous");
+  await cab.getByRole("link", { name: "Répondre maintenant" }).click();
+  await cab.getByRole("button", { name: "Commencer" }).waitFor();
+  const cabBrut = await cab.locator("main").textContent();
+  await vue(cab, "cabinet commence");
+  await cab.getByRole("button", { name: "Commencer" }).click();
+  await cab.locator("form #question").waitFor();
+  const fin = await parcourir(cab, [
+    ["premier exercice", "2027-12-31"],
+    ["régime fiscal", "Impôt sur les sociétés"],
+    ["TVA", "Réel simplifié"],
+    ["rémunéré", "Non"],
+  ]);
+  ok("questions du cabinet seulement", fin.vues.length === 4 && !/banque/.test(cabBrut + fin.vues), fin.vues.join(" / ") + fin.arret);
+  await cab.getByRole("heading", { name: "Vos réponses sont envoyées" }).waitFor();
+  await vue(cab, "cabinet a repondu");
+  await cab.getByRole("link", { name: "Revenir au dossier" }).last().click();
+  await cab.getByText("En ce moment").waitFor();
+  ok("cabinet : plus rien à faire", /n'avez rien à faire/.test(await T(cab)) && !/À vous :/.test(await T(cab)), await T(cab));
 
   // 5. L'équipe tranche et redemande une fois
-  await eq.goto(BASE + "/equipe/dossiers/" + id);
+  await eq.goto(D + "/informations");
   await eq.getByRole("button", { name: /Modifier : À quelle adresse/ }).click();
   const adr = eq.locator("#info-siege_adresse");
   await adr.fill("12 rue des Tilleuls, 69003 Lyon");
@@ -285,63 +386,79 @@ let courante;
   await eq.getByRole("button", { name: /Modifier : Qu'apportez-vous/ }).click();
   await eq.locator("#info-apports").selectOption({ index: 1 });
   await eq.getByRole("button", { name: "Enregistrer" }).click();
-  await eq.getByText("Ne sait pas").first().waitFor({ state: "detached" });
+  await eq.locator("#info-apports").waitFor({ state: "detached" });
   t = await T(eq);
-  ok("contradiction et incertitude levées", !/contradiction/.test(t) && !/Incertain|À lire/.test(t), t);
-  await form.getByRole("button", { name: /^Valider/ }).click();
-  await form.getByText("Demande validée").waitFor();
-  ok("lien encore valable : pas de nouveau lien", (await form.getByLabel("Lien à transmettre").count()) === 0);
+  ok("incertitudes levées", !/Incertain|à lire/.test(t), t);
+  await eq.goto(D);
+  t = await T(eq);
+  ok("contradiction levée", !/adresse du siège|arrêté/i.test(t) && /reste.* à demander/.test(t), t);
+  await eq.goto(D + "/demande");
+  const pere = eq.getByRole("button", { name: /^Demander : .*père du président/ });
+  if (!(await pere.isVisible())) await eq.locator("main > details > summary").click().catch(() => {});
+  if (await pere.isVisible()) await pere.click();
+  await vue(eq, "equipe redemande");
+  await eq.getByRole("button", { name: /^Valider/ }).click();
+  await eq.getByRole("heading", { name: "Envoyez ce message à Camille" }).waitFor();
+  t = await T(eq);
+  ok("lien encore valable : pas de nouveau lien", !/portail\//.test(t), t);
   ok(
     "l'équipe sait que le client garde le même lien, avec un message à copier",
-    (await form.innerText()).includes("Il garde le même lien") &&
-      (await form.getByRole("button", { name: "Copier ce message" }).count()) === 1,
-    await form.innerText(),
+    t.includes("Il garde le même lien") && (await eq.getByRole("button", { name: "Copier ce message" }).count()) === 1,
+    t,
   );
-  await vue(eq, "equipe redemande");
+  await vue(eq, "equipe meme lien");
 
   // 6. Le client complète avec le même lien
   await cl.goto(lien);
   t = await T(cl);
-  ok("client : sait que son document est à remplacer", t.includes("Le document déjà reçu ne convient pas"), t);
-  ok("client : seul ce qui manque est ouvert", /Justificatif du siège/.test(t) && /père du président/.test(t), t);
-  await cl
-    .locator("li")
-    .filter({ hasText: "Justificatif du siège" })
-    .locator("input[type=file]")
-    .setInputFiles(F("facture-recente.pdf"));
-  await cl.getByText("C'est bon").waitFor({ timeout: 60000 });
-  ok("justificatif récent accepté automatiquement", true);
-  for (const [q, v] of [
+  ok("client : sait que son document est à remplacer", /À remplacer/.test(t), t);
+  ok("client : ce qui manque est ouvert", /[Jj]ustificatif du siège/.test(t) && /père du président/.test(t), t);
+  await vue(cl, "client deuxieme demande");
+  await cl.getByRole("button", { name: "Reprendre" }).click();
+  const RESTE = [
     ["père du président", "Paul Durantin"],
     ["mère du président", "Hélène Marchal"],
     ["verserez-vous", "1000"],
-  ])
-    if (await li(q).locator("input:not([type=checkbox])").count())
-      await li(q).locator("input:not([type=checkbox])").fill(v);
-  for (const q of ["président de la société", "situation matrimoniale"])
-    if (await li(q).locator("select").count()) await li(q).locator("select").selectOption({ index: 1 });
-  await cl.getByRole("button", { name: "Envoyer mes réponses" }).click();
-  await cl.getByText("tout reçu").waitFor();
-  ok("client : tout est reçu", true);
+    ["président de la société", 0],
+    ["situation matrimoniale", 0],
+  ];
+  for (let i = 0, depose = false; i < 6; i++) {
+    await cl.waitForTimeout(150);
+    etape = await parcourir(cl, RESTE);
+    if (depose || !etape.arret.includes("Justificatif du siège")) break;
+    ok("client : le motif du refus est dit", (await T(cl)).includes("ne convient pas"), await T(cl));
+    await vue(cl, "client remplace");
+    await cl.getByLabel("Choisir un fichier", { exact: true }).and(cl.locator("input")).setInputFiles(F("facture-recente.pdf"));
+    await cl.getByRole("heading", { name: "C'est bon, il convient" }).waitFor({ timeout: 60000 });
+    ok("justificatif récent accepté automatiquement", true);
+    await vue(cl, "client accepte");
+    await suivant(cl, () => cl.getByRole("button", { name: /Continuer|Terminer/ }).click());
+    depose = true;
+  }
+  await cl.getByRole("heading", { name: "Votre part est terminée" }).waitFor();
+  t = await T(cl);
+  ok("client : sa part est finie, la formalité continue", t.includes("La formalité, elle, continue") && t.includes("Légalgo s'en occupe"), t);
   await vue(cl, "client termine");
+  await cl.goto(lien);
+  ok("client : retrouve la même fin en rouvrant son lien", (await T(cl)).includes("Votre part est terminée"), await T(cl));
 
   // 7. Le dossier avance
-  await eq.goto(BASE + "/equipe/dossiers/" + id);
+  await eq.goto(D);
   await lu(eq);
-  ok("une question à trancher par l'équipe", /1 question à trancher/.test(await T(eq)));
-  await eq.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
-  await eq
-    .locator("main li")
-    .filter({ hasText: "L'activité est-elle réglementée" })
-    .last()
-    .getByRole("button", { name: "Non" })
-    .click();
-  await eq.getByText("1 question à trancher").waitFor({ state: "detached" });
+  t = await T(eq);
+  ok("une question à trancher par l'équipe", /L'activité est-elle réglementée/.test(t) && t.includes("Votre réponse dit si"), t);
+  await vue(eq, "equipe question");
+  await eq.locator("[aria-label=Maintenant] a.btn").click();
+  await eq.waitForURL(/informations/);
+  const reglementee = eq.locator("main li").filter({ hasText: "L'activité est-elle réglementée" }).last();
+  if (!(await reglementee.isVisible())) await eq.evaluate(() => document.querySelectorAll("main details").forEach((d) => (d.open = true)));
+  await reglementee.getByRole("button", { name: "Non", exact: true }).click();
+  await eq.waitForTimeout(800);
+  await eq.goto(D);
   t = await T(eq);
   ok(
     "étape suivante : audit et rédaction",
-    /Audit et rédaction/.test(await eq.locator("[aria-current=step]").innerText()) &&
-      /À préparer : projet de statuts/i.test(t),
+    /Étape 2 sur 7/i.test(await eq.locator("main").textContent()) && /projet de statuts/i.test(t),
     t,
   );
   await vue(eq, "equipe etape suivante");
@@ -351,10 +468,13 @@ let courante;
   ok("lien modifié refusé", (await T(intrus)).includes("Lien non valable"));
   await intrus.goto(BASE + "/portail/abc");
   ok("lien absurde refusé", (await T(intrus)).includes("Lien non valable"));
-  const choixCab = cab.getByRole("radio", { name: "Légalgo passe par nous" });
-  await cab.goto(BASE + "/cabinet/dossiers/" + id);
-  await choixCab.click();
-  await cab.waitForFunction(() => document.querySelectorAll("input[name=contact]")[1].checked);
+  const choisir = async (label, phrase) => {
+    await cab.goto(BASE + "/cabinet/dossiers/" + id);
+    await cab.getByRole("button", { name: "Changer" }).click();
+    await cab.getByRole("radio", { name: label }).click();
+    await cab.getByText(phrase).waitFor();
+  };
+  await choisir("Légalgo passe par nous", "Légalgo passe par votre cabinet.");
   await intrus.goto(lien);
   ok(
     "autorisation retirée par le cabinet : lien suspendu",
@@ -362,27 +482,33 @@ let courante;
     await T(intrus),
   );
   await vue(intrus, "client suspendu");
-  await eq.reload();
+  await eq.goto(D + "/demandes");
+  ok("équipe : contact direct impossible", (await T(eq)).includes("Le cabinet demande que Légalgo passe par lui"), await T(eq));
+  await eq.goto(D + "/demande");
   t = await T(eq);
   ok(
-    "équipe : contact direct impossible",
-    t.includes("Le cabinet demande que Légalgo passe par lui") && !/au client|pour le client/i.test(await form.innerText()),
+    "équipe : tout passe par le cabinet",
+    t.includes("tout passe par lui") && (await eq.getByRole("region", { name: nom }).count()) === 0,
     t.slice(0, 1500),
   );
-  await cab.getByRole("radio", { name: "Légalgo le contacte directement" }).click();
-  await cab.waitForFunction(() => document.querySelectorAll("input[name=contact]")[0].checked);
+  await vue(eq, "equipe sans contact");
+  await choisir("Légalgo le contacte directement", "directement à " + nom);
   await intrus.goto(lien);
-  ok("autorisation rétablie : lien rouvert", (await T(intrus)).includes("Atelier Boréal"));
-  await eq.reload();
+  ok("autorisation rétablie : lien rouvert", (await intrus.locator("body").textContent()).includes("Atelier Boréal"), await T(intrus));
+  await eq.goto(D + "/demandes");
   await eq.getByText("Il a perdu son lien ?").last().click();
   await eq.getByRole("button", { name: "Créer un nouveau lien" }).click();
   const neuf = eq.getByLabel("Lien à transmettre");
   await neuf.waitFor();
+  const lien2 = await neuf.inputValue();
+  await vue(eq, "equipe nouveau lien");
   await intrus.goto(lien);
   ok("nouveau lien : ancien coupé", (await T(intrus)).includes("Lien non valable"));
-  await intrus.goto(await neuf.inputValue());
-  ok("nouveau lien valable", (await T(intrus)).includes("Atelier Boréal"));
-  await eq.getByRole("button", { name: "Désactiver" }).click();
+  await intrus.goto(lien2);
+  ok("nouveau lien valable", (await intrus.locator("body").textContent()).includes("Atelier Boréal"));
+  await eq.reload();
+  await eq.getByText("Il a perdu son lien ?").last().click();
+  await eq.getByRole("button", { name: "Désactiver le lien" }).click();
   await eq.getByText("Aucun lien valable").waitFor();
   await intrus.reload();
   ok("lien désactivé", (await T(intrus)).includes("Lien non valable"));
@@ -405,8 +531,8 @@ let courante;
     "Lien sécurisé créé",
     "Le client a ouvert son lien",
     "déposé par le client, en réponse à « Justificatif du siège »",
-    "renseignées par le client",
-    "renseignées par le cabinet",
+    "renseignée par le client",
+    "renseignée par le cabinet",
     "demande que Légalgo passe par lui",
   ])
     ok("journal : " + x, t.includes(x), t.slice(-3500));

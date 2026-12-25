@@ -1,0 +1,92 @@
+.entete {
+  padding: 22px 56px 0;
+  background: var(--surface);
+  box-shadow: 0 1px 0 var(--trait);
+}
+.haut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.haut > div:nth-child(2) {
+  flex: 1;
+}
+.haut h1 {
+  font-size: 27px;
+  line-height: 1.25;
+}
+.haut p {
+  color: var(--doux);
+  font-size: 15px;
+}
+.retour {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  margin-left: -12px;
+}
+.suivi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  color: var(--doux);
+  font-size: 14.5px;
+}
+.suivi label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.entete nav {
+  position: relative;
+  display: flex;
+  gap: 30px;
+  margin-top: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-weight: 580;
+  color: var(--doux);
+}
+.entete nav a {
+  flex: none;
+  padding: 10px 0 13px;
+  border-bottom: 3px solid transparent;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+.entete nav a[aria-current] {
+  color: var(--texte);
+  border-color: var(--foret);
+  font-weight: 680;
+}
+@media (max-width: 1100px) {
+  .entete {
+    padding-inline: 32px;
+  }
+}
+@media (max-width: 700px) {
+  .entete {
+    padding: 14px 18px 0;
+  }
+  .haut h1 {
+    font-size: 23px;
+  }
+  .entete nav {
+    gap: 18px;
+    margin-inline: -18px;
+    padding-inline: 18px;
+  }
+  /* L'avatar suffit : un appui ouvre la liste des membres. */
+  .suivi label select {
+    position: absolute;
+    inset: -5px;
+    width: 44px;
+    height: 44px;
+    opacity: 0;
+  }
+}

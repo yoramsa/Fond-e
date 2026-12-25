@@ -1,0 +1,88 @@
+.choix {
+  display: grid;
+  gap: 10px;
+}
+.option {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-height: 66px;
+  padding: 10px 18px;
+  border-radius: 17px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--trait);
+  font-size: 17px;
+  font-weight: 570;
+  line-height: 1.3;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.16s var(--elan);
+}
+.option:active {
+  transform: scale(0.985);
+}
+.option input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.option > svg {
+  color: var(--mousse);
+}
+.option .coche {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--foret);
+  color: var(--accent);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity 0.18s,
+    transform 0.28s var(--elan);
+}
+.option:has(:checked) {
+  background: var(--tendre);
+  box-shadow:
+    inset 0 0 0 2.5px var(--foret),
+    0 12px 24px -14px #183d3480;
+}
+.option:has(:checked) .coche {
+  opacity: 1;
+  transform: none;
+}
+.option:has(:focus-visible) {
+  outline: 3px solid var(--mousse);
+  outline-offset: 3px;
+}
+.montant {
+  position: relative;
+  display: block;
+}
+.montant::after {
+  content: "€";
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--doux);
+  font-weight: 600;
+  font-size: 18px;
+}
+.montant input {
+  padding-right: 46px;
+}
+@media (hover: hover) {
+  .option:hover:not(:has(:checked)) {
+    box-shadow: inset 0 0 0 1.5px var(--mousse);
+  }
+}

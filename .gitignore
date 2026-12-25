@@ -10,3 +10,6 @@ npm-debug.log*
 # Base locale des essais
 /supabase/.temp/
 /supabase/.branches/
+
+# Afficheur de PDF, recopié à chaque compilation
+/public/visionneuse/

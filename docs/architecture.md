@@ -13,6 +13,16 @@ Parcours d'un document : le navigateur l'envoie au stockage privé, une action l
 la page demande la lecture, la route de lecture vérifie les droits, réserve la lecture en base
 puis lit après avoir répondu. Si la demande se perd, la fiche la refait à l'ouverture.
 
+## Écrans
+
+- `(listes)` : pages de liste, avec leur écran de chargement. Les fiches restent en dehors : un écran de
+  chargement au-dessus d'elles ferait répondre 200 au lieu de 404 pour le dossier d'un autre cabinet.
+- `(plein)` : tâches en plein écran, sans menu (vérifier, comparer, préparer une demande, répondre).
+- Le client et le cabinet répondent avec le même parcours, `src/components/demande`.
+- `src/components/visionneuse` affiche les fichiers dans le navigateur. L'afficheur PDF est copié dans
+  `public/visionneuse` à la construction (`scripts/copier-visionneuse.ts`), il n'est pas dans le dépôt.
+- La supervision cherche dans la table `dossiers` : la file de travail de l'équipe ne lui montre pas tout.
+
 ESLint refuse tout import qui franchirait ces frontières.
 
 ## Contrôles automatiques

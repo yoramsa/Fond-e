@@ -1,0 +1,226 @@
+/* Contenu d'un dossier : sections sobres, une ligne par élément. */
+.page {
+  animation: monter 0.32s var(--elan) backwards;
+  padding: 34px 56px 60px;
+  max-width: 1180px;
+  display: grid;
+  gap: 40px;
+}
+.section > h2 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 14px;
+}
+.section > h2 small {
+  font: 500 15.5px var(--courant);
+  letter-spacing: 0;
+  color: var(--doux);
+}
+.carte {
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--o2);
+  padding: 4px 26px;
+}
+.carte > li + li,
+.carte > div + div {
+  border-top: 1px solid var(--trait);
+}
+
+.docRow {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1.5fr) minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  min-height: 78px;
+  padding: 12px 0;
+  animation: monter 0.35s var(--elan) both;
+}
+.icone {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--tendre);
+  color: var(--foret);
+}
+.docRow b,
+.docRow small,
+.ligne b,
+.ligne small {
+  display: block;
+}
+.docRow small,
+.ligne small {
+  color: var(--doux);
+  font-size: 14.5px;
+}
+.docRow a b {
+  line-height: 1.35;
+}
+@media (hover: hover) {
+  .docRow a:hover b {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+.etat {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--doux);
+  font-size: 15px;
+}
+.etat svg {
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+}
+.bon svg {
+  color: #4c8a3a;
+}
+.alerte {
+  color: var(--ambre);
+  font-weight: 600;
+}
+.mauvais {
+  color: var(--rouge);
+  font-weight: 600;
+}
+.lecture {
+  color: var(--foret);
+  font-weight: 600;
+}
+.lecture svg {
+  animation: paraitre 0.9s ease-in-out infinite alternate;
+}
+
+.ligne {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 20px;
+  align-items: center;
+  min-height: 62px;
+  padding: 11px 0;
+}
+.ligne p {
+  color: var(--doux);
+  font-size: 15px;
+}
+.ligne form {
+  grid-column: 1 / 3;
+  display: grid;
+  gap: 12px;
+  padding: 8px 0 10px;
+  animation: monter 0.3s var(--elan) both;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+}
+.valeurs {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.valeurs div {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 15px;
+}
+.valeurs dt {
+  color: var(--doux);
+}
+.valeurs dd {
+  font-weight: 570;
+}
+
+.groupe {
+  border-top: 1px solid var(--trait);
+}
+.groupe:last-child {
+  border-bottom: 1px solid var(--trait);
+}
+.groupe > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  list-style: none;
+  font-weight: 620;
+}
+.groupe > summary::-webkit-details-marker {
+  display: none;
+}
+.groupe > summary span {
+  margin-left: auto;
+  color: var(--doux);
+  font-weight: 500;
+  font-size: 15px;
+}
+.groupe > summary > svg:last-child {
+  width: 18px;
+  height: 18px;
+  color: var(--doux);
+  transition: transform 0.25s var(--elan);
+}
+.groupe[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.groupe > p {
+  color: var(--doux);
+  margin-bottom: 8px;
+}
+.groupe > ul {
+  padding-bottom: 14px;
+}
+.fiche {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 20px 32px;
+}
+.fiche dt {
+  color: var(--doux);
+  font-size: 14.5px;
+}
+.fiche dd {
+  font-weight: 600;
+}
+@media (max-width: 1100px) {
+  .page {
+    padding-inline: 32px;
+  }
+}
+@media (max-width: 700px) {
+  .page {
+    padding: 22px 18px 40px;
+    gap: 34px;
+  }
+  .carte {
+    padding: 2px 18px;
+  }
+  .docRow {
+    grid-template-columns: 42px minmax(0, 1fr);
+    gap: 8px 12px;
+    padding: 14px 0;
+  }
+  .docRow > :nth-child(n + 3) {
+    grid-column: 2;
+  }
+  .ligne {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ligne form {
+    grid-column: 1;
+  }
+  .valeurs div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

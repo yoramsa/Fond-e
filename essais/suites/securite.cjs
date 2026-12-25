@@ -2,7 +2,7 @@
 const fs = require("fs");
 const { chromium } = require("playwright");
 const { createClient } = require("@supabase/supabase-js");
-const { BASE, url, key, pw, CLE, DIR, piece, navigateur } = require("../outils.cjs");
+const { BASE, url, key, pw, CLE, DIR, piece, navigateur, preparer } = require("../outils.cjs");
 let bad = 0,
   n = 0;
 const ok = (l, p, x) => {
@@ -193,13 +193,12 @@ const T = [
   // reprise d'une lecture jamais demandée : la page est fermée entre l'envoi et la lecture
   await p.route("**/api/lecture", (r) => r.abort());
   await p.goto(BASE + "/cabinet/dossiers/nouveau");
-  await p.selectOption("#formality_type", "creation_sasu");
-  await p.fill("#client_full_name", "Reprise lecture");
-  await p.fill("#client_email", "a@exemple.fr");
-  await p.locator("input[name=contact][value=non]").check();
-  await p.locator("input[type=file]").setInputFiles(piece("A-depot.natif.pdf"));
-  await p.getByRole("button", { name: "Confier la formalité" }).click();
+  // Les documents du cabinet sont rangés sous un volet : on l'ouvre pour les regarder.
+  const deplier = () => p.locator("#documents details").first().evaluate((d) => (d.open = true));
+  await preparer(p, { nom: "Reprise lecture", contact: "non", fichiers: piece("A-depot.natif.pdf") });
+  await p.getByRole("button", { name: "Confier à Légalgo" }).click();
   await p.waitForURL(/dossiers\/[0-9a-f-]{36}$/);
+  await deplier();
   await p.getByText("A-depot.natif.pdf").waitFor();
   ok("demande perdue : document conservé", true);
   const ce = await b.newContext({ locale: "fr-FR" });
@@ -210,7 +209,7 @@ const T = [
   await pe.fill("#password", pw);
   await pe.click("button[type=submit]");
   await pe.waitForURL("**/equipe");
-  await pe.goto(p.url().replace("/cabinet/", "/equipe/"));
+  await pe.goto(p.url().replace("/cabinet/", "/equipe/") + "/documents");
   await pe.getByText("Pas encore lu").waitFor();
   ok("équipe : « Pas encore lu »", true);
   ok("et bouton « Lire ce document »", await pe.getByRole("button", { name: "Lire ce document" }).isVisible());
@@ -224,13 +223,10 @@ const T = [
   }
   await p.route("**/api/lecture", (r) => r.abort());
   await p.goto(BASE + "/cabinet/dossiers/nouveau");
-  await p.selectOption("#formality_type", "creation_sasu");
-  await p.fill("#client_full_name", "Reprise lecture 2");
-  await p.fill("#client_email", "a@exemple.fr");
-  await p.locator("input[name=contact][value=non]").check();
-  await p.locator("input[type=file]").setInputFiles(piece("A-depot.natif.pdf"));
-  await p.getByRole("button", { name: "Confier la formalité" }).click();
+  await preparer(p, { nom: "Reprise lecture 2", contact: "non", fichiers: piece("A-depot.natif.pdf") });
+  await p.getByRole("button", { name: "Confier à Légalgo" }).click();
   await p.waitForURL(/dossiers\/[0-9a-f-]{36}$/);
+  await deplier();
   await p.getByText("A-depot.natif.pdf").waitFor();
   await p.waitForTimeout(1500);
   await p.unroute("**/api/lecture");
@@ -239,9 +235,11 @@ const T = [
     if (r.url().endsWith("/api/lecture")) k++;
   });
   await p.reload();
+  await deplier();
   await p.getByText("Attestation de dépôt des fonds").first().waitFor({ timeout: 120000 });
   ok("à la réouverture, la lecture reprend seule, une fois", k === 1, k);
   const lire = (f) => fs.readFileSync(piece(f));
+  await p.getByText("Ajouter un document").click();
   await p.locator("input[type=file]").setInputFiles([
     { name: "photo-sans-type.heic", mimeType: "", buffer: lire("cni.heic") },
     { name: "type-trompeur.pdf", mimeType: "text/html", buffer: lire("A-statuts.natif.pdf") },
@@ -274,7 +272,7 @@ const T = [
   for (const x of ["/cabinet", "/cabinet/dossiers/nouveau", u]) await p.goto(x.startsWith("http") ? x : BASE + x);
   const [pop] = await Promise.all([
     ctx.waitForEvent("page"),
-    p.getByRole("link", { name: "A-depot.natif.pdf" }).click(),
+    deplier().then(() => p.getByRole("link", { name: /^A-depot.natif.pdf/ }).click()),
   ]).catch(() => [null]);
   ok("ouverture du fichier dans un onglet", !!pop);
   const h = (await p.goto(BASE + "/cabinet")).headers();

@@ -1,0 +1,144 @@
+.visionneuse {
+  position: relative;
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  min-height: 0;
+  background: #1d2d28;
+  color: #fff;
+}
+/* Une seule page : pas de colonne de vignettes. */
+.seule {
+  grid-template-columns: minmax(0, 1fr);
+}
+.seule .pages {
+  display: none;
+}
+.pages {
+  padding: 16px 14px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: #15221e;
+}
+.vignette {
+  width: 76px;
+  min-height: 104px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff14;
+  opacity: 0.6;
+  transition:
+    opacity 0.2s,
+    box-shadow 0.2s;
+}
+.vignette[aria-current],
+.vignette:hover {
+  opacity: 1;
+}
+.vignette[aria-current] {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.zone {
+  overflow: auto;
+  display: grid;
+  padding: 24px 24px 100px;
+  overscroll-behavior: contain;
+  outline-offset: -4px;
+}
+.papier {
+  margin: 0 auto;
+  align-self: start;
+  box-shadow: 0 30px 80px #0009;
+  animation: monter 0.35s var(--elan) both;
+}
+.message {
+  place-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+  color: #cddfd4;
+}
+.message b {
+  color: #fff;
+}
+.message > svg {
+  width: 40px;
+  height: 40px;
+}
+.outils {
+  position: absolute;
+  z-index: 2;
+  bottom: 22px;
+  left: calc(50% + 52px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  padding: 6px;
+  border-radius: 18px;
+  background: #0d1814f2;
+  box-shadow: 0 14px 34px #0008;
+  font-weight: 600;
+  font-size: 15px;
+}
+.seule .outils {
+  left: 50%;
+}
+.outils button {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  transition: background-color 0.15s;
+}
+.outils button:hover:not(:disabled) {
+  background: #ffffff1f;
+}
+.outils button:disabled {
+  opacity: 0.35;
+}
+.outils hr {
+  width: 1px;
+  height: 24px;
+  margin: 0 3px;
+  border: 0;
+  background: #3b514a;
+}
+.numero {
+  padding: 0 6px;
+  min-width: 52px;
+  text-align: center;
+  white-space: nowrap;
+}
+.plein {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+@media (max-width: 700px) {
+  .visionneuse {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pages,
+  .outils .large {
+    display: none;
+  }
+  .zone {
+    padding: 0 0 40px;
+  }
+  .plein .zone {
+    padding-bottom: 90px;
+  }
+  .papier {
+    box-shadow: none;
+  }
+  .visionneuse .outils {
+    left: auto;
+    right: 12px;
+    bottom: 34px;
+    transform: none;
+  }
+}

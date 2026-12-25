@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { DocumentActionResult } from "./actions";
 
@@ -11,6 +11,17 @@ export function useAction() {
   const [actualise, actualiser] = useTransition();
   const pending = enCours || actualise;
   const [error, setError] = useState<string | null>(null);
+
+  const suite = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (pending) return;
+    suite.current?.();
+    suite.current = null;
+  }, [pending]);
+  /** Ferme une saisie quand la page montre la nouvelle valeur, pas avant : l'ancienne ne réapparaît jamais. */
+  const ensuite = (fermer: () => void) => {
+    suite.current = fermer;
+  };
 
   async function run(action: () => Promise<DocumentActionResult>): Promise<boolean> {
     if (pending) return false;
@@ -29,5 +40,5 @@ export function useAction() {
     }
   }
 
-  return { run, pending, error };
+  return { run, ensuite, pending, error };
 }

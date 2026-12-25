@@ -1,0 +1,15 @@
+.attente {
+  padding: 38px max(20px, 4vw);
+  /* Une page qui répond vite ne clignote pas. */
+  animation: paraitre 0.25s ease-out 0.12s both;
+}
+.titre {
+  height: 44px;
+  width: min(420px, 70%);
+  margin-bottom: 30px;
+}
+.ligne {
+  height: 66px;
+  border-radius: 16px;
+  margin-top: 12px;
+}

@@ -1,65 +1,89 @@
 .zone {
-  border: 1px dashed #b9c9bf;
-  border-radius: var(--radius-sm);
-  padding: 16px;
-  text-align: center;
-  font-size: 12.5px;
-  color: var(--color-text-muted);
-  background: var(--color-surface);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 2px dashed var(--trait-fort);
+  transition:
+    border-color 0.2s,
+    background-color 0.2s,
+    transform 0.25s var(--elan);
 }
-
-@media (hover: none) {
-  .dragHint {
-    display: none;
+.zone button {
+  width: 100%;
+  min-height: 150px;
+  padding: 24px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  border-radius: 20px;
+}
+.zone svg {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 4px;
+  color: var(--mousse);
+  transition: transform 0.3s var(--elan);
+}
+.zone small {
+  color: var(--doux);
+  font-size: 14.5px;
+}
+.survol {
+  border-color: var(--foret);
+  background: var(--tendre);
+  transform: scale(1.01);
+}
+.survol svg {
+  transform: translateY(-6px);
+}
+@media (hover: hover) {
+  .zone:hover {
+    border-color: var(--mousse);
   }
 }
-
-.list {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.liste {
+  display: grid;
   gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  margin-top: 14px;
 }
-
-.info {
-  min-width: 0;
+.liste li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 66px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--o1);
+  animation: monter 0.35s var(--elan) both;
 }
-
-.name {
-  font-size: 13.5px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.liste li > svg {
+  width: 24px;
+  height: 24px;
+  color: #4c8a3a;
 }
-
-.meta {
-  font-size: 12px;
-  color: var(--color-text-muted);
+.liste b,
+.liste small {
+  display: block;
 }
-
-.error {
-  font-size: 12px;
-  color: var(--color-danger);
+.liste small {
+  color: var(--doux);
+  font-size: 14.5px;
 }
-
-.compact {
-  display: flex;
+.echec > svg,
+.echec small {
+  color: var(--rouge) !important;
+}
+.retirer {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--doux);
+}
+.retirer svg {
+  width: 18px;
+  height: 18px;
 }

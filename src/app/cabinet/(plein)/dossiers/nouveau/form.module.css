@@ -1,0 +1,215 @@
+.vue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 520px;
+  min-height: 100dvh;
+}
+.gauche {
+  display: flex;
+  flex-direction: column;
+  padding: 32px 40px 40px;
+  background: var(--surface);
+}
+.gauche > * {
+  width: 100%;
+  max-width: 600px;
+  margin-inline: auto;
+}
+.haut {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  font-weight: 600;
+}
+.haut a,
+.haut button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.progres {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 20px;
+}
+.progres i {
+  position: relative;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #dde6df;
+}
+.progres i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--foret);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.45s var(--elan);
+}
+.progres .plein::after {
+  transform: none;
+}
+.ecran {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.avance {
+  animation: venir 0.38s var(--elan) both;
+}
+.recule {
+  animation: revenir 0.38s var(--elan) both;
+}
+.ecran h1 {
+  margin-top: auto;
+  padding-top: 40px;
+  outline: 0;
+}
+.chapeau {
+  margin-top: 14px;
+  color: var(--doux);
+  font-size: 18px;
+}
+.contenu {
+  margin: 28px 0;
+}
+.ligne {
+  margin-top: 16px;
+  padding: 14px 0 6px;
+  border-bottom: 2px solid #c6d3c9;
+  transition: border-color 0.2s;
+}
+.ligne:focus-within {
+  border-color: var(--foret);
+}
+.ligne label {
+  display: block;
+  color: var(--doux);
+  font-weight: 560;
+  font-size: 14.5px;
+}
+.ligne input,
+.ligne select {
+  width: 100%;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: none;
+  font: 450 27px/1.3 var(--titre);
+  letter-spacing: -0.01em;
+}
+.pied {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+.droite {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--foret);
+}
+.chemise {
+  position: relative;
+  width: 360px;
+  margin-top: 30px;
+  padding: 22px 26px 26px;
+  border-radius: 0 18px 18px 18px;
+  background: #e3ebe2;
+  color: var(--texte);
+  box-shadow: var(--o3);
+  animation: poser 0.7s var(--elan) both;
+}
+.chemise::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -24px;
+  width: 150px;
+  height: 26px;
+  border-radius: 12px 16px 0 0;
+  background: #e3ebe2;
+}
+.chemise > div {
+  min-height: 150px;
+  padding: 26px 24px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--o1);
+}
+.chemise h2 {
+  font-size: 31px;
+}
+.attente {
+  color: #7d9088;
+}
+.chemise dl {
+  margin-top: 18px;
+}
+.chemise dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-top: 1px solid var(--trait);
+  font-size: 15px;
+  animation: monter 0.35s var(--elan) both;
+}
+.chemise dt {
+  color: var(--doux);
+}
+.chemise dd {
+  font-weight: 600;
+  text-align: right;
+}
+@media (max-width: 1100px) {
+  .vue {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .droite {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .gauche {
+    padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
+  }
+  .progres {
+    margin-top: 8px;
+  }
+  .ecran h1 {
+    margin: 0;
+    padding-top: 28px;
+  }
+  .chapeau {
+    font-size: 16.5px;
+  }
+  .ligne input,
+  .ligne select {
+    font-size: 24px;
+  }
+  .pied {
+    display: grid;
+    grid-template-columns: 100%;
+    justify-items: center;
+  }
+  .pied > span:empty {
+    display: none;
+  }
+  .pied button {
+    width: 100%;
+  }
+}

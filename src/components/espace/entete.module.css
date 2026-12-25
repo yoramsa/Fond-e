@@ -1,0 +1,55 @@
+.app {
+  min-height: 100dvh;
+}
+.entete {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  height: 84px;
+  padding: 0 max(40px, calc(50% - 580px));
+}
+.entete nav {
+  display: flex;
+  gap: 30px;
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--doux);
+}
+.entete nav a {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  transition: color 0.2s;
+}
+.entete nav a[aria-current] {
+  color: var(--texte);
+}
+@media (hover: hover) {
+  .entete nav a:hover {
+    color: var(--texte);
+  }
+}
+@media (max-width: 700px) {
+  .entete {
+    height: 66px;
+    padding: 0 12px 0 18px;
+    gap: 6px;
+  }
+  .entete nav {
+    gap: 16px;
+    margin-right: 4px;
+    font-size: 15px;
+  }
+  .entete nav a[aria-current] {
+    box-shadow: inset 0 -2px 0 var(--foret);
+  }
+}
+/* Sous 400 px, le signe suffit : le nom laisse la place au menu. */
+@media (max-width: 400px) {
+  .entete > a:first-child span {
+    font-size: 0;
+    gap: 0;
+  }
+}

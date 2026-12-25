@@ -1,0 +1,141 @@
+.fin,
+.pause,
+.attente {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.attente {
+  justify-content: center;
+  align-items: flex-start;
+  gap: 16px;
+}
+.attente :global(.tourne) {
+  width: 34px;
+  height: 34px;
+  border-width: 3.5px;
+  color: var(--foret);
+}
+.attente p,
+.pause > p {
+  color: var(--doux);
+  font-size: 17px;
+}
+.pause h1 {
+  margin: 26px 0 12px;
+}
+.pause > :global(.btn) {
+  margin-top: auto;
+  min-height: 58px;
+  font-size: 18px;
+}
+
+.fait {
+  padding: 34px 26px 30px;
+  border-radius: 26px;
+  background: var(--tendre);
+  margin-top: 18px;
+}
+.coche {
+  display: inline-block;
+  border-radius: 50%;
+  margin: 0 0 30px 16px;
+  box-shadow:
+    0 0 0 12px var(--accent),
+    0 0 0 26px #bde6a36b;
+}
+.fait h1 {
+  font-size: 42px;
+}
+.fait p {
+  margin-top: 12px;
+  font-size: 17px;
+}
+
+.suite {
+  margin-top: 30px;
+}
+.suite ol {
+  margin-top: 18px;
+}
+.suite li {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  padding-bottom: 22px;
+  color: var(--doux);
+}
+.suite li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 32px;
+  bottom: 2px;
+  width: 0;
+  border-left: 2px dotted #b4c6ba;
+}
+.suite li.ok:not(:last-child)::before {
+  border-left-style: solid;
+  border-color: var(--foret);
+}
+.suite li svg {
+  width: 30px;
+  height: 30px;
+  color: #9db3a7;
+}
+.suite b {
+  display: block;
+  color: var(--texte);
+  font-size: 17px;
+}
+.suite .ok svg,
+.suite .cours svg {
+  color: var(--foret);
+}
+.lien {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--trait);
+}
+.details {
+  margin-top: 16px;
+}
+.details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: #9db8a6;
+  text-underline-offset: 4px;
+  color: var(--foret);
+}
+.details ul {
+  margin: 8px 0 0;
+}
+@media (min-width: 1000px) {
+  .fin > :global(.btn),
+  .pause > :global(.btn) {
+    align-self: flex-start;
+    min-width: 200px;
+  }
+  .fait {
+    padding: 40px 40px 34px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 40px;
+    align-items: center;
+  }
+  .fait .coche {
+    grid-row: span 2;
+    margin-bottom: 0;
+  }
+  .fait h1 {
+    align-self: end;
+  }
+  .fait p {
+    align-self: start;
+  }
+}

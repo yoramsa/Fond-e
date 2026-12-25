@@ -1,9 +1,10 @@
 import "server-only";
+import { cache } from "react";
 import { evaluer, EVALUATION_SELECT, type LigneDossier } from "@/lib/dossiers";
 import type { Action, Attendu } from "@/lib/engine/demandes";
 import { EMPREINTE_REGLES } from "@/lib/engine/regles";
 import { signerOrdre } from "@/lib/ordre";
-import type { Personne } from "@/lib/auth/guards";
+import { requireEquipe, type Personne } from "@/lib/auth/guards";
 
 /** À augmenter si le calcul de la prochaine action change. */
 const VERSION = `${EMPREINTE_REGLES}.1`;
@@ -71,20 +72,25 @@ export async function rafraichirSuivi({ supabase, user }: Personne): Promise<num
   return Math.max(0, (count ?? 0) - perimes.length);
 }
 
+/** Une seule remise à jour par affichage : le menu et la liste montrent les mêmes nombres. */
+export const suiviAJour = cache(async (): Promise<number> => rafraichirSuivi(await requireEquipe()));
+
 export const PAR_PAGE = 50;
 export type Filtres = {
-  attendu?: Attendu;
-  action?: Action;
+  attendu?: Attendu | readonly Attendu[];
+  action?: Action | readonly Action[];
   cabinet?: string;
   responsable?: string;
   recherche?: string;
+  /** Le cabinet a lui-même quelque chose à fournir, ou au contraire rien. */
+  aVous?: boolean;
   page: number;
 };
 
 /** Une page de la file. L'équipe voit tous les cabinets ; un cabinet, ses seuls dossiers. */
 export async function lireFile(
   { supabase }: Personne,
-  { attendu, action, cabinet, responsable, recherche, page }: Filtres,
+  { attendu, action, cabinet, responsable, recherche, aVous, page }: Filtres,
   tri: "priorite" | "cabinet"
 ): Promise<{ lignes: LigneFile[]; total: number }> {
   let requete = supabase
@@ -94,8 +100,9 @@ export async function lireFile(
        cabinet, attendu, priorite, action, libelle, nombre, etape, depuis, demandes_cabinet`,
       { count: "exact" }
     );
-  if (attendu) requete = requete.eq("attendu", attendu);
-  if (action) requete = requete.eq("action", action);
+  if (attendu) requete = requete.in("attendu", typeof attendu === "string" ? [attendu] : attendu);
+  if (action) requete = requete.in("action", typeof action === "string" ? [action] : action);
+  if (aVous !== undefined) requete = aVous ? requete.gt("demandes_cabinet", 0) : requete.eq("demandes_cabinet", 0);
   if (cabinet) requete = requete.eq("cabinet_id", cabinet);
   if (responsable) requete = requete.eq("responsable", responsable);
   // Chaque mot doit être présent, dans n'importe quel ordre.

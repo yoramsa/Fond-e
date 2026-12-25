@@ -1,0 +1,170 @@
+import Link from "next/link";
+import { titreCourt } from "@/components/demande/titres";
+import { rangEtape } from "@/components/ui/etapes";
+import { Icone } from "@/components/ui/icone";
+import { MiniRoute } from "@/components/ui/route";
+import { nomDossier } from "@/lib/adresses";
+import { requireCabinetMember } from "@/lib/auth/guards";
+import { chargerDossier } from "@/lib/dossiers";
+import { afficherElements, suivreElements } from "@/lib/engine/demandes";
+import { depuis, insecable, pluriel } from "@/lib/format";
+import { lireFile, rafraichirSuivi, type LigneFile } from "@/lib/suivi";
+import styles from "./page.module.css";
+
+const MONTRES = 5;
+
+function Groupe({ titre, lignes, total, detail, suite }: { titre: string; lignes: readonly LigneFile[]; total: number; detail: (ligne: LigneFile) => string; suite: "legalgo" | "client" | "vous" }) {
+  if (total === 0) return null;
+  return (
+    <section>
+      <h2>
+        {titre}
+        <span>{total}</span>
+      </h2>
+      <ul>
+        {lignes.slice(0, MONTRES).map((ligne) => (
+          <li key={ligne.id}>
+            <Link href={`/cabinet/dossiers/${ligne.id}`}>
+              <span className={styles.nom}>
+                <b>{nomDossier(ligne)}</b>
+                {ligne.company_name ? <span>{ligne.client_full_name}</span> : null}
+              </span>
+              <span className={styles.detail}>{detail(ligne)}</span>
+              <MiniRoute rang={rangEtape(ligne.formality_type, ligne.etape)} />
+              <Icone nom="caret-right" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {total > MONTRES ? (
+        <Link href={{ pathname: "/cabinet/formalites", query: { etat: suite } }} className="lien">
+          Voir les {total}
+        </Link>
+      ) : null}
+    </section>
+  );
+}
+
+export default async function CabinetPage() {
+  const personne = await requireCabinetMember();
+  await rafraichirSuivi(personne);
+  const lire = (filtres: Partial<Parameters<typeof lireFile>[1]>) =>
+    lireFile(personne, { cabinet: personne.cabinetId, page: 1, ...filtres }, "cabinet");
+  const [vous, legalgo, client, termine] = await Promise.all([
+    lire({ aVous: true }),
+    lire({ aVous: false, attendu: ["equipe", "legalgo", "cabinet"] }),
+    lire({ aVous: false, attendu: "client" }),
+    lire({ aVous: false, attendu: "personne" }),
+  ]);
+  const premier = vous.lignes[0];
+  const charge = premier ? await chargerDossier(personne.supabase, premier.id, personne.cabinetId) : null;
+  const elements = charge
+    ? afficherElements(
+        charge.dossier.formality_type,
+        suivreElements(charge.dossier, charge.evaluation).filter(({ destinataire, etat }) => destinataire === "cabinet" && etat === "attendu")
+      )
+    : [];
+  const question = elements.find(({ type, choix }) => type === "choix" && choix) ?? elements[0];
+  const aucun = vous.total + legalgo.total + client.total + termine.total === 0;
+
+  const confier = (
+    <Link href="/cabinet/dossiers/nouveau" className={`btn ${premier ? "btn2" : "btn1"}`}>
+      <Icone nom="plus" />
+      Confier une formalité
+    </Link>
+  );
+  return (
+    <div className={styles.page}>
+      <div className={styles.tete}>
+        <h1>
+          {insecable(
+            aucun
+              ? "Confiez votre première formalité"
+              : vous.total === 0
+                ? "Tout avance, vous n'avez rien à faire"
+                : vous.total === 1
+                  ? "Un seul dossier a besoin de vous"
+                  : `${vous.total} dossiers ont besoin de vous`
+          )}
+        </h1>
+        {aucun ? null : <div className="ordi">{confier}</div>}
+      </div>
+
+      {aucun ? (
+        <section className={styles.premier}>
+          <ol>
+            <li>
+              <Icone nom="user-plus" />
+              <span>
+                <b>Vous donnez trois informations</b>
+                Le client, son e-mail, le nom de la société s&apos;il existe.
+              </span>
+            </li>
+            <li>
+              <Icone nom="files" />
+              <span>
+                <b>Vous déposez ce que vous avez</b>
+                Légalgo lit, trie et repère ce qui manque.
+              </span>
+            </li>
+            <li>
+              <Icone nom="gear-six" />
+              <span>
+                <b>Légalgo s&apos;occupe de la suite</b>
+                Vous suivez l&apos;avancement ici, sans relancer personne.
+              </span>
+            </li>
+          </ol>
+          {confier}
+        </section>
+      ) : null}
+
+      {premier ? (
+        <section className={styles.vous} aria-label="À vous">
+          <div className={styles.appel}>
+            <h2>
+              {pluriel(premier.demandes_cabinet, "élément", "éléments")} pour {nomDossier(premier)}
+            </h2>
+            <p>
+              {elements.slice(0, 3).map((element) => titreCourt(element)).join(", ")}
+              {elements.length > 3 ? ` et ${pluriel(elements.length - 3, "autre", "autres")}` : ""}.
+              {" "}Le reste continue pendant ce temps.
+            </p>
+            <Link href={`/cabinet/dossiers/${premier.id}/repondre`} className="btn btna">
+              Répondre maintenant
+              <Icone nom="arrow-right" />
+            </Link>
+          </div>
+          {question ? (
+            <div className={styles.pile} aria-hidden="true">
+              {elements.length > 2 ? <div /> : null}
+              {elements.length > 1 ? <div /> : null}
+              <div>
+                {insecable(titreCourt(question))}
+                {question.choix ? (
+                  <small>
+                    {question.choix.slice(0, 2).map((choix) => (
+                      <span key={choix}>{choix}</span>
+                    ))}
+                  </small>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      <div className={styles.groupes}>
+        <Groupe titre="À vous aussi" suite="vous" lignes={vous.lignes.slice(1)} total={Math.max(0, vous.total - 1)} detail={({ demandes_cabinet }) => pluriel(demandes_cabinet, "élément attendu", "éléments attendus")} />
+        <Groupe titre="Légalgo s'en occupe" suite="legalgo" lignes={legalgo.lignes} total={legalgo.total} detail={({ etape }) => etape} />
+        <Groupe titre="On attend votre client" suite="client" lignes={client.lignes} total={client.total} detail={(ligne) => depuis(ligne.depuis)} />
+      </div>
+      {termine.total > 0 ? (
+        <Link href={{ pathname: "/cabinet/formalites", query: { etat: "termine" } }} className="lien">
+          {termine.total === 1 ? "Voir la formalité terminée" : `Voir les ${termine.total} formalités terminées`}
+        </Link>
+      ) : null}
+      {aucun ? null : <div className={styles.bas}>{confier}</div>}
+    </div>
+  );
+}

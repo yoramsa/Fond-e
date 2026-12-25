@@ -1,0 +1,29 @@
+.vide {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 72px 20px;
+  text-align: center;
+  color: var(--doux);
+  animation: monter 0.45s var(--elan) both;
+}
+.vide > span {
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tendre);
+  color: var(--foret);
+  margin-bottom: 8px;
+}
+.vide > span svg {
+  width: 30px;
+  height: 30px;
+}
+.vide h2 {
+  color: var(--texte);
+}
+.vide p {
+  max-width: 32em;
+}

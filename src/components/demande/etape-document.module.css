@@ -1,0 +1,281 @@
+.prise,
+.suite {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.prise h1 {
+  margin-top: 22px;
+  font-size: 32px;
+}
+.texte {
+  margin-top: 10px;
+  font-size: 16.5px;
+  color: #a9c2b6;
+}
+.suite .texte {
+  font-size: 17px;
+}
+
+.viseur {
+  flex: 1;
+  min-height: 250px;
+  margin: 18px -20px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: linear-gradient(140deg, #26362f, #16211c);
+}
+.viseur > svg {
+  position: absolute;
+  inset: 20px 42px;
+  width: calc(100% - 84px);
+  height: calc(100% - 40px);
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.modele {
+  width: min(190px, 48%);
+  aspect-ratio: 0.72;
+  max-height: 78%;
+  border-radius: 8px;
+  background: #ffffff12;
+  padding: 16% 12%;
+  display: grid;
+  align-content: start;
+  gap: 9%;
+}
+.modele i {
+  height: 7px;
+  border-radius: 4px;
+  background: #ffffff24;
+}
+.modele i:nth-child(3n) {
+  width: 62%;
+}
+.conseil {
+  position: absolute;
+  bottom: 38px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 100px);
+  background: #0d1814e6;
+  border-radius: 20px;
+  padding: 8px 16px;
+  font-weight: 600;
+  font-size: 15px;
+  text-align: center;
+  width: max-content;
+}
+.surOrdi {
+  display: none;
+}
+.commandes {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  text-align: center;
+  font-weight: 600;
+  font-size: 15px;
+}
+.commandes button {
+  min-height: 60px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+}
+.commandes .declencheur {
+  width: 72px;
+  height: 72px;
+  margin: 8px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--nuit);
+  box-shadow:
+    0 0 0 4px #0c1512,
+    0 0 0 8px #fff;
+  transition: transform 0.16s var(--elan);
+}
+.declencheur:active {
+  transform: scale(0.92);
+}
+.declencheur svg {
+  width: 30px;
+  height: 30px;
+}
+.formats {
+  text-align: center;
+  font-size: 14px;
+  color: #a9c2b6;
+  margin-top: 12px;
+}
+
+.table {
+  position: relative;
+  height: 300px;
+  margin-top: 24px;
+  border-radius: 24px;
+  background: #1a2924;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.feuille {
+  position: relative;
+  max-width: 72%;
+  max-height: 250px;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: var(--o3);
+  background: #fff;
+  color: var(--texte);
+  animation: poser 0.6s var(--elan) both;
+}
+.feuille img {
+  display: block;
+  max-width: 100%;
+  max-height: 250px;
+}
+.sansApercu {
+  width: 180px;
+  min-height: 210px;
+  padding: 20px 16px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 580;
+  overflow-wrap: anywhere;
+}
+.sansApercu svg {
+  width: 48px;
+  height: 48px;
+  color: var(--mousse);
+}
+.balayage {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 12%;
+  background: linear-gradient(#bde6a300, #bde6a37a);
+  border-bottom: 2px solid #5da24a;
+  animation: parcourir 1.8s ease-in-out infinite;
+}
+.tampon {
+  position: absolute;
+  right: 14%;
+  bottom: 24px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 7px #1a2924;
+}
+.suite h1 {
+  margin-top: 28px;
+}
+.pied {
+  margin-top: auto;
+  padding-top: 24px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.pied :global(.btn) {
+  width: 100%;
+  min-height: 58px;
+  font-size: 18px;
+}
+
+@media (max-width: 999px) {
+  .pied :global(.btn1) {
+    background: var(--accent);
+    color: var(--nuit);
+  }
+  .pied :global(.lien) {
+    color: #fff;
+  }
+}
+@media (min-width: 1000px) {
+  .prise h1 {
+    font-size: 46px;
+    margin-top: auto;
+    padding-top: 26px;
+  }
+  .texte,
+  .formats {
+    color: var(--doux);
+  }
+  .viseur {
+    flex: none;
+    height: 300px;
+    margin: 26px 0 18px;
+    border-radius: 24px;
+    background: var(--creux);
+    transition: background-color 0.2s;
+  }
+  .viseur:hover {
+    background: var(--tendre);
+  }
+  .viseur > svg {
+    stroke: var(--foret);
+    inset: 22px;
+    width: calc(100% - 44px);
+    height: calc(100% - 44px);
+    stroke-width: 3;
+  }
+  .modele {
+    background: #fff;
+    box-shadow: var(--o2);
+    width: 130px;
+    transform: translateY(-18px);
+  }
+  .modele i {
+    background: var(--creux);
+  }
+  .conseil {
+    background: var(--foret);
+    color: #fff;
+  }
+  .surTel {
+    display: none;
+  }
+  .surOrdi {
+    display: inline;
+  }
+  .commandes {
+    display: flex;
+    justify-content: space-between;
+  }
+  .commandes button {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 52px;
+  }
+  .commandes .declencheur {
+    display: none;
+  }
+  .formats {
+    text-align: left;
+    margin-bottom: auto;
+  }
+  .table {
+    background: var(--creux);
+    margin-top: auto;
+  }
+  .tampon {
+    box-shadow: 0 0 0 7px var(--creux);
+  }
+  .pied {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .pied :global(.btn) {
+    width: auto;
+    min-width: 190px;
+  }
+}

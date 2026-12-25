@@ -1,0 +1,14 @@
+.ouiNon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.ouiNon button {
+  min-width: 76px;
+}
+.ouiNon button[aria-pressed="true"] {
+  background: var(--tendre);
+  box-shadow: inset 0 0 0 2px var(--foret);
+}

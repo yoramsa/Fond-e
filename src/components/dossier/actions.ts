@@ -126,30 +126,6 @@ export async function reportUploadFailureAction(input: {
   if (error) console.error("[documents] signalement échoué", error);
 }
 
-export async function getDocumentSignedUrlAction(
-  documentId: string
-): Promise<{ url: string } | { error: string }> {
-  const { supabase } = await requireIntervenant();
-
-  // La base ne rend le document que s'il appartient au cabinet de la personne, ou à l'équipe.
-  const { data: doc } = await supabase
-    .from("documents")
-    .select("storage_path, original_filename")
-    .eq("id", documentId)
-    .maybeSingle();
-  if (!doc) return { error: "Document introuvable." };
-
-  const { data, error } = await supabase.storage
-    .from("documents")
-    .createSignedUrl(doc.storage_path, 60, { download: doc.original_filename });
-
-  if (error || !data) {
-    return { error: "Lien de téléchargement indisponible. Réessayez." };
-  }
-
-  return { url: data.signedUrl };
-}
-
 export type DocumentActionResult = { success: true } | { success: false; error: string };
 
 export type Reponse = {

@@ -1,51 +1,59 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import type { Route } from "next";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import shared from "@/app/shared.module.css";
-import { badge } from "@/components/dossier/badge";
-import { insecable } from "@/lib/format";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { titreCourt } from "@/components/demande/titres";
+import { Avatar } from "@/components/ui/avatar";
+import { Icone } from "@/components/ui/icone";
+import { Logo } from "@/components/ui/logo";
 import type { Destinataire, ElementPropose } from "@/lib/engine/demandes";
+import { insecable, pluriel, prenomDe } from "@/lib/format";
 import { creerDemandeAction, type DemandeFaite as Resultat } from "./actions";
+import styles from "./composeur.module.css";
 import { DemandeFaite } from "./demande-faite";
-import styles from "./equipe.module.css";
 
 type Question = { cle: string; texte: string; destinataire: Destinataire };
-
 const AUTRE = { client: "cabinet", cabinet: "client" } as const;
-const GROUPES = {
-  client: { titre: "Pour le client", ou: "Il répond sur sa page, avec son lien." },
-  cabinet: { titre: "Pour le cabinet", ou: "Il répond dans son espace Légalgo. Aucun lien à lui envoyer." },
-} as const;
-
-function Basculer({ vers, sujet, onClick }: { vers: Destinataire; sujet: string; onClick: () => void }) {
-  return (
-    <button type="button" className={styles.basculer} aria-label={`Demander plutôt au ${vers} : ${sujet}`} onClick={onClick}>
-      Plutôt au {vers}
-    </button>
-  );
-}
 
 /**
- * Une seule demande pour tout ce qui manque à l'étape actuelle. Le moteur prépare, la
- * personne relit, retire, ajoute, puis valide. Rien n'est demandé avant ce clic.
+ * Une seule demande pour tout ce qui manque à l'étape actuelle. Le moteur prépare, la personne
+ * relit, retire, ajoute, puis valide. Rien n'est demandé avant ce geste.
  */
 export function Composeur({
   dossierId,
-  etape,
+  client,
+  societe,
+  cabinet,
   proposes,
   contactAutorise,
+  dejaVenu,
+  questionPosee,
 }: {
   dossierId: string;
-  etape: string;
+  client: string;
+  societe: string | null;
+  cabinet: string;
   proposes: readonly ElementPropose[];
   contactAutorise: boolean;
+  /** Le client a déjà un lien : il garde le même. */
+  dejaVenu: boolean;
+  /** Question déjà écrite, venue d'une contradiction. */
+  questionPosee: string;
 }) {
   const router = useRouter();
-  const [retires, setRetires] = useState<Record<string, boolean>>({});
+  const versClient: Destinataire = contactAutorise ? "client" : "cabinet";
+  const [retires, setRetires] = useState<Record<string, boolean>>(() =>
+    // On vient poser une question précise : le reste de la liste attend.
+    questionPosee ? Object.fromEntries(proposes.map(({ code }) => [code, true])) : {}
+  );
   const [destinataires, setDestinataires] = useState<Record<string, Destinataire>>({});
-  const [questions, setQuestions] = useState<Question[]>([]);
+  const [questions, setQuestions] = useState<Question[]>(() =>
+    questionPosee ? [{ cle: "posee", texte: questionPosee, destinataire: versClient }] : []
+  );
   const [message, setMessage] = useState("");
+  const [ecrire, setEcrire] = useState(false);
   /** Même contenu, mêmes identifiants : renvoyer après une coupure ne crée pas de doublon. */
   const [envoi, setEnvoi] = useState<{ contenu: string; ids: Record<Destinataire, string> } | null>(null);
   const [enCours, setEnCours] = useState(false);
@@ -53,6 +61,8 @@ export function Composeur({
   const pending = enCours || actualise;
   const [error, setError] = useState<string | null>(null);
   const [fait, setFait] = useState<Resultat | null>(null);
+  const derniere = useRef<HTMLInputElement>(null);
+  const prenom = prenomDe(client);
 
   const choisi = ({ code, enPlus, facultatif }: ElementPropose) => !(retires[code] ?? (enPlus || facultatif));
   const vers = ({ code, destinataire }: ElementPropose): Destinataire =>
@@ -60,33 +70,35 @@ export function Composeur({
   const elements = proposes.filter(choisi).map((element) => ({ code: element.code, destinataire: vers(element) }));
   const posees = questions
     .filter(({ texte }) => texte.trim())
-    .map(({ texte, destinataire }) => ({ texte, destinataire: contactAutorise ? destinataire : "cabinet" as const }));
+    .map(({ texte, destinataire }) => ({ texte, destinataire: contactAutorise ? destinataire : ("cabinet" as const) }));
   const compter = (d: Destinataire) => [...elements, ...posees].filter(({ destinataire }) => destinataire === d).length;
-  const [client, cabinet] = [compter("client"), compter("cabinet")];
+  const total = elements.length + posees.length;
   const provisoires = proposes.filter(({ provisoire }) => provisoire).length;
-  const toutProvisoire = provisoires > 0 && provisoires === proposes.length;
+  const dehors = proposes.filter((element) => !choisi(element));
+  const colonnes: readonly Destinataire[] = contactAutorise ? ["client", "cabinet"] : ["cabinet"];
+  const qui = { client: { nom: client, ou: dejaVenu ? "Avec le lien qu'il a déjà" : "Sur son téléphone, avec un lien" }, cabinet: { nom: cabinet, ou: "Dans son espace, sans lien" } };
 
-  async function valider(event: React.FormEvent) {
-    event.preventDefault();
+  const ajoutees = questions.length;
+  useEffect(() => {
+    if (ajoutees > 0) derniere.current?.focus();
+  }, [ajoutees]);
+
+  async function valider() {
     if (pending) return;
     const contenu = JSON.stringify([message, elements, posees]);
-    const ids =
-      envoi?.contenu === contenu ? envoi.ids : { client: crypto.randomUUID(), cabinet: crypto.randomUUID() };
+    const ids = envoi?.contenu === contenu ? envoi.ids : { client: crypto.randomUUID(), cabinet: crypto.randomUUID() };
     setEnvoi({ contenu, ids });
     setEnCours(true);
     setError(null);
     try {
       const resultat = await creerDemandeAction({ dossierId, ids, message, elements, questions: posees });
-      // La liste se vide en même temps que la page montre la demande enregistrée.
-      actualiser(() => {
-        router.refresh();
-        if (!resultat.success) return setError(resultat.error);
+      if (resultat.success) {
         setFait({ client: resultat.client, cabinet: resultat.cabinet });
-        setQuestions([]);
-        setMessage("");
-        setRetires({});
-        setEnvoi(null);
-      });
+        window.scrollTo(0, 0);
+      } else {
+        setError(resultat.error);
+      }
+      actualiser(() => router.refresh());
     } catch {
       setError("Connexion interrompue. Réessayez : la demande ne sera pas créée deux fois.");
     } finally {
@@ -94,166 +106,211 @@ export function Composeur({
     }
   }
 
-  const indispensables = proposes.filter(({ facultatif, enPlus }) => !facultatif && !enPlus);
-  const autres = proposes.filter(({ facultatif, enPlus }) => facultatif || enPlus);
+  if (fait) return <DemandeFaite {...fait} dossierId={dossierId} prenom={prenom} cabinetNom={cabinet} />;
 
-  const precisions = (element: ElementPropose) => [
-    ...(element.genre === "document" ? ["Document"] : []),
-    ...(element.facultatif ? ["Facultatif"] : []),
-    ...(autres.includes(element) ? [`Pour le ${vers(element)}`] : []),
-  ];
+  const deplacer = (element: ElementPropose) => setDestinataires({ ...destinataires, [element.code]: AUTRE[vers(element)] });
 
-  const ligne = (element: ElementPropose) => (
-    <li key={element.code} className={styles.element}>
-      <label className={styles.coche}>
-        <input
-          type="checkbox"
-          checked={choisi(element)}
-          onChange={(event) => setRetires({ ...retires, [element.code]: !event.target.checked })}
-        />
-        <span className={styles.corps}>
-          <span className={styles.libelle}>{insecable(element.libelle)}</span>
-          {element.motif ? <span className={styles.motif}>{element.motif}</span> : null}
-          {precisions(element).length > 0 ? <span className={styles.texte}>{precisions(element).join(" · ")}</span> : null}
-        </span>
-      </label>
-      <span className={styles.cote}>
-        {element.provisoire && !toutProvisoire ? (
-          <span className={`${badge.badge} ${badge.attention}`} title={`Règle ${element.regle}, à valider par l'expert-comptable`}>
-            Règle provisoire
-          </span>
+  return (
+    <div className={`${styles.page} ${contactAutorise ? "" : styles.sansApercu}`}>
+      <main className={styles.liste}>
+        <Link href={`/equipe/dossiers/${dossierId}` as Route} className={styles.retour}>
+          <Icone nom="x" />
+          {societe || client}
+        </Link>
+        <h1>{total === 0 ? insecable("Que voulez-vous demander ?") : questionPosee ? "Votre question est prête, relisez-la" : "La demande est prête, relisez-la"}</h1>
+        {provisoires > 0 ? (
+          <p className={styles.provisoire}>
+            <Icone nom="seal-question" />
+            Liste provisoire : l&apos;expert-comptable ne l&apos;a pas encore validée.
+          </p>
         ) : null}
-        {contactAutorise ? (
-          <Basculer
-            vers={AUTRE[vers(element)]}
-            sujet={element.libelle}
-            onClick={() => setDestinataires({ ...destinataires, [element.code]: AUTRE[vers(element)] })}
-          />
-        ) : null}
-      </span>
-    </li>
-  );
-
-  const saisie = (
-    <>
-      <p className={styles.texte}>
-        {indispensables.length > 0
-          ? `Tout ce qui manque à l'étape « ${etape} », en une seule fois. Décochez ce que vous ne voulez pas demander, puis validez.`
-          : "Rien d'indispensable ne manque à cette étape."}
-        {contactAutorise ? "" : " Le cabinet n'a pas autorisé le contact direct : la demande lui sera adressée."}
-      </p>
-      {toutProvisoire ? (
-        <p className={styles.provisoire}>
-          <span className={`${badge.badge} ${badge.attention}`}>Règles provisoires</span> Liste à valider par
-          l&apos;expert-comptable. Rien ne part sans votre relecture.
-        </p>
-      ) : null}
-      {(["client", "cabinet"] as const).map((destinataire) => {
-        const groupe = indispensables.filter((element) => vers(element) === destinataire);
-        return groupe.length > 0 ? (
-          <section key={destinataire} className={styles.groupe}>
-            <h3 className={styles.titre}>
-              {GROUPES[destinataire].titre} ({groupe.length})
-            </h3>
-            <p className={styles.texte}>{GROUPES[destinataire].ou}</p>
-            <ul className={styles.elements}>{groupe.map(ligne)}</ul>
-          </section>
-        ) : null;
-      })}
-      {autres.length > 0 ? (
-        <details className={styles.demande}>
-          <summary>Autres points possibles ({autres.length}), non demandés d&apos;office</summary>
-          <ul className={styles.elements}>{autres.map(ligne)}</ul>
-        </details>
-      ) : null}
-      {questions.map((question, index) => (
-        <div key={question.cle} className={styles.question}>
-          <input
-            className={shared.input}
-            aria-label={`Question ${index + 1}`}
-            placeholder={`Votre question au ${contactAutorise ? question.destinataire : "cabinet"}`}
-            maxLength={300}
-            value={question.texte}
-            onChange={(event) =>
-              setQuestions(questions.map((q) => (q.cle === question.cle ? { ...q, texte: event.target.value } : q)))
-            }
-          />
-          {contactAutorise ? (
-            <Basculer
-              vers={AUTRE[question.destinataire]}
-              sujet={`question ${index + 1}`}
-              onClick={() =>
-                setQuestions(
-                  questions.map((q) => (q.cle === question.cle ? { ...q, destinataire: AUTRE[q.destinataire] } : q))
-                )
-              }
-            />
-          ) : null}
-          <button
-            type="button"
-            className={styles.bouton}
-            aria-label={`Retirer la question ${index + 1}`}
-            onClick={() => setQuestions(questions.filter(({ cle }) => cle !== question.cle))}
-          >
-            Retirer
-          </button>
+        {contactAutorise ? null : (
+          <p className={styles.provisoire}>
+            <Icone nom="buildings" />
+            Le cabinet n&apos;a pas autorisé le contact direct : tout passe par lui.
+          </p>
+        )}
+        <div className={contactAutorise ? styles.colonnes : undefined}>
+          {colonnes.map((destinataire) => (
+            <section key={destinataire} aria-label={qui[destinataire].nom}>
+              <div className={styles.qui}>
+                <Avatar nom={qui[destinataire].nom} ton={destinataire === "cabinet" ? "societe" : undefined} />
+                <div>
+                  <b>{qui[destinataire].nom}</b>
+                  <small>{qui[destinataire].ou}</small>
+                </div>
+                <span key={compter(destinataire)} className={styles.nombre}>
+                  {compter(destinataire)}
+                </span>
+              </div>
+              <ul>
+                {proposes
+                  .filter((element) => choisi(element) && vers(element) === destinataire)
+                  .map((element) => (
+                    <li key={element.code}>
+                      <Icone nom={element.genre === "document" ? "camera" : "chat-centered-text"} />
+                      <span title={element.libelle}>
+                        {insecable(titreCourt(element))}
+                        {element.motif ? <small>{element.motif}</small> : null}
+                      </span>
+                      <Menu sujet={titreCourt(element)}>
+                        <p>{insecable(element.libelle)}</p>
+                        {contactAutorise ? (
+                          <button type="button" onClick={() => deplacer(element)}>
+                            Demander {destinataire === "client" ? "plutôt au cabinet" : `plutôt à ${prenom}`}
+                          </button>
+                        ) : null}
+                        <button type="button" onClick={() => setRetires({ ...retires, [element.code]: true })}>
+                          Ne pas demander
+                        </button>
+                      </Menu>
+                    </li>
+                  ))}
+                {questions
+                  .filter((question) => question.destinataire === destinataire)
+                  .map((question) => (
+                    <li key={question.cle} className={styles.libre}>
+                      <Icone nom="chat-text" />
+                      <input
+                        ref={question === questions.at(-1) ? derniere : undefined}
+                        aria-label={`Votre question à ${qui[destinataire].nom}`}
+                        placeholder="Votre question"
+                        maxLength={300}
+                        value={question.texte}
+                        onChange={(event) =>
+                          setQuestions(questions.map((q) => (q.cle === question.cle ? { ...q, texte: event.target.value } : q)))
+                        }
+                      />
+                      <button
+                        type="button"
+                        aria-label="Retirer cette question"
+                        onClick={() => setQuestions(questions.filter(({ cle }) => cle !== question.cle))}
+                      >
+                        <Icone nom="x" />
+                      </button>
+                    </li>
+                  ))}
+                <li className={styles.ajouter}>
+                  <button type="button" onClick={() => setQuestions([...questions, { cle: crypto.randomUUID(), texte: "", destinataire }])}>
+                    <Icone nom="plus" />
+                    Ajouter une question
+                  </button>
+                </li>
+              </ul>
+            </section>
+          ))}
         </div>
-      ))}
-      <button
-        type="button"
-        className={styles.bouton}
-        onClick={() =>
-          setQuestions([
-            ...questions,
-            { cle: crypto.randomUUID(), texte: "", destinataire: contactAutorise ? "client" : "cabinet" },
-          ])
-        }
-      >
-        + Ajouter une question
-      </button>
-      {client + cabinet > 0 ? (
-        <>
-          <div className={shared.field}>
-            <label className={shared.label} htmlFor="message-demande">
-              Message <span className={shared.optional}>(facultatif, affiché {client && cabinet ? "au client et au cabinet" : client ? "au client" : "au cabinet"})</span>
+        {dehors.length > 0 ? (
+          <details className={styles.dehors} open={total === 0 || undefined}>
+            <summary>
+              {pluriel(dehors.length, "autre point possible, non demandé", "autres points possibles, non demandés")}
+              <Icone nom="caret-down" />
+            </summary>
+            <ul>
+              {dehors.map((element) => (
+                <li key={element.code}>
+                  <span>
+                    {insecable(element.libelle)}
+                    <small>
+                      {[element.facultatif ? "Facultatif" : null, `Pour ${vers(element) === "client" ? prenom : "le cabinet"}`, element.motif]
+                        .filter(Boolean)
+                        .join(". ")}
+                    </small>
+                  </span>
+                  <button type="button" className="btn btn2 btnp" aria-label={`Demander : ${element.libelle}`} onClick={() => setRetires({ ...retires, [element.code]: false })}>
+                    <Icone nom="plus" />
+                    Demander
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+        {ecrire ? (
+          <div className={styles.message}>
+            <label className="etiquette" htmlFor="message-demande">
+              Message affiché avec la demande
             </label>
             <textarea
               id="message-demande"
-              className={shared.textarea}
+              className="champ"
               maxLength={1000}
+              autoFocus
               value={message}
               onChange={(event) => setMessage(event.target.value)}
             />
           </div>
-          <button type="submit" disabled={pending} className={`${shared.button} ${shared.buttonPrimary}`}>
-            {pending
-              ? "Enregistrement…"
-              : `Valider : ${[client ? `${client} au client` : "", cabinet ? `${cabinet} au cabinet` : ""].filter(Boolean).join(", ")}`}
-          </button>
-        </>
-      ) : null}
-    </>
-  );
+        ) : null}
+        {error ? (
+          <p role="alert" className="avis rouge">
+            <Icone nom="warning-circle" />
+            {error}
+          </p>
+        ) : null}
+      </main>
 
-  return (
-    <form id="demande" className={styles.card} onSubmit={(event) => void valider(event)}>
-      <h2 className={styles.titre}>{indispensables.length > 0 && !fait ? "Demande à préparer" : "Demandes"}</h2>
-      {fait ? <DemandeFaite {...fait} /> : null}
-      {indispensables.length > 0 && !fait ? (
-        saisie
-      ) : (
-        <details className={styles.demande}>
-          <summary>
-            {indispensables.length > 0 ? `Pas encore demandé (${indispensables.length})` : "Demander autre chose"}
-          </summary>
-          <div className={styles.suite}>{saisie}</div>
-        </details>
-      )}
-      {error ? (
-        <p role="alert" className={`${shared.alert} ${shared.alertError}`}>
-          {error}
-        </p>
+      {contactAutorise ? (
+        <aside className={styles.apercu} aria-hidden="true">
+          <div className={styles.telephone}>
+            <div className={styles.ecran}>
+              <Logo clair />
+              <b className="serif">
+                Bonjour {prenom}
+                {societe ? `, créons ${societe}` : ""}
+              </b>
+              <p>{message.trim() || `${cabinet} nous a confié la création de votre société.`}</p>
+              <ul>
+                {(() => {
+                  const chez = proposes.filter((e) => choisi(e) && vers(e) === "client");
+                  const pieces = chez.filter(({ genre }) => genre === "document").length;
+                  const simples = compter("client") - pieces;
+                  return (
+                    <>
+                      {simples > 0 ? (
+                        <li>
+                          <Icone nom="chat-centered-text" />
+                          {pluriel(simples, "question simple", "questions simples")}
+                        </li>
+                      ) : null}
+                      {pieces > 0 ? (
+                        <li>
+                          <Icone nom="camera" />
+                          {pluriel(pieces, "document à photographier", "documents à photographier")}
+                        </li>
+                      ) : null}
+                      {simples + pieces === 0 ? <li>Rien à fournir</li> : null}
+                    </>
+                  );
+                })()}
+              </ul>
+              <span className="btn btna">Commencer</span>
+            </div>
+          </div>
+          <p>Ce que {prenom} verra</p>
+        </aside>
       ) : null}
-    </form>
+
+      <footer className={styles.bas}>
+        <button type="button" className={`lien ${styles.ecrire}`} aria-expanded={ecrire} onClick={() => setEcrire(!ecrire)}>
+          <Icone nom="chat-text" />
+          <span>{ecrire ? "Fermer le message" : "Ajouter un message"}</span>
+        </button>
+        <button type="button" className="btn btn1" disabled={pending || total === 0} aria-busy={pending} onClick={() => void valider()}>
+          {total === 0 ? "Rien à valider" : total === 1 ? "Valider l'élément" : `Valider les ${total} éléments`}
+          <Icone nom="check" />
+        </button>
+      </footer>
+    </div>
+  );
+}
+
+function Menu({ sujet, children }: { sujet: string; children: React.ReactNode }) {
+  return (
+    <details className={styles.menu}>
+      <summary aria-label={`Options : ${sujet}`}>
+        <Icone nom="dots-three-vertical" />
+      </summary>
+      <div>{children}</div>
+    </details>
   );
 }

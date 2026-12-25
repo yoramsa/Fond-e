@@ -1,28 +1,24 @@
 import { redirect } from "next/navigation";
 import { signOutAction } from "@/app/actions";
+import { PageSimple } from "@/components/ui/page-simple";
 import { identifier } from "@/lib/auth/guards";
-import styles from "./shared.module.css";
+import { Presentation } from "./presentation";
 
-/** Mène chacun à son espace. */
+/** Mène chacun à son espace ; présente Légalgo à qui n'est pas connecté. */
 export default async function HomePage() {
   const personne = await identifier();
-  if (!personne) redirect("/connexion");
+  if (!personne) return <Presentation />;
   if (personne.equipe) redirect("/equipe");
   if (personne.cabinetId) redirect("/cabinet");
   if (personne.admin) redirect("/console");
   return (
-    <main className={styles.authShell}>
-      <div className={styles.authCard}>
-        <h1 className={styles.title}>Aucun espace ouvert</h1>
-        <p className={styles.subtitle}>
-          Votre compte n&apos;a plus d&apos;accès. Contactez votre interlocuteur Légalgo.
-        </p>
-        <form action={signOutAction}>
-          <button type="submit" className={`${styles.button} ${styles.buttonPrimary}`}>
-            Se déconnecter
-          </button>
-        </form>
-      </div>
-    </main>
+    <PageSimple icone="lock-simple" titre="Aucun espace ouvert">
+      <p>Votre compte n&apos;a plus d&apos;accès. Contactez votre interlocuteur Légalgo.</p>
+      <form action={signOutAction}>
+        <button type="submit" className="btn btn1">
+          Se déconnecter
+        </button>
+      </form>
+    </PageSimple>
   );
 }

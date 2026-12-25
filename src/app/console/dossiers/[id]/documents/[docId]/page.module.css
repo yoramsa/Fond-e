@@ -1,0 +1,26 @@
+.titre {
+  overflow-wrap: anywhere;
+  font-size: 38px;
+  margin-bottom: 8px;
+}
+.sous {
+  margin: 20px 0 10px;
+}
+.regle {
+  margin-top: 8px;
+  color: var(--doux);
+  font: 13px/1.6 ui-monospace, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+.regle code {
+  font: inherit;
+  user-select: all;
+}
+.provenance q {
+  font-style: italic;
+}
+@media (max-width: 700px) {
+  .titre {
+    font-size: 28px;
+  }
+}

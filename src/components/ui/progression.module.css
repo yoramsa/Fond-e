@@ -1,0 +1,24 @@
+.progression {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  height: 3px;
+  background: var(--lecture, var(--mousse));
+  transform-origin: left;
+  /* Invisible si la page arrive en moins de 150 ms ; ralentit ensuite, sans jamais prétendre être finie. */
+  animation: avancer 8s cubic-bezier(0.05, 0.7, 0.1, 1) 0.15s both;
+}
+@keyframes avancer {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progression {
+    animation: none;
+    opacity: 0.5;
+  }
+}

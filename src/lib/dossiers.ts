@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { suivre, type DossierSuivi, type LienClient, type Suivi } from "@/lib/engine/demandes";
 import { isUuid } from "@/lib/engine/documents";
@@ -60,6 +61,8 @@ export type DossierCharge = LigneDossier & {
 };
 export type DossierEvalue = { dossier: DossierCharge; evaluation: EvaluationDossier; suivi: Suivi };
 
+const CHARGE = `id, ref, client_email, created_at, cabinet_id, responsable, ${EVALUATION_SELECT}`;
+
 /** Charge un dossier et son évaluation. `cabinetId` absent : équipe ou supervision. */
 export async function chargerDossier(
   supabase: SupabaseClient,
@@ -69,10 +72,25 @@ export async function chargerDossier(
   if (!isUuid(id)) return null;
   let requete = supabase
     .from("dossiers")
-    .select(`id, ref, client_email, created_at, cabinet_id, responsable, ${EVALUATION_SELECT}`)
+    .select(CHARGE)
     .eq("id", id);
   if (cabinetId) requete = requete.eq("cabinet_id", cabinetId);
   const { data, error } = await requete.maybeSingle<DossierCharge>();
   if (error) throw new Error(`Lecture du dossier impossible : ${error.message}`);
   return data ? { dossier: data, ...evaluer(data) } : null;
+}
+
+/** Le même dossier, lu une seule fois par affichage : l'en-tête et l'onglet se le partagent. */
+export const lireDossier = cache((supabase: SupabaseClient, id: string) => chargerDossier(supabase, id));
+
+/** Plusieurs dossiers d'un coup, pour dire en clair quoi faire dans chacun. */
+export async function chargerDossiers(supabase: SupabaseClient, ids: readonly string[]): Promise<Map<string, DossierEvalue>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await supabase
+    .from("dossiers")
+    .select(CHARGE)
+    .in("id", ids)
+    .overrideTypes<DossierCharge[], { merge: false }>();
+  if (error) throw new Error(`Lecture des dossiers impossible : ${error.message}`);
+  return new Map(data.map((dossier) => [dossier.id, { dossier, ...evaluer(dossier) }]));
 }

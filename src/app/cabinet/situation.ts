@@ -1,32 +1,46 @@
-import { badge } from "@/components/dossier/badge";
+import type { NomIcone } from "@/components/ui/noms";
 import type { Suivi } from "@/lib/engine/demandes";
 
 /** Ce que le cabinet doit savoir, en une phrase : a-t-il quelque chose à faire, et sinon, qui s'en occupe. */
 export function situation({ attendu, demandes_cabinet }: Pick<Suivi, "attendu" | "demandes_cabinet">): {
+  ton: "vous" | "legalgo" | "client" | "termine";
+  icone: NomIcone;
   label: string;
+  titre: string;
   detail: string;
-  style: string | undefined;
 } {
   if (demandes_cabinet > 0) {
     return {
+      ton: "vous",
+      icone: "chat-centered-text",
       label: demandes_cabinet > 1 ? `À vous : ${demandes_cabinet} éléments` : "À vous : 1 élément",
-      detail: "Légalgo a besoin de vous pour continuer : répondez ci-dessous.",
-      style: badge.attention,
+      titre: "Nous avons besoin de vous",
+      detail: demandes_cabinet > 1 ? `${demandes_cabinet} éléments, puis Légalgo reprend la suite.` : "Un seul élément, puis Légalgo reprend la suite.",
     };
   }
   if (attendu === "client") {
     return {
+      ton: "client",
+      icone: "hourglass",
       label: "Chez votre client",
-      detail: "Légalgo a demandé des éléments à votre client et attend sa réponse. Vous n'avez rien à faire.",
-      style: badge.neutre,
+      titre: "Votre client a la main. Vous n'avez rien à faire.",
+      detail: "Légalgo lui a demandé des éléments et attend sa réponse.",
     };
   }
   if (attendu === "personne") {
-    return { label: "Terminé", detail: "La formalité est terminée.", style: badge.succes };
+    return {
+      ton: "termine",
+      icone: "seal-check",
+      label: "Terminé",
+      titre: "La formalité est terminée",
+      detail: "Vous n'avez plus rien à faire.",
+    };
   }
   return {
+    ton: "legalgo",
+    icone: "gear-six",
     label: "Légalgo s'en occupe",
-    detail: "Légalgo traite le dossier. Vous n'avez rien à faire : si nous avons besoin de vous, ce sera affiché ici.",
-    style: badge.neutre,
+    titre: "Tout avance. Vous n'avez rien à faire.",
+    detail: "Légalgo s'en occupe. Si nous avons besoin de vous, ce sera affiché ici.",
   };
 }

@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
-    "build": "next build && npm run poids",
+    "dev": "npm run visionneuse && next dev --turbopack",
+    "build": "npm run visionneuse && next build && npm run poids",
     "start": "next start",
     "lint": "eslint .",
+    "visionneuse": "tsx scripts/copier-visionneuse.ts",
     "poids": "tsx scripts/controler-poids.ts",
     "regles": "tsx scripts/versionner-regles.ts",
     "test": "tsx --test tests/*.test.ts",

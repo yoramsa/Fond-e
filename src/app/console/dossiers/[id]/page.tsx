@@ -1,28 +1,32 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Comparaisons } from "@/components/dossier/controles";
-import { DocumentList } from "@/components/dossier/document-list";
-import { DossierEtat } from "@/components/dossier/dossier-etat";
-import { DossierInfos } from "@/components/dossier/dossier-infos";
+import { Coherence } from "@/components/dossier/coherence";
+import { Documents } from "@/components/dossier/documents";
+import fiche from "@/components/dossier/fiche.module.css";
+import { InfosDossier } from "@/components/dossier/infos";
 import { PiecesAttendues } from "@/components/dossier/pieces-attendues";
-import { Journal } from "@/components/journal/journal";
+import { JournalDossier } from "@/components/supervision/evenements";
+import { Technique } from "@/components/supervision/fiche";
+import styles from "@/components/supervision/supervision.module.css";
+import { Icone } from "@/components/ui/icone";
+import { rangEtape } from "@/components/ui/etapes";
+import { Route } from "@/components/ui/route";
+import { nomDossier } from "@/lib/adresses";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
-import {
-  COLONNES_JOURNAL,
-  COLONNES_SIGNALEMENTS,
-  ligneJournal,
-  ligneSignalement,
-  type LigneJournal,
-} from "@/lib/journal";
-import styles from "@/components/dossier/dossier.module.css";
+import { etapeActuelle } from "@/lib/engine/demandes";
+import { formatDateTime, pluriel } from "@/lib/format";
+import { COLONNES_JOURNAL, lireEvenement, type LigneJournal } from "@/lib/journal";
+
+export const metadata: Metadata = { title: "Dossier supervisé" };
 
 export default async function ConsoleDossierPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase } = await requirePlatformAdmin();
   const charge = await chargerDossier(supabase, id);
   if (!charge) notFound();
-  const { dossier, evaluation } = charge;
+  const { dossier, evaluation, suivi } = charge;
 
   const [{ data: cabinet }, journal, signalements] = await Promise.all([
     supabase.from("cabinets").select("name").eq("id", dossier.cabinet_id).maybeSingle(),
@@ -34,44 +38,69 @@ export default async function ConsoleDossierPage({ params }: { params: Promise<{
       .overrideTypes<LigneJournal[], { merge: false }>(),
     supabase
       .from("signalements_envoi")
-      .select(COLONNES_SIGNALEMENTS)
+      .select("id, filename, size_bytes, erreur, created_at")
       .eq("dossier_id", id)
       .order("created_at", { ascending: false }),
   ]);
   if (journal.error || signalements.error) {
     throw new Error(`Lecture du journal impossible : ${(journal.error ?? signalements.error)?.message}`);
   }
+  const etape = etapeActuelle(dossier, evaluation);
 
   return (
-    <div>
-      <Link href="/console" className={styles.back}>
-        ← Supervision
-      </Link>
-      <DossierEtat dossier={dossier} state={evaluation.state} />
-      <p className={styles.message}>
-        Consultation seule. Ce dossier est traité par l&apos;équipe Légalgo, avec un compte de l&apos;équipe.
-      </p>
-      <div className={styles.grid}>
-        <div className={styles.column}>
-          <PiecesAttendues evaluation={evaluation} />
-          <Comparaisons comparaisons={evaluation.comparaisons} edition={null} />
-          <div className={styles.card}>
-            <h2 className={styles.cardTitle}>Documents reçus ({dossier.documents.length})</h2>
-            <DocumentList dossier={dossier} documents={evaluation.documents} />
-          </div>
-          <div className={styles.card}>
-            <h2 className={styles.cardTitle}>Journal du dossier</h2>
-            <Journal events={journal.data.map(ligneJournal)} />
-          </div>
-          {signalements.data.length > 0 ? (
-            <div className={styles.card}>
-              <h2 className={styles.cardTitle}>Envois interrompus ({signalements.data.length})</h2>
-              <Journal events={signalements.data.map(ligneSignalement)} />
-            </div>
-          ) : null}
-        </div>
-        <DossierInfos dossier={dossier} cabinetName={cabinet?.name} />
+    <div className={fiche.page}>
+      <div>
+        <Link href="/console/dossiers" className="lien">
+          <Icone nom="arrow-left" />
+          Dossiers
+        </Link>
+        <h1>{nomDossier(dossier)}</h1>
+        <p className="doux">
+          {dossier.client_full_name}, {dossier.ref}. {suivi.libelle}.
+        </p>
+        <br />
+        <p className="avis">
+          <Icone nom="eye" />
+          Consultation seule. Ce dossier est traité par l&apos;équipe Légalgo, avec un compte de l&apos;équipe.
+        </p>
       </div>
+      <div className="ordi">
+        <Route rang={rangEtape(dossier.formality_type, etape.label)} terminee={etape.terminee} />
+      </div>
+      <section className={fiche.section}>
+        <h2>
+          Journal du dossier <small>{pluriel(journal.data.length, "événement", "événements")}</small>
+        </h2>
+        <JournalDossier evenements={journal.data.map(lireEvenement)} />
+      </section>
+      {signalements.data.length > 0 ? (
+        <section className={fiche.section}>
+          <h2>Envois interrompus ({signalements.data.length})</h2>
+          <ul>
+            {signalements.data.map((s) => (
+              <li key={s.id} className={fiche.groupe}>
+                <details className={styles.journalItem}>
+                  <summary className={fiche.ligne}>
+                    <span>
+                      <b>L&apos;envoi du document « {s.filename} » n&apos;a pas abouti. Il peut être relancé.</b>
+                      <small>Signalé par le navigateur, {formatDateTime(s.created_at)}</small>
+                    </span>
+                    <Icone nom="caret-down" />
+                  </summary>
+                  <Technique valeurs={{ signalement: s.id, taille: s.size_bytes === null ? null : `${s.size_bytes} octets`, erreur: s.erreur }} />
+                </details>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      <section className={fiche.section}>
+        <h2>Documents reçus ({dossier.documents.length})</h2>
+        <Documents dossier={dossier} documents={evaluation.documents} />
+      </section>
+      <Coherence comparaisons={evaluation.comparaisons} />
+      <PiecesAttendues evaluation={evaluation} />
+      <InfosDossier dossier={dossier} cabinet={cabinet?.name ?? null} />
     </div>
   );
 }

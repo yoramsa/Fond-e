@@ -12,6 +12,8 @@ function politique(nonce: string): string {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' ${dev ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
+    // Le lecteur de PDF du navigateur travaille dans un fil séparé, servi par nous.
+    "worker-src 'self'",
     "img-src 'self' data: blob:",
     `connect-src 'self' ${new URL(supabaseUrl()).origin}`,
     "object-src 'none'",
@@ -63,5 +65,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|visionneuse/).*)"],
 };

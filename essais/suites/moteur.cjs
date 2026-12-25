@@ -1,6 +1,6 @@
 const { chromium, devices } = require("playwright");
 const fs = require("fs");
-const { BASE, pw, DIR, piece, mode: MODE, navigateur, dossierAlpha } = require("../outils.cjs");
+const { BASE, pw, DIR, piece, mode: MODE, navigateur, preparer, sortir } = require("../outils.cjs");
 const F = piece,
   C = piece;
 let bad = 0,
@@ -37,11 +37,20 @@ const ok = (l, p, x = "") => {
   await login(tel ? "gamma" : "delta");
   const shot = (x) => p.screenshot({ path: `${DIR}/n-${M}-${x}.png`, fullPage: true });
   const fits = async (x) =>
-    ok(x + " : sans débordement", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  const main = async () => (await p.locator("main").innerText()).replace(/[\u00a0\u202f]/g, " ");
-  const ouvrir = () => p.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+    ok(x + " : sans débordement", await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+  const main = async () => {
+    await p.locator("main h1:visible, main h2:visible").first().waitFor();
+    return (await p.locator("main").innerText()).replace(/[\u00a0\u202f]/g, " ").replace(/\u2060/g, "");
+  };
+  const ouvrir = () => p.evaluate(() => document.querySelectorAll("main details").forEach((d) => (d.open = true)));
   const row = (x) => p.locator('[class*="docRow"]').filter({ hasText: x });
+  // Une page par sujet : documents, pièces attendues.
+  const aller = async (suite) => {
+    if (p.url() !== url + suite) await p.goto(url + suite);
+    await p.locator("main h2:visible").first().waitFor();
+  };
   const att = async (l) => {
+    await aller("/informations");
     await ouvrir();
     return (
       await p
@@ -61,34 +70,34 @@ const ok = (l, p, x = "") => {
     ok(`${l} : ${s}`, x.endsWith(s), x);
   };
   const fin = () =>
-    p.waitForFunction(() => !document.body.innerText.includes("Lecture en cours"), null, {
+    p.waitForFunction(() => !/Lecture en cours|Légalgo lit/.test(document.body.innerText), null, {
       timeout: 180000,
       polling: 500,
     });
   const deposer = async (fs2) => {
+    await aller("/documents");
     await p.locator("input[type=file]").setInputFiles(fs2);
     for (const f of fs2) await row(f.split("/").pop()).waitFor({ timeout: 60000 });
     await fin();
   };
 
   await p.goto(BASE + "/cabinet/dossiers/nouveau");
-  await p.selectOption("#formality_type", "creation_sasu");
-  await p.fill("#client_full_name", "Camille Durantin");
-  await p.fill("#client_email", "camille@exemple.fr");
-  await p.fill("#company_name", "Atelier Boréal");
-  await p.getByText("Oui, Légalgo lui demande").click();
-  await p.getByRole("button", { name: "Confier la formalité" }).click();
+  await preparer(p, { nom: "Camille Durantin", email: "camille@exemple.fr", societe: "Atelier Boréal", contact: "oui" });
+  await p.getByRole("button", { name: "Confier à Légalgo" }).click();
   await p.waitForURL(/dossiers\/[0-9a-f-]{36}$/, { timeout: 60000 });
   const url = p.url().replace("/cabinet/", "/equipe/");
-  await p.getByRole("button", { name: "Se déconnecter" }).click();
-  await p.waitForURL("**/connexion");
+  await sortir(p);
   await p.fill("#email", "test.equipe.lea@legalgo-test.local");
   await p.fill("#password", pw);
   await p.click("button[type=submit]");
   await p.waitForURL("**/equipe");
-  await p.goto(url);
+  await aller("/documents");
+  ok("dossier sans document : dit clairement", (await main()).includes("Aucun document pour l'instant"));
+  await fits("documents vides");
+  await shot("0-vide");
+  await aller("/informations");
   let t = await main();
-  ok("dossier vide : 2 documents à fournir, pas plus", /2 à fournir/.test(t) && !/manquant/i.test(t), t);
+  ok("dossier vide : 2 documents à fournir, pas plus", /2 à fournir/.test(await p.locator("main").textContent()) && !/manquant/i.test(t), t);
   await chk("Statuts datés et signés", "À venir");
   await chk("Attestation de dépôt", "À venir");
   await chk("Attestation de parution", "À venir");
@@ -103,11 +112,11 @@ const ok = (l, p, x = "") => {
   await ouvrir();
   const act = p.locator("main li").filter({ hasText: "Autorisation, diplôme" }).last();
   await act.getByRole("button", { name: "Oui" }).click();
-  await p.getByText("Réponse : oui").waitFor();
-  await p.waitForTimeout(500);
+  await act.locator("button[aria-pressed=true]", { hasText: "Oui" }).waitFor();
   await chk("Autorisation, diplôme", "À fournir");
-  await act.getByRole("button", { name: /Modifier/ }).click();
-  await act.getByRole("button", { name: "Oui" }).waitFor();
+  // La même réponse, une seconde fois, est retirée.
+  await act.getByRole("button", { name: "Oui" }).click();
+  await act.locator("button[aria-pressed=true]").waitFor({ state: "detached" });
   await chk("Autorisation, diplôme", "À préciser");
 
   let t0 = Date.now();
@@ -156,34 +165,49 @@ const ok = (l, p, x = "") => {
     await row("abime.pdf").innerText(),
   );
   ok("image abîmée expliquée", /abîmé/.test(await row("photo.jpg").innerText()), await row("photo.jpg").innerText());
+  await fits("documents");
+  await shot("2-documents");
   await chk("Projet de statuts", "À vérifier");
-  await fits("fiche");
-  await p.reload();
+  await fits("informations");
+  await aller("/documents");
   await shot("2-fiche");
   await ouvrir();
   t = await main();
-  ok("comparaisons affichées", t.includes("Cohérence entre les documents") && /Identité du président/.test(t));
+  ok("comparaisons affichées", t.includes("Cohérence entre les documents") && /Identité du président/.test(await p.locator("main").textContent()));
   ok("aucun bouton IA (désactivée)", !/Demander l'aide d'une IA/.test(t));
 
-  await row("A-statuts").getByRole("link", { name: "Statuts", exact: true }).click();
-  await p.waitForURL(/documents\//);
-  t = await main();
+  const deplier = () => p.evaluate(() => document.querySelectorAll("main details").forEach((d) => (d.open = true)));
+  const infos = async () => (await p.locator("main").textContent()).replace(/[\u00a0\u202f]/g, " ").replace(/\u2060/g, "");
+  await row("A-statuts").getByRole("link").first().click();
+  await p.waitForURL(/documents\/./);
+  await p.getByText("Ce fichier", { exact: true }).waitFor();
+  await deplier();
+  await p.getByRole("button", { name: /^Montrer dans le document : .*[Cc]apital/ }).first().click();
+  t = await infos();
   ok(
     "informations et provenance",
     /ATELIER BORÉAL/.test(t) && /1 000 €/.test(t) && /Page 1/.test(t) && /texte du fichier/.test(t),
     t,
   );
-  ok("lu sur notre serveur, rien à une IA", t.includes("Rien n'a été envoyé à une IA"));
+  ok("lu sur notre serveur, rien à une IA", t.includes("rien n'a été envoyé à une IA"), t);
   ok("contrôles visibles", /Cohérence du capital/.test(t) && /100 × 10 € = 1 000 €/.test(t), t);
-  await fits("détail");
+  // Le vrai PDF est dessiné dans la page, avec le passage lu surligné.
+  await p.locator('section[aria-label^="Document :"] canvas').first().waitFor();
+  await p.waitForTimeout(700);
+  ok("le PDF est affiché, passage lu surligné", (await p.locator('section[aria-label^="Document :"] [class*=actif]').count()) > 0);
+  await fits("vérification");
   await shot("3-detail-statuts");
-  const lien = await p.getByRole("link", { name: "Ouvrir" }).getAttribute("href");
+  const lien = await p.getByRole("link", { name: "Ouvrir le fichier" }).getAttribute("href");
   const rep = await ctx.request.get(BASE + lien);
   ok("ouverture du PDF privé", rep.status() === 200 && /pdf/.test(rep.headers()["content-type"]), rep.status());
-  const sig = p.getByRole("group", { name: "Signature" });
-  await sig.getByRole("button", { name: "Non" }).click();
-  await p.getByText("Réponse : non").waitFor();
-  ok("signature : non, sans anomalie", (await main()).includes("Ce n'est pas une anomalie"));
+  const statuts = p.url().split("?")[0];
+  await p.getByRole("group", { name: "Ce document est-il signé ?" }).or(p.locator("main [role=group]").filter({ hasText: "Pas encore" })).first().getByRole("button", { name: "Pas encore" }).click();
+  await p.waitForURL((u) => !u.href.startsWith(statuts));
+  ok("une réponse mène au point suivant", true);
+  await p.goto(statuts);
+  await p.getByText("Ce fichier", { exact: true }).waitFor();
+  await deplier();
+  ok("signature : non, sans anomalie", /Réponse : non/.test(await infos()), await infos());
   await p.getByRole("button", { name: "Corriger : Durée" }).click();
   await p.getByRole("textbox", { name: "Durée" }).fill("abc");
   await p.getByRole("button", { name: "Enregistrer" }).click();
@@ -191,62 +215,100 @@ const ok = (l, p, x = "") => {
   ok("valeur absurde refusée", true);
   await p.getByRole("textbox", { name: "Durée" }).fill("50");
   await p.getByRole("button", { name: "Enregistrer" }).click();
-  await p.getByText("Validé par une personne").waitFor();
-  ok("correction enregistrée, lecture conservée", /lu « 99/.test(await main()), await main());
-  await p.getByRole("button", { name: "Revenir à la lecture" }).click();
-  await p.getByText("Validé par une personne").waitFor({ state: "detached" });
-  ok("correction annulée", true);
-  await p.goto(url);
+  await p.getByRole("textbox", { name: "Durée" }).waitFor({ state: "detached" });
+  const duree = p.getByRole("button", { name: "Montrer dans le document : Durée" });
+  ok("correction enregistrée", /50/.test(await duree.innerText()), await duree.innerText());
+  await duree.click();
+  const revenir = p.getByRole("button", { name: /Revenir à la lecture/ });
+  ok("lecture d'origine conservée", /99/.test(await revenir.innerText()), await revenir.innerText());
+  await revenir.click();
+  await revenir.waitFor({ state: "detached" });
+  ok("correction annulée", /99/.test(await duree.innerText()), await duree.innerText());
   await chk("Projet de statuts", "Trouvé");
   await chk("Attestation de dépôt", "Trouvé");
   await chk("Statuts datés et signés", "À signer");
   await chk("Attestation de parution", "À venir");
 
-  await row("cni.heic").getByRole("link", { name: "Pièce d'identité", exact: true }).click();
-  await p.waitForURL(/documents\//);
-  t = await main();
+  const fiche = async (x) => {
+    await aller("/documents");
+    await row(x).getByRole("link").first().click();
+    await p.waitForURL(/documents\/./);
+    await p.getByText("Ce fichier", { exact: true }).waitFor();
+    await deplier();
+  };
+  await fiche("cni.heic");
+  // Chaque point du document est une question ; on les parcourt toutes.
+  t = "";
+  const debut = p.url().split("?")[0];
+  for (let i = 0; i < 6 && p.url().startsWith(debut); i++) {
+    await deplier();
+    t += await infos();
+    const suite = p.getByRole("link", { name: "Point suivant" }).first();
+    if (!(await suite.count())) break;
+    const ici = p.url();
+    await suite.click();
+    await p.waitForURL((u) => u.href !== ici);
+    await p.getByText(/Ce fichier|Les deux sont exactes/).first().waitFor();
+  }
   ok("carte expirée signalée", t.includes("Expirée depuis le 01/03/2025"), t);
-  ok("OCR indiqué avec sa confiance", /reconnaissance de caractères/.test(t) && /% de confiance/.test(t));
-  ok("carte sans bande optique : dit clairement", t.includes("Bande de lecture optique non lue"), t.slice(-900));
+  await p.goto(debut);
+  await p.getByText("Ce fichier", { exact: true }).waitFor();
+  await deplier();
+  await p.getByRole("button", { name: /^Montrer dans le document/ }).first().click();
+  t = await infos();
+  ok("OCR indiqué avec sa confiance", /lue sur l'image à \d+ %/.test(t), t);
+  ok("carte sans bande optique : dit clairement", /[Bb]ande de lecture optique non lue/.test(t), t.slice(-900));
   await shot("4-detail-identite");
-  await p.goto(url);
-  await row("A-energie").getByRole("link", { name: "Justificatif de domicile", exact: true }).click();
-  await p.waitForURL(/documents\//);
+  await fiche("A-energie");
   t = await main();
   ok("justificatif trop ancien", t.includes("plus de 3 mois"), t);
-  const v = p.locator("main li").filter({ hasText: "Ancienneté du justificatif" }).first();
-  await v.getByRole("button", { name: "J'ai vérifié" }).click();
-  await v.getByText("Vérifié par une personne").waitFor();
-  ok("doute levé par une personne", true);
-  await v.getByRole("button", { name: "Annuler" }).click();
-  await v.getByRole("button", { name: "J'ai vérifié" }).waitFor();
+  const energie = p.url().split("?")[0];
+  await p.getByRole("button", { name: "Il convient quand même" }).click();
+  await p.waitForURL((u) => !u.href.startsWith(energie));
+  await p.goto(energie);
+  await p.getByText("Ce fichier", { exact: true }).waitFor();
+  await deplier();
+  const annuler = p.getByRole("button", { name: "Vérifié par l'équipe. Annuler" });
+  ok("doute levé par une personne", (await annuler.count()) === 1, await infos());
+  await annuler.click();
+  await p.getByRole("button", { name: "Il convient quand même" }).waitFor();
   ok("et rétabli", true);
 
-  await p.goto(url);
-  await row("recette.pdf").getByRole("combobox").selectOption("procuration");
+  await fiche("recette.pdf");
+  await p.getByRole("group", { name: "Type du document" }).getByRole("button", { name: /^Procuration/ }).click();
+  await p.getByRole("status").filter({ hasText: "Procuration" }).or(p.locator("header").filter({ hasText: "Procuration" })).first().waitFor({ state: "attached", timeout: 60000 });
   await fin();
-  await row("recette.pdf").getByText("Procuration").first().waitFor();
-  ok("type indiqué à la main", (await row("recette.pdf").innerText()).startsWith("Procuration"));
-  await row("recette.pdf").getByRole("link", { name: "Procuration", exact: true }).click();
-  await p.waitForURL(/documents\//);
-  ok("informations absentes demandées", /Non trouvé/.test(await main()));
-  await p.getByRole("combobox").selectOption("annuler");
-  await p.getByText("Document non reconnu").waitFor({ timeout: 60000 });
+  await deplier();
+  ok("informations absentes demandées", /Non trouvé|que lit-on/.test(await infos()), await infos());
+  const recette = p.url().split("?")[0];
+  await aller("/documents");
+  ok("type indiqué à la main", /^Procuration/.test((await row("recette.pdf").getByRole("link").first().innerText()).trim()), await row("recette.pdf").innerText());
+  await p.goto(recette);
+  await p.getByText("Ce fichier", { exact: true }).waitFor();
+  await deplier();
+  await p.getByRole("button", { name: "Changer le type, ou l'écarter" }).click();
+  await p.getByRole("button", { name: "Laisser Légalgo reconnaître" }).click();
+  await p.getByRole("button", { name: "Laisser Légalgo reconnaître" }).waitFor({ state: "detached", timeout: 60000 });
+  await p.getByRole("heading", { name: "Quel est ce document ?" }).waitFor({ timeout: 60000 });
+  await aller("/documents");
+  await row("recette.pdf").getByText("Document non reconnu").waitFor({ timeout: 60000 });
   ok("correction de type annulée", true);
-  await p.goto(url);
   await deposer([C("B-passeport.photo.jpg")]);
-  await row("B-passeport").getByRole("link").first().click();
-  await p.waitForURL(/documents\//);
-  t = await main();
+  await fiche("B-passeport");
+  t = await infos();
   ok("passeport : clés de contrôle exactes", t.includes("Clés de contrôle des dates exactes"), t);
+  await aller("/documents");
+  t = await p.locator("main").textContent();
   ok("autre personne que le client : signalé", /Client du dossier/.test(t) && /Différent/.test(t), t.slice(-900));
-  await p.goto(url);
-  await p.goto(BASE + "/equipe?q=" + (await p.locator("main").innerText()).match(/LG-\d+-\d+/)[0]);
+  const ref = (await p.locator("main").textContent()).match(/LG-\d+-\d+/)[0];
+  await p.goto(BASE + "/equipe?q=" + ref);
+  await p.locator("main h1:visible").first().waitFor();
   await fits("tableau");
   await shot("5-tableau");
   ok(
     "tableau : état réel",
-    /point|demander|vérifier|contradiction/.test(await p.locator(`a[href$="${url.split("/").pop()}"]`).innerText()),
+    (await p.locator(`main a[href*="${url.split("/").pop()}"]`).count()) > 0 && /1 dossier trouvé/.test(await main()),
+    await main(),
   );
   const alt = await ctx.request.get(url.replace("/equipe/", "/console/"), { maxRedirects: 0 }).catch(() => null);
   ok(
@@ -255,8 +317,7 @@ const ok = (l, p, x = "") => {
     alt?.status(),
   );
 
-  await p.getByRole("button", { name: "Se déconnecter" }).click();
-  await p.waitForURL("**/connexion");
+  await sortir(p);
   await login("alpha");
   const interdit = await p.goto(url.replace("/equipe/", "/cabinet/"));
   ok("dossier d'un autre cabinet : introuvable", interdit.status() === 404, interdit.status());
@@ -270,7 +331,7 @@ const ok = (l, p, x = "") => {
     t.includes("lu sur notre serveur : Statuts") && t.includes("« ancien.doc » a échoué"),
     t.slice(-1500),
   );
-  const j = await p.locator("[class*=journal]").first().textContent();
+  const j = (await p.locator("[class*=journalItem]").allTextContents()).join("\n");
   ok("journal sans donnée personnelle lue", !/DURANTIN|Tilleuls|1 000/.test(j));
   ok(
     "journal : réponses humaines",
@@ -303,7 +364,7 @@ const ok = (l, p, x = "") => {
   await shot("8-regles");
   await p.locator("summary").filter({ hasText: "Reconnaître : statuts" }).click();
   t = await main();
-  ok("règle rejouée à l'instant", t.includes("Vérifiée à l'instant") && t.includes("v1 · "));
+  ok("règle rejouée à l'instant", t.includes("Vérifiée à l'instant") && /v1, \d\d\/\d\d\/\d{4}/.test(t));
   ok("aucun échec de règle", !/Échec de la vérification/.test(await p.locator("main").textContent()));
   await fits("règle ouverte");
   await p.locator("details[open]").screenshot({ path: `${DIR}/n-${M}-9-regle.png` });

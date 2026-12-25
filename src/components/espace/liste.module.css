@@ -1,0 +1,130 @@
+/* Éléments communs aux listes de l'équipe, du cabinet et de la supervision. */
+.page {
+  animation: monter 0.32s var(--elan) backwards;
+  padding: 38px 56px 60px;
+  max-width: 1400px;
+}
+.tete {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px 24px;
+  margin-bottom: 20px;
+}
+.tete h1 {
+  font-size: 42px;
+}
+.barre {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.segment {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--creux);
+}
+.segment a {
+  min-height: 38px;
+  display: grid;
+  place-items: center;
+  padding: 0 15px;
+  border-radius: 10px;
+  font-weight: 590;
+  font-size: 15px;
+  color: var(--doux);
+  white-space: nowrap;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.segment a[aria-current] {
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: var(--o1);
+}
+.onglets {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.onglets a {
+  flex: none;
+  min-height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 0 15px;
+  border-radius: 11px;
+  font-weight: 590;
+  color: var(--doux);
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.onglets a[aria-current] {
+  background: var(--foret);
+  color: #fff;
+}
+.puce {
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--trait);
+  color: var(--doux);
+  font-weight: 560;
+  white-space: nowrap;
+}
+.puce svg {
+  width: 18px;
+  height: 18px;
+}
+.puce[aria-current] {
+  color: var(--rouge);
+  background: var(--rouge-f);
+  box-shadow: inset 0 0 0 1.5px #e3b3aa;
+}
+.note {
+  color: var(--doux);
+  font-size: 15px;
+  margin-bottom: 14px;
+}
+.age {
+  color: var(--doux);
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  .page {
+    padding-inline: 32px;
+  }
+}
+@media (max-width: 700px) {
+  .page {
+    padding: 12px 18px 32px;
+  }
+  .tete {
+    display: block;
+  }
+  .tete h1 {
+    font-size: 36px;
+    margin-bottom: 16px;
+  }
+  .segment {
+    display: flex;
+  }
+  .segment a {
+    flex: 1;
+  }
+  .onglets {
+    margin-inline: -18px;
+    padding-inline: 18px;
+  }
+}
