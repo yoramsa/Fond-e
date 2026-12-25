@@ -8,6 +8,13 @@ import { PiecesAttendues } from "@/components/dossier/pieces-attendues";
 import { Journal } from "@/components/journal/journal";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
+import {
+  COLONNES_JOURNAL,
+  COLONNES_SIGNALEMENTS,
+  ligneJournal,
+  ligneSignalement,
+  type LigneJournal,
+} from "@/lib/journal";
 import styles from "../../../cabinet/(espace)/dossiers/[id]/page.module.css";
 
 export default async function ConsoleDossierPage({ params }: { params: Promise<{ id: string }> }) {
@@ -17,15 +24,23 @@ export default async function ConsoleDossierPage({ params }: { params: Promise<{
   if (!charge) notFound();
   const { dossier, evaluation } = charge;
 
-  const [{ data: cabinet }, { data: events, error }] = await Promise.all([
+  const [{ data: cabinet }, journal, signalements] = await Promise.all([
     supabase.from("cabinets").select("name").eq("id", dossier.cabinet_id).maybeSingle(),
     supabase
       .from("dossier_events")
-      .select("id, category, message_human, detail, created_at")
+      .select(COLONNES_JOURNAL)
+      .eq("dossier_id", id)
+      .order("created_at", { ascending: false })
+      .overrideTypes<LigneJournal[], { merge: false }>(),
+    supabase
+      .from("signalements_envoi")
+      .select(COLONNES_SIGNALEMENTS)
       .eq("dossier_id", id)
       .order("created_at", { ascending: false }),
   ]);
-  if (error) throw new Error(`Lecture du journal impossible : ${error.message}`);
+  if (journal.error || signalements.error) {
+    throw new Error(`Lecture du journal impossible : ${(journal.error ?? signalements.error)?.message}`);
+  }
 
   return (
     <div>
@@ -43,8 +58,14 @@ export default async function ConsoleDossierPage({ params }: { params: Promise<{
           </div>
           <div className={styles.card}>
             <h2 className={styles.cardTitle}>Journal du dossier</h2>
-            <Journal events={events} />
+            <Journal events={journal.data.map(ligneJournal)} />
           </div>
+          {signalements.data.length > 0 ? (
+            <div className={styles.card}>
+              <h2 className={styles.cardTitle}>Envois interrompus ({signalements.data.length})</h2>
+              <Journal events={signalements.data.map(ligneSignalement)} />
+            </div>
+          ) : null}
         </div>
         <DossierInfos dossier={dossier} cabinetName={cabinet?.name} />
       </div>

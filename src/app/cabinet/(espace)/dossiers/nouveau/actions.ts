@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { requireCabinetMember } from "@/lib/auth/guards";
-import { logEvent } from "@/lib/engine/audit";
 import { isUuid } from "@/lib/engine/documents";
 
 export type CreateDossierResult = { success: true } | { success: false; error: string };
@@ -41,19 +40,15 @@ export async function createDossierAction(input: {
     return { success: false, error: "L'adresse e-mail du client n'est pas valide." };
   }
 
-  const { data: dossier, error } = await supabase
-    .from("dossiers")
-    .insert({
-      id: input.dossierId,
-      cabinet_id: cabinetId,
-      formality_type: formalityType,
-      client_full_name: clientFullName,
-      client_email: clientEmail,
-      company_name: companyName || null,
-      created_by: user.id,
-    })
-    .select("ref")
-    .single();
+  const { error } = await supabase.from("dossiers").insert({
+    id: input.dossierId,
+    cabinet_id: cabinetId,
+    formality_type: formalityType,
+    client_full_name: clientFullName,
+    client_email: clientEmail,
+    company_name: companyName || null,
+    created_by: user.id,
+  });
 
   if (error?.code === UNIQUE_VIOLATION) {
     const { data: existing } = await supabase
@@ -64,26 +59,10 @@ export async function createDossierAction(input: {
       .maybeSingle();
     if (existing) return { success: true };
   }
-  if (error || !dossier) {
+  if (error) {
     console.error("[dossiers] création échouée", error);
     return { success: false, error: "Impossible de créer le dossier pour le moment. Réessayez." };
   }
-
-  await logEvent(supabase, {
-    cabinetId,
-    dossierId: input.dossierId,
-    category: "metier",
-    actorUserId: user.id,
-    eventType: "dossier_cree",
-    messageHuman: `Dossier ${dossier.ref} créé pour ${clientFullName}${
-      companyName ? ` (${companyName})` : ""
-    }.`,
-    detail: {
-      formality_type: formalityType,
-      client_email: clientEmail,
-      company_name: companyName || null,
-    },
-  });
 
   revalidatePath("/cabinet");
   return { success: true };

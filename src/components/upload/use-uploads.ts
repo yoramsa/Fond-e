@@ -88,7 +88,6 @@ export function useUploads() {
           dossierId: target.dossierId,
           uploadId: item.id,
           filename: item.file.name,
-          attempts,
         });
         if (result.success) {
           // Le fichier est en sécurité : si la demande se perd, la fiche la refait à l'ouverture.
@@ -109,7 +108,6 @@ export function useUploads() {
       dossierId: target.dossierId,
       filename: item.file.name,
       sizeBytes: item.file.size,
-      attempts,
       technical,
     }).catch(() => undefined);
     return false;

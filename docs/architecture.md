@@ -36,5 +36,17 @@ migrations (`ignoreCommand` dans `vercel.json`).
 - Cloisonnement par cabinet dans la base (RLS), et droits limités à ce que l'application utilise :
   toute nouvelle table naît fermée, sa migration doit dire qui y accède.
 - Journal d'audit : ni modification, ni suppression, ni vidage. Lecture réservée à la supervision.
+  Seule la base y écrit (migration 0013) : chaque événement naît de la modification réelle, dans la
+  même transaction, avec l'auteur et la date constatés par la base. L'application ne peut pas en déclarer.
+  **Toute nouvelle action à tracer passe par un déclencheur ou une fonction de la base**, jamais par
+  un appel de l'application.
+- Résultat d'une lecture : seule information du journal que la base ne constate pas elle-même. Le
+  serveur la signe (`src/lib/lecture/ordre.ts`, clé `LEGALGO_SIGNATURE`, même valeur que le secret
+  `legalgo_signature` du coffre Supabase). Ni le navigateur ni la session d'un cabinet n'y ont accès.
+- Envois interrompus : dits par le navigateur, donc invérifiables. Ils sont dans `signalements_envoi`,
+  montrés à la supervision à part, hors du journal.
+- Variables : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (publiques) et
+  `LEGALGO_SIGNATURE` (secrète). Rien d'autre n'est nécessaire.
 - L'application n'utilise aucune clé maître : elle agit toujours avec les droits de la personne connectée.
+  La clé maître de Supabase (`service_role`) n'a plus aucun droit sur les tables.
 - Politique de contenu à jeton unique par page (`src/proxy.ts`), en-têtes dans `next.config.ts`.

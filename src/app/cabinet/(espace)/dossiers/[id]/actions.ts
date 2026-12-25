@@ -2,12 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { requireCabinetMember } from "@/lib/auth/guards";
-import { logEvent } from "@/lib/engine/audit";
 import { buildStoragePath, isAllowedFile, isUuid } from "@/lib/engine/documents";
-import { formalite } from "@/lib/engine/formalites";
 import { lireCible } from "@/lib/engine/evaluation";
-import { champDefinition, isPieceCode, pieceDefinition } from "@/lib/engine/pieces";
-import { titreRegle } from "@/lib/engine/regles";
+import { formalite } from "@/lib/engine/formalites";
+import { champDefinition, isPieceCode } from "@/lib/engine/pieces";
 import { forme } from "@/lib/engine/valeurs";
 
 export type RegisterResult =
@@ -26,7 +24,6 @@ export async function registerDocumentAction(input: {
   dossierId: string;
   uploadId: string;
   filename: string;
-  attempts: number;
 }): Promise<RegisterResult> {
   const { supabase, user, cabinetId } = await requireCabinetMember();
   const filename = String(input.filename).slice(0, 255);
@@ -86,53 +83,28 @@ export async function registerDocumentAction(input: {
     return { success: false, retryable: true, error: "Enregistrement impossible. Réessayez." };
   }
 
-  await logEvent(supabase, {
-    cabinetId,
-    dossierId: input.dossierId,
-    category: "metier",
-    actorUserId: user.id,
-    eventType: "document_depose",
-    messageHuman: `Document « ${filename} » déposé${
-      duplicate ? " (un fichier du même nom existait déjà sur ce dossier)" : ""
-    }.`,
-    detail: {
-      filename,
-      size_bytes: size,
-      content_type: stored.contentType ?? null,
-      duplicate,
-      tentatives: Number(input.attempts) || 1,
-    },
-  });
-
   // La page s'actualise après avoir demandé la lecture, pour ne pas montrer un document en attente.
   return { success: true, documentId: created.id, duplicate };
 }
 
+/** Ce que dit le navigateur ne se vérifie pas : un signalement pour la supervision, hors du journal d'audit. */
 export async function reportUploadFailureAction(input: {
   dossierId: string;
   filename: string;
   sizeBytes: number;
-  attempts: number;
   technical: string;
 }): Promise<void> {
-  const { supabase, user, cabinetId } = await requireCabinetMember();
+  const { supabase, cabinetId } = await requireCabinetMember();
   if (!isUuid(input.dossierId)) return;
 
-  const filename = String(input.filename).slice(0, 255);
-  await logEvent(supabase, {
-    cabinetId,
-    dossierId: input.dossierId,
-    category: "systeme",
-    actorUserId: user.id,
-    eventType: "document_envoi_echoue",
-    messageHuman: `L'envoi du document « ${filename} » n'a pas abouti. Il peut être relancé.`,
-    detail: {
-      filename,
-      size_bytes: Number(input.sizeBytes) || 0,
-      tentative: Number(input.attempts) || 1,
-      erreur: String(input.technical).slice(0, 500),
-    },
+  const { error } = await supabase.from("signalements_envoi").insert({
+    cabinet_id: cabinetId,
+    dossier_id: input.dossierId,
+    filename: String(input.filename).slice(0, 255),
+    size_bytes: Math.trunc(Number(input.sizeBytes)) || 0,
+    erreur: String(input.technical).slice(0, 500),
   });
+  if (error) console.error("[documents] signalement échoué", error);
 }
 
 export async function getDocumentSignedUrlAction(
@@ -195,19 +167,6 @@ function verifierReponse({ cible, empreinte, valeur }: Reponse, formalityType: s
   }
 }
 
-/** Ce que le journal retient d'une réponse : son objet, jamais la valeur saisie. */
-function decrireReponse(cible: string, valeur: string | undefined, formalityType: string): string {
-  const { genre, champ } = lireCible(cible);
-  const [, objet, suite] = cible.split(":");
-  if (genre === "champ" && champ) return `Information renseignée par le cabinet : ${champDefinition(champ).label}`;
-  if (genre === "signature") return `Signature constatée par le cabinet : ${valeur}`;
-  if (genre === "condition") {
-    const question = formalite(formalityType)?.attentes.find(({ code }) => code === objet)?.condition?.question;
-    return `Réponse du cabinet : ${valeur}. ${question ?? ""}`.trim();
-  }
-  return `Point vérifié par le cabinet : ${titreRegle(genre === "controle" ? (suite ?? "") : (objet ?? ""))}`;
-}
-
 /** Enregistre la réponse d'une personne à un doute. `annuler` la retire. */
 export async function repondreAction(reponse: Reponse, annuler = false): Promise<DocumentActionResult> {
   const { supabase, user, cabinetId } = await requireCabinetMember();
@@ -244,7 +203,6 @@ export async function repondreAction(reponse: Reponse, annuler = false): Promise
         empreinte: reponse.empreinte?.slice(0, 1000) ?? null,
         valeur: reponse.valeur?.trim().slice(0, 300) ?? null,
         created_by: user.id,
-        created_at: new Date().toISOString(),
       },
       { onConflict: "dossier_id,document_id,cible" }
     );
@@ -254,17 +212,6 @@ export async function repondreAction(reponse: Reponse, annuler = false): Promise
     }
   }
 
-  await logEvent(supabase, {
-    cabinetId,
-    dossierId,
-    category: "metier",
-    actorUserId: user.id,
-    eventType: annuler ? "verification_annulee" : "verification_humaine",
-    messageHuman: annuler
-      ? "Une réponse du cabinet a été annulée."
-      : `${decrireReponse(cible, reponse.valeur, dossier.formality_type)}.`.replace(/([.?!])\.$/, "$1"),
-    detail: { document_id: documentId, cible },
-  });
   revalidatePath("/cabinet/(espace)", "layout");
   return { success: true };
 }
@@ -277,7 +224,7 @@ export async function setDocumentTypeAction(
   documentId: string,
   type: string | null
 ): Promise<DocumentActionResult> {
-  const { supabase, user, cabinetId } = await requireCabinetMember();
+  const { supabase, cabinetId } = await requireCabinetMember();
   if (!isUuid(documentId) || (type !== null && !isPieceCode(type))) {
     return { success: false, error: "Demande invalide." };
   }
@@ -287,24 +234,12 @@ export async function setDocumentTypeAction(
     .update({ manual_type: type })
     .eq("id", documentId)
     .eq("cabinet_id", cabinetId)
-    .select("dossier_id, original_filename")
+    .select("id")
     .maybeSingle();
   if (error || !document) {
     if (error) console.error("[documents] correction échouée", error);
     return { success: false, error: "Modification non enregistrée. Réessayez." };
   }
-
-  await logEvent(supabase, {
-    cabinetId,
-    dossierId: document.dossier_id,
-    category: "metier",
-    actorUserId: user.id,
-    eventType: "document_type_corrige",
-    messageHuman: type
-      ? `Document « ${document.original_filename} » classé par le cabinet : ${pieceDefinition(type).label}.`
-      : `Classement manuel du document « ${document.original_filename} » annulé par le cabinet.`,
-    detail: { document_id: documentId, type },
-  });
 
   return { success: true };
 }

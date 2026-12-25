@@ -8,7 +8,6 @@ import {
   lectureIncertaine,
   type Analyse,
 } from "@/lib/engine/analyse";
-import { logEvent } from "@/lib/engine/audit";
 import { isPieceCode, pieceDefinition, type PieceCode } from "@/lib/engine/pieces";
 import { MOTEUR } from "@/lib/engine/regles";
 import type { TexteDocument } from "@/lib/engine/texte";
@@ -16,6 +15,7 @@ import { iaActive } from "@/lib/ia";
 import { LectureError } from "./erreurs";
 import { lireParIa } from "./ia/lire";
 import { extraireTexte } from "./local";
+import { signerOrdre } from "./ordre";
 
 type Contexte = { supabase: SupabaseClient; userId: string; cabinetId: string };
 type Mode = "locale" | "ia";
@@ -41,7 +41,7 @@ export async function lancerLecture(
 
   const { data: document } = await contexte.supabase
     .from("documents")
-    .select("dossier_id, storage_path, original_filename, manual_type")
+    .select("storage_path, original_filename, manual_type")
     .eq("id", documentId)
     .eq("cabinet_id", contexte.cabinetId)
     .maybeSingle();
@@ -49,10 +49,10 @@ export async function lancerLecture(
 
   const type = isPieceCode(document.manual_type) ? document.manual_type : null;
   const moteur = mode === "ia" ? "ia" : type ? `${MOTEUR}:${type}` : MOTEUR;
-  const { data: attempt, error } = await contexte.supabase.rpc("start_document_analysis", {
-    p_document_id: documentId,
-    p_moteur: moteur,
-  });
+  const { data: attempt, error } = await contexte.supabase.rpc(
+    "start_document_analysis",
+    signerOrdre("reserver", contexte.userId, { document_id: documentId, moteur })
+  );
   if (error) {
     console.error("[lecture] réservation échouée", error);
     return "ignoree";
@@ -75,7 +75,7 @@ async function lectureLocaleIncertaine(contexte: Contexte, documentId: string): 
   return locale.success && lectureIncertaine(locale.data);
 }
 
-type Document = { id: string; dossier_id: string; storage_path: string; original_filename: string };
+type Document = { id: string; storage_path: string; original_filename: string };
 
 /** Le cabinet a dit de quel document il s'agit : on y cherche les informations de ce type. */
 function analyser(texte: TexteDocument, moteur: string, type: PieceCode | null): Analyse {
@@ -113,7 +113,7 @@ function avecDelai<T>(travail: Promise<T>): Promise<T> {
 }
 
 async function executer(
-  { supabase, userId, cabinetId }: Contexte,
+  { supabase, userId }: Contexte,
   document: Document,
   attempt: number,
   moteur: string,
@@ -149,56 +149,56 @@ async function executer(
   // TypeScript ne voit pas l'affectation faite dans la fonction asynchrone.
   const lue = analyse as Analyse | null;
 
-  const { data: enregistree, error: finishError } = await supabase.rpc("finish_document_analysis", {
-    p_document_id: document.id,
-    p_attempt: attempt,
-    p_result: lue,
-    p_error: echec?.human ?? null,
-    p_retryable: echec?.retryable ?? false,
-  });
-  if (finishError) console.error("[lecture] enregistrement échoué", finishError);
-
   // Le journal est définitif : on y met les types et les règles, jamais les données personnelles lues.
-  const commun = {
-    document_id: document.id,
-    essai: attempt,
-    moteur,
-    envoye_a_une_ia: mode === "ia",
-    duree_ms: Date.now() - debut,
-    resultat_enregistre: enregistree === true,
-    ...(finishError ? { erreur_enregistrement: finishError.message } : {}),
-    ...technique,
+  const cloturer = (resultat: Analyse | null, probleme: LectureError | null) =>
+    supabase.rpc(
+      "finish_document_analysis",
+      signerOrdre("terminer", userId, {
+        document_id: document.id,
+        essai: attempt,
+        resultat,
+        erreur: probleme?.human ?? null,
+        rejouable: probleme?.retryable ?? false,
+        message: decrire(document.original_filename, resultat, probleme, mode),
+        detail: {
+          moteur,
+          envoye_a_une_ia: mode === "ia",
+          duree_ms: Date.now() - debut,
+          ...technique,
+          ...detailler(resultat, probleme),
+        },
+      })
+    );
+
+  const { error } = await cloturer(lue, echec);
+  if (!error) return;
+  console.error("[lecture] enregistrement échoué", error);
+  if (!lue) return;
+  // Le résultat n'a pas pu être rangé : on le dit, plutôt que de laisser le document « en cours ».
+  const { error: second } = await cloturer(
+    null,
+    new LectureError("La lecture n'a pas pu être enregistrée. Réessayez.", error.message, true)
+  );
+  if (second) console.error("[lecture] échec non enregistré", second);
+}
+
+function decrire(nom: string, lue: Analyse | null, echec: LectureError | null, mode: Mode): string {
+  if (!lue) return `La lecture du document « ${nom} » a échoué. ${echec?.human ?? ""}`.trim();
+  const labels = lue.pieces.map((piece) => pieceDefinition(piece.type).label);
+  const lecteur = mode === "ia" ? "par une IA, à la demande du cabinet" : "sur notre serveur";
+  return `Document « ${nom} » lu ${lecteur} : ${labels.length > 0 ? labels.join(", ") : "aucune pièce connue reconnue"}.`;
+}
+
+function detailler(lue: Analyse | null, echec: LectureError | null): Record<string, unknown> {
+  if (!lue) return { erreur: echec?.technical.slice(0, 1000) ?? null };
+  return {
+    pages: lue.source.pages.map(({ numero, methode, confiance }) => ({ numero, methode, confiance })),
+    pieces: lue.pieces.map(({ type, certitude, score, regle, champs }) => ({
+      type,
+      certitude,
+      score,
+      regle,
+      informations_trouvees: champs.map(({ cle }) => cle),
+    })),
   };
-  const nom = document.original_filename;
-  const labels = lue?.pieces.map((piece) => pieceDefinition(piece.type).label) ?? [];
-  await logEvent(supabase, {
-    cabinetId,
-    dossierId: document.dossier_id,
-    actorUserId: userId,
-    ...(echec
-      ? {
-          category: "systeme",
-          eventType: "document_lecture_echouee",
-          messageHuman: `La lecture du document « ${nom} » a échoué. ${echec.human}`,
-          detail: { ...commun, erreur: echec.technical.slice(0, 1000) },
-        }
-      : {
-          category: "metier",
-          eventType: "document_lu",
-          messageHuman: `Document « ${nom} » lu ${mode === "ia" ? "par une IA, à la demande du cabinet" : "sur notre serveur"} : ${
-            labels.length > 0 ? labels.join(", ") : "aucune pièce connue reconnue"
-          }.`,
-          detail: {
-            ...commun,
-            pages: lue?.source.pages.map(({ numero, methode, confiance }) => ({ numero, methode, confiance })),
-            pieces: lue?.pieces.map(({ type: t, certitude, score, regle, champs }) => ({
-              type: t,
-              certitude,
-              score,
-              regle,
-              informations_trouvees: champs.map(({ cle }) => cle),
-            })),
-          },
-        }),
-  });
 }

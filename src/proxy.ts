@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
+import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 
 const PROTECTED_PREFIXES = ["/cabinet", "/console"];
 
@@ -27,7 +27,7 @@ export async function proxy(request: NextRequest) {
   request.headers.set("Content-Security-Policy", csp);
   let response = NextResponse.next({ request });
 
-  const supabase = createServerClient(supabaseUrl(), supabaseAnonKey(), {
+  const supabase = createServerClient(supabaseUrl(), supabasePublishableKey(), {
     cookies: {
       getAll() {
         return request.cookies.getAll();

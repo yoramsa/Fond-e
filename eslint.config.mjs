@@ -36,7 +36,6 @@ const config = [
   {
     // Le moteur métier ne dépend ni de l'interface, ni de la base, ni de la lecture.
     files: ["src/lib/engine/**/*.ts"],
-    ignores: ["src/lib/engine/audit.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

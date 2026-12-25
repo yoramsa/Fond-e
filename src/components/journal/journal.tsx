@@ -5,6 +5,9 @@ export type JournalRow = {
   id: string;
   category: "metier" | "systeme";
   message_human: string;
+  /** De quoi il s'agit, en clair, quand la base n'a retenu qu'un code. */
+  precision?: string | null;
+  auteur: string;
   detail: Record<string, unknown> | null;
   created_at: string;
   cabinetName?: string;
@@ -27,8 +30,10 @@ export function Journal({ events }: { events: JournalRow[] }) {
           }`}
         >
           <p className={styles.journalMessage}>{event.message_human}</p>
+          {event.precision ? <p className={styles.journalMessage}>{event.precision}</p> : null}
           <div className={styles.journalMeta}>
             <span className={styles.journalCategory}>{CATEGORY_LABEL[event.category]}</span>
+            <span>{event.auteur}</span>
             {event.cabinetName ? <span>{event.cabinetName}</span> : null}
             <span>{formatDateTime(event.created_at)}</span>
           </div>

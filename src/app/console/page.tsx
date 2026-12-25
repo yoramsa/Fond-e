@@ -2,12 +2,19 @@ import Link from "next/link";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
 import { Journal } from "@/components/journal/journal";
 import { formatDate } from "@/lib/format";
+import {
+  COLONNES_JOURNAL,
+  COLONNES_SIGNALEMENTS,
+  ligneJournal,
+  ligneSignalement,
+  type LigneJournal,
+} from "@/lib/journal";
 import styles from "./page.module.css";
 
 export default async function ConsolePage() {
   const { supabase } = await requirePlatformAdmin();
 
-  const [cabinetsResult, dossiersResult, eventsResult] = await Promise.all([
+  const [cabinetsResult, dossiersResult, eventsResult, signalementsResult] = await Promise.all([
     supabase
       .from("cabinets")
       .select("id, name, created_at, dossiers(count)")
@@ -19,20 +26,31 @@ export default async function ConsolePage() {
       .limit(50),
     supabase
       .from("dossier_events")
-      .select("id, cabinet_id, category, message_human, detail, created_at")
+      .select(COLONNES_JOURNAL)
       .order("created_at", { ascending: false })
-      .limit(50),
+      .limit(50)
+      .overrideTypes<LigneJournal[], { merge: false }>(),
+    supabase
+      .from("signalements_envoi")
+      .select(COLONNES_SIGNALEMENTS)
+      .order("created_at", { ascending: false })
+      .limit(20),
   ]);
 
-  if (cabinetsResult.error || dossiersResult.error || eventsResult.error) {
+  if (cabinetsResult.error || dossiersResult.error || eventsResult.error || signalementsResult.error) {
     throw new Error("Lecture des données de supervision impossible.");
   }
 
   const cabinets = cabinetsResult.data;
   const cabinetNameById = new Map(cabinets.map((c) => [c.id, c.name]));
-  const events = eventsResult.data.map((event) => ({
-    ...event,
-    cabinetName: cabinetNameById.get(event.cabinet_id) ?? event.cabinet_id,
+  const nomCabinet = (id: string) => cabinetNameById.get(id) ?? id;
+  const events = eventsResult.data.map((ligne) => ({
+    ...ligneJournal(ligne),
+    cabinetName: nomCabinet(ligne.cabinet_id),
+  }));
+  const signalements = signalementsResult.data.map((ligne) => ({
+    ...ligneSignalement(ligne),
+    cabinetName: nomCabinet(ligne.cabinet_id),
   }));
 
   return (
@@ -100,6 +118,15 @@ export default async function ConsolePage() {
           <Journal events={events} />
         </div>
       </section>
+
+      {signalements.length > 0 ? (
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Envois interrompus (20 derniers)</h2>
+          <div className={styles.card}>
+            <Journal events={signalements} />
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
