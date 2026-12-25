@@ -1,0 +1,45 @@
+# Essais automatiques
+
+Règle : **un essai automatique n'écrit jamais dans le projet en ligne.** Il tourne sur une copie
+locale de Supabase, avec ses propres cabinets et comptes, et supprime les dossiers qu'il crée.
+
+## Lancer
+
+Il faut Docker, et Playwright avec Chromium.
+
+```bash
+npx supabase@3.8.0 start          # une fois : base locale, migrations rejouées
+node essais/lancer.mjs            # construit l'application pour la base locale, puis tout
+node essais/lancer.mjs roles      # une seule suite
+npx supabase@3.8.0 migration up   # après l'ajout d'une migration
+```
+
+Les captures et les journaux d'exécution sont dans `test-results/`, hors du dépôt. La construction
+(`.next`) vise la base locale : relancer `npm run build` avant un `npm start` ordinaire.
+
+## Ce qui protège les vraies données
+
+- Le lanceur et chaque suite refusent toute adresse autre que cette machine.
+- L'application d'essai n'est utilisée que si elle a bien été construite pour la base locale.
+- Le navigateur des essais ne peut pas sortir de la machine.
+- Clé et comptes locaux ; le mot de passe change à chaque passage et n'est jamais écrit.
+
+## Nettoyage
+
+`essais/base.mjs` supprime dossiers et fichiers, puis vérifie qu'il n'en reste aucun et que le journal
+d'audit n'a pas changé. C'est fait après un succès, un échec ou une interruption, et de nouveau au
+début du passage suivant, au cas où la machine se serait arrêtée brutalement.
+
+## Suites
+
+| Suite | Vérifie |
+| --- | --- |
+| `scenario-sasu` | Création de SASU complète : cabinet, équipe, client, supervision |
+| `moteur` | Lecture des documents, pièces attendues, corrections, règles |
+| `interface` | Formulaire, dépôts, reprise, téléchargement, affichage |
+| `securite` | Route de lecture, droits, stockage, politique de contenu |
+| `isolement` | Cloisonnement entre cabinets, lectures simultanées |
+| `journal` | Journal impossible à fabriquer, modifier ou contourner |
+| `roles` | Ce que chaque rôle ne peut pas faire |
+
+`tests/` contient les tests du moteur, sans base ni navigateur (`npm test`).

@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Essais
+
+Aucun essai automatique n'écrit dans le projet Supabase en ligne. Les essais passent par `node essais/lancer.mjs`, sur la base locale, et suppriment les dossiers qu'ils créent, même en cas d'échec. Voir `docs/essais.md`.

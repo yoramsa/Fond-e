@@ -6,3 +6,7 @@ npm-debug.log*
 .DS_Store
 /test-results/
 /playwright-report/
+
+# Base locale des essais
+/supabase/.temp/
+/supabase/.branches/

@@ -1,0 +1,203 @@
+const { chromium, devices } = require("playwright");
+const fs = require("fs");
+const { BASE, pw, DIR, piece, mode: MODE, navigateur, dossierAlpha } = require("../outils.cjs");
+const F = piece,
+  C = piece;
+let bad = 0;
+const ok = (l, p, x = "") => {
+  if (!p) bad++;
+  console.log(p ? "PASS" : "FAIL", l, x);
+};
+const pdf = (name, mb) => ({
+  name,
+  mimeType: "application/pdf",
+  buffer: Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(Math.round(mb * 1048576), 7)]),
+});
+const rows = (p) => p.locator('[class*="docRow"]');
+(async () => {
+  const b = await chromium.launch(navigateur);
+  for (const [mode, opt, user] of [
+    ["ordinateur", { viewport: { width: 1280, height: 850 } }, "delta"],
+    ["iPhone 13", { ...devices["iPhone 13"] }, "gamma"],
+  ].filter((x) => !MODE || x[0].startsWith(MODE))) {
+    console.log("---", mode);
+    const errs = [];
+    const ctx = await b.newContext({ ...opt, locale: "fr-FR" });
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(25000);
+    p.on("pageerror", (e) => errs.push(e.message));
+
+    const shot = (n) => p.screenshot({ path: `${DIR}/v-${mode.split(" ")[0]}-${n}.png`, fullPage: true });
+    const fits = async (n) =>
+      ok(
+        `${n} sans débordement horizontal`,
+        await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      );
+    await p.goto(BASE + "/cabinet");
+    ok("non connecté renvoyé vers connexion", p.url().includes("/connexion"));
+    await fits("connexion");
+    await p.fill("#email", `test.cabinet.${user}@legalgo-test.local`);
+    await p.fill("#password", "mauvais-mdp");
+    await p.click("button[type=submit]");
+    await p.getByText("E-mail ou mot de passe incorrect").waitFor();
+    ok("mauvais mot de passe refusé", true);
+    await p.fill("#email", `test.cabinet.${user}@legalgo-test.local`);
+    await p.fill("#password", pw);
+    await p.click("button[type=submit]");
+    await p.getByRole("heading", { name: "Vos formalités" }).waitFor();
+    ok("connexion -> tableau de bord", true);
+    await fits("tableau de bord");
+    const before = await p.locator('a[href*="/cabinet/dossiers/"]:not([href$="nouveau"])').count();
+    await p.getByRole("link", { name: "Confier une formalité" }).click();
+    await p.waitForSelector("#client_full_name");
+    await p.selectOption("#formality_type", "creation_sasu");
+    const client = `Client ${mode} ${Date.now() % 1e5}`;
+    await p.fill("#client_full_name", client);
+    await p.fill("#client_email", "client@exemple.fr");
+    await p.locator("input[name=contact][value=non]").click();
+    await p
+      .locator("input[type=file]")
+      .setInputFiles([
+        pdf("statuts.pdf", 12),
+        { name: "virus.exe", mimeType: "application/octet-stream", buffer: Buffer.from("x") },
+      ]);
+    ok("format interdit refusé avant envoi", await p.getByText("Type de fichier non pris en charge").isVisible());
+    await p.getByRole("listitem").filter({ hasText: "virus.exe" }).getByRole("button", { name: "Retirer" }).click();
+    await fits("formulaire");
+    await shot("formulaire");
+    // réponse de création perdue, puis relance
+    let lost = 0;
+    await p.route("**/cabinet/dossiers/nouveau", async (r) => {
+      if (r.request().method() === "POST" && !lost) {
+        lost = 1;
+        await r.fetch();
+        await r.abort("connectionreset");
+      } else r.continue();
+    });
+    await p.getByRole("button", { name: "Confier la formalité" }).click();
+    await p.getByText("Connexion interrompue. Vos informations").waitFor();
+    ok("coupure à la création : message et saisie conservée", (await p.inputValue("#client_full_name")) === client);
+    await p.getByRole("button", { name: "Confier la formalité" }).dblclick();
+    await p.waitForURL(/dossiers\/[0-9a-f-]{36}$/, { timeout: 90000 });
+    await p.getByRole("heading", { name: client }).waitFor();
+    ok(
+      "fichier de 12 Mo déposé depuis le formulaire",
+      (await rows(p).filter({ hasText: "statuts.pdf" }).count()) === 1,
+      await rows(p).first().innerText(),
+    );
+    const url = p.url();
+    // coupure réseau pendant l'envoi
+    let n = 0;
+    await p.route("**/storage/v1/object/documents/**", async (r) => {
+      if (r.request().method() !== "POST") return r.continue();
+      n++;
+      if (n === 1) return r.abort("connectionreset");
+      if (n === 2) {
+        await r.fetch();
+        return r.abort("connectionreset");
+      }
+      return r.continue();
+    });
+    await p.locator("input[type=file]").setInputFiles(pdf("justificatif.pdf", 2));
+    await p.getByRole("button", { name: "Réessayer" }).waitFor();
+    ok("envoi coupé : bouton Réessayer", true);
+    await shot("coupure");
+    await p.getByRole("button", { name: "Réessayer" }).click();
+    await p.waitForTimeout(500);
+    await p.getByRole("button", { name: "Réessayer" }).waitFor();
+    ok("reçu mais réponse perdue : bouton Réessayer", true);
+    await p.getByRole("button", { name: "Réessayer" }).click();
+    await rows(p).filter({ hasText: "justificatif.pdf" }).first().waitFor();
+    await p.waitForTimeout(1500);
+    ok("reprise sans doublon", (await rows(p).filter({ hasText: "justificatif.pdf" }).count()) === 1, `${n} envois`);
+    await p.unroute("**/storage/v1/object/documents/**");
+    await p.locator("input[type=file]").setInputFiles(pdf("statuts.pdf", 0.1));
+    await p.waitForFunction(() => document.body.innerText.includes("Documents (3)"));
+    ok("même nom : les deux fichiers sont gardés", (await rows(p).filter({ hasText: "statuts.pdf" }).count()) === 2);
+    const dt = await p.evaluateHandle(() => {
+      const d = new DataTransfer();
+      d.items.add(new File(["%PDF-1.4 x"], "glisse.pdf", { type: "application/pdf" }));
+      return d;
+    });
+    await p.locator('[class*="zone"]').dispatchEvent("drop", { dataTransfer: dt });
+    await rows(p).filter({ hasText: "glisse.pdf" }).waitFor();
+    ok("glisser-déposer", true);
+    await p.reload();
+    const t = await p.locator("main").innerText();
+    await p.waitForFunction(() => !document.body.innerText.includes("Lecture en cours"), null, { timeout: 60000 });
+    const tf = await p.locator("main").innerText();
+    ok(
+      "cabinet : 4 documents, rien à faire",
+      tf.includes("Documents (4)") && tf.includes("Légalgo s'en occupe"),
+      tf.slice(0, 600),
+    );
+    ok("aucun journal côté cabinet", !/journal|détail technique|métier|système/i.test(t));
+    await fits("fiche dossier");
+    await shot("fiche");
+    const [dl] = await Promise.all([
+      p.waitForEvent("download"),
+      rows(p).filter({ hasText: "statuts.pdf" }).last().getByRole("button", { name: "Télécharger" }).click(),
+    ]);
+    const sz = fs.statSync(await dl.path()).size;
+    ok(
+      "téléchargement : nom et contenu intacts",
+      dl.suggestedFilename() === "statuts.pdf" && sz === 12 * 1048576 + 9,
+      `${dl.suggestedFilename()} ${sz}`,
+    );
+    ok("la page reste ouverte", p.url() === url);
+    await p.goto(BASE + "/cabinet");
+    ok(
+      "un seul dossier créé malgré coupure et double clic",
+      (await p.getByRole("link").filter({ hasText: client }).count()) === 1,
+    );
+    await shot("tableau");
+    const r = await p.goto(BASE + "/cabinet/dossiers/" + dossierAlpha);
+    ok("dossier d'un autre cabinet : 404", r.status() === 404 && !(await p.content()).includes("Camille Durantin"));
+    await shot("404");
+    ok("identifiant invalide : 404", (await p.goto(BASE + "/cabinet/dossiers/abc")).status() === 404);
+    await p.goto(BASE + "/console");
+    ok("console interdite", p.url().endsWith("/cabinet"));
+    await p.goto(BASE + "/console/dossiers/" + url.split("/").pop());
+    ok("journal de son propre dossier interdit", p.url().endsWith("/cabinet"));
+    await p.getByRole("button", { name: "Se déconnecter" }).click();
+    await p.waitForURL("**/connexion");
+    await p.goto(url);
+    ok("déconnexion effective", p.url().includes("/connexion"));
+    await p.goto(BASE + "/connexion");
+    await p.fill("#email", "test.cabinet.alpha@legalgo-test.local");
+    await p.fill("#password", pw);
+    await p.click("button[type=submit]");
+    await p.getByRole("link", { name: "Supervision" }).click();
+    await p.getByText("Cabinets (").waitFor();
+    await p.locator("details summary").first().click();
+    ok("superviseur : console et détails dépliables", await p.locator("details[open] pre").first().isVisible());
+    await fits("console");
+    await shot("console");
+    await p.getByRole("link", { name: client }).click();
+    await p.getByText("Journal du dossier").waitFor();
+    const j = await p.locator("main").innerText();
+    ok(
+      "supervision : journal du dossier, métier et système",
+      /n'a pas abouti/.test(j) && /SYSTÈME/i.test(j) && /MÉTIER/i.test(j) && j.includes(client),
+    );
+    await fits("dossier supervisé");
+    ok(
+      "journal entier visible, création comprise",
+      /Dossier LG-\S+ créé pour/.test(j) &&
+        (await p
+          .locator("[class*=journalItem]")
+          .first()
+          .evaluate((e) => e.parentElement.scrollHeight <= e.parentElement.clientHeight + 1)),
+    );
+    await shot("supervision-dossier");
+    await p.getByRole("link", { name: "← Supervision" }).click();
+    await p.getByText("Cabinets (").waitFor();
+    ok("aucune erreur JavaScript", errs.length === 0, errs.join("|").slice(0, 300));
+    await ctx.close();
+  }
+  await b.close();
+  console.log(bad ? bad + " ÉCHEC(S)" : "TOUT PASSE");
+})().catch((e) => {
+  console.error("FATAL", e.message);
+  process.exit(1);
+});

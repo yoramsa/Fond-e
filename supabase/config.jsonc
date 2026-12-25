@@ -1,0 +1,21 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Base locale des essais automatiques : voir docs/essais.md. Sans effet sur le projet en ligne.
+  "project_id": "legalgo-essais",
+  "api": { "enabled": true, "port": 54321, "schemas": ["public", "graphql_public"], "max_rows": 1000 },
+  "db": { "port": 54322, "major_version": 17, "seed": { "enabled": true, "sql_paths": ["./essais.sql"] } },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://localhost:3100",
+    "enable_signup": true,
+    "minimum_password_length": 8,
+    "email": { "enable_signup": true, "enable_confirmations": true }
+  },
+  "storage": { "enabled": true, "file_size_limit": "50MiB" },
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false },
+  // Reçoit les e-mails sans jamais les envoyer : sert à vérifier qu'il n'en part aucun.
+  "local_smtp": { "enabled": true, "port": 54324 }
+}

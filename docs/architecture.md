@@ -25,7 +25,8 @@ ESLint refuse tout import qui franchirait ces frontières.
 
 ## Mettre en ligne
 
-1. `npm run verifier`, puis essai local avec `npm run build && npm start`.
+1. `npm run verifier`, puis les essais complets sur la base locale : [essais.md](essais.md).
+   Jamais d'essai automatique sur le projet en ligne.
 2. Un seul envoi vers GitHub par lot de travail validé : chaque envoi crée un déploiement.
 
 Vercel ignore de lui-même un envoi qui ne touche qu'à la documentation, aux tests ou aux
@@ -40,6 +41,8 @@ migrations (`ignoreCommand` dans `vercel.json`).
   même transaction, avec l'auteur et la date constatés par la base. L'application ne peut pas en déclarer.
   **Toute nouvelle action à tracer passe par un déclencheur ou une fonction de la base**, jamais par
   un appel de l'application.
+- Suppression d'un dossier : ses événements restent dans le journal, inchangés, et la suppression y est
+  inscrite (migration 0018). Aucun rôle ne peut supprimer un dossier depuis l'application.
 - Rôles : cabinet, équipe opérationnelle et administration technique sont séparés dans la base. Le détail est dans
   [phase-3-communication.md](phase-3-communication.md). Les pages passent par `src/lib/auth/guards.ts`.
 - Aucune inscription libre : un compte naît d'une invitation, à usage unique, liée à une adresse.
