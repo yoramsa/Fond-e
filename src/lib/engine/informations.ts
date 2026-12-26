@@ -14,8 +14,8 @@ export type InformationDefinition = RegleMeta & {
   aide?: string;
   type: TypeValeur | "choix" | "texte_long";
   choix?: readonly string[];
-  /** Qui est le mieux placé pour répondre. */
-  qui: "client" | "cabinet";
+  /** Qui est le mieux placé pour répondre. « equipe » : renseignée en rédigeant les actes, jamais demandée au dehors. */
+  qui: "client" | "cabinet" | "equipe";
   /** Peut rester sans réponse : jamais comptée comme manquante. */
   facultative?: true;
   /** Déjà connue si l'une de ces pièces, ou la saisie d'ouverture du dossier, la donne. */

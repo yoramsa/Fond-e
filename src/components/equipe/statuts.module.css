@@ -1,0 +1,245 @@
+.page {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.05fr);
+  min-height: 100dvh;
+}
+.liste {
+  padding: 26px clamp(24px, 4vw, 56px) 40px;
+  animation: monter 0.4s var(--elan) both;
+}
+.retour {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  font-weight: 600;
+}
+.liste h1 {
+  margin: 20px 0 14px;
+  font-size: 42px;
+}
+.provisoire {
+  display: flex;
+  gap: 9px;
+  margin-bottom: 18px;
+  color: var(--ambre);
+  font-weight: 570;
+  font-size: 15.5px;
+}
+.blocage {
+  margin-bottom: 12px;
+}
+.blocage a {
+  font-weight: 640;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.conseil {
+  margin-bottom: 24px;
+  color: var(--doux);
+}
+
+.formulaire {
+  display: grid;
+  gap: 18px;
+  margin: 24px 0 30px;
+}
+.formulaire fieldset {
+  display: grid;
+  gap: 20px;
+  padding: 20px 24px 24px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--o2);
+}
+.formulaire legend {
+  float: left;
+  font-size: 23px;
+}
+.formulaire > :global(.btn) {
+  justify-self: start;
+}
+.question p {
+  margin-top: 7px;
+  color: var(--doux);
+  font-size: 14.5px;
+}
+.question p:empty {
+  display: none;
+}
+.question p span {
+  display: block;
+}
+.propose {
+  color: var(--ambre);
+  font-weight: 600;
+}
+
+.papier {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: 40px clamp(16px, 3vw, 44px);
+  background: var(--creux);
+}
+.papier article {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 56px clamp(22px, 4.6vw, 64px) 70px;
+  background: var(--surface);
+  box-shadow: var(--o2);
+  font: 400 15.5px/1.62 var(--titre);
+}
+.papier article > * {
+  margin-bottom: 11px;
+}
+.papier article > .titre {
+  margin: 14px 0 18px;
+  font-size: 23px;
+  text-align: center;
+}
+.papier article > .centre {
+  text-align: center;
+}
+.papier article > .avertissement {
+  margin-bottom: 26px;
+  color: var(--ambre);
+  font: 500 14px/1.45 var(--courant);
+  text-align: center;
+}
+.papier article > .article {
+  margin: 30px 0 10px;
+  font: 640 15px/1.35 var(--courant);
+}
+.papier article > .sous_titre {
+  margin: 18px 0 8px;
+  font-weight: 640;
+}
+.papier article > .liste {
+  all: unset;
+  display: block;
+  position: relative;
+  margin-bottom: 6px;
+  padding-left: 20px;
+}
+.papier article > .liste::before {
+  content: "–";
+  position: absolute;
+  left: 2px;
+}
+.valeur {
+  background: var(--tendre);
+  border-radius: 4px;
+  padding: 0 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.manque {
+  background: var(--ambre-f);
+  color: var(--ambre);
+  border-radius: 4px;
+  padding: 0 5px;
+  font: 600 13.5px var(--courant);
+  white-space: nowrap;
+}
+
+.bas {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  padding: 16px clamp(24px, 4vw, 56px);
+  background: var(--surface);
+  box-shadow: 0 -1px 0 var(--trait);
+}
+.bas > :global(.avis) {
+  flex-basis: 100%;
+}
+.bas label {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  font-weight: 600;
+}
+.bas input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--foret);
+}
+.bas :global(.btn) {
+  margin-left: auto;
+}
+
+.fait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 100dvh;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 40px 24px;
+  text-align: center;
+  animation: monter 0.4s var(--elan) both;
+}
+.fait > svg {
+  width: 56px;
+  height: 56px;
+  color: #4c8a3a;
+}
+.fait p {
+  margin-bottom: 10px;
+  color: var(--doux);
+}
+
+@media (max-width: 1000px) {
+  .page {
+    display: block;
+  }
+  .papier {
+    position: static;
+    height: auto;
+    padding: 18px 12px 30px;
+  }
+}
+@media (max-width: 700px) {
+  .liste {
+    padding: 8px 18px 24px;
+  }
+  .liste h1 {
+    margin: 14px 0 12px;
+    font-size: 34px;
+  }
+  .formulaire fieldset {
+    padding: 18px 18px 22px;
+  }
+  .formulaire > :global(.btn) {
+    justify-self: stretch;
+  }
+  .bas {
+    justify-content: space-between;
+    gap: 6px 14px;
+    padding: 10px 18px calc(12px + env(safe-area-inset-bottom));
+  }
+  .bas :global(.btn) {
+    width: 100%;
+  }
+  .bas :global(.lien) {
+    font-size: 15px;
+  }
+  .bas a span span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

@@ -80,7 +80,8 @@ export type ControleEvalue = {
 };
 
 export type ComparaisonEvaluee = ControleEvalue & {
-  elements: { documentId: string | null; origine: string; valeur: string }[];
+  /** `code` : l'information déclarée qui porte cette valeur, quand ce n'est pas un document. */
+  elements: { documentId: string | null; origine: string; valeur: string; code: string | null }[];
 };
 
 export type PieceEvaluee = {
@@ -370,7 +371,7 @@ function comparer(
   documents: readonly DocumentEvalue[],
   reponses: Reponses
 ): ComparaisonEvaluee[] {
-  type Element = ValeurComparee & { documentId: string | null; origine: string; cle: string };
+  type Element = ValeurComparee & { documentId: string | null; origine: string; cle: string; code?: string };
 
   return REGLES_COMPARAISON.flatMap((regle) => {
     const elements = regle.sources.flatMap((source): Element[] => {
@@ -378,7 +379,7 @@ function comparer(
         const reponse = dossier.informations?.find(({ code }) => code === source.code);
         if (!reponse || !estUtilisable(reponse) || forme(regle.type, reponse.valeur) === null) return [];
         return [
-          { piece: "reponse", valeur: reponse.valeur, documentId: null, cle: "reponse", origine: ORIGINES[reponse.origine] },
+          { piece: "reponse", valeur: reponse.valeur, documentId: null, cle: "reponse", origine: ORIGINES[reponse.origine], code: source.code },
         ];
       }
       const { piece, champs } = source;
@@ -424,7 +425,7 @@ function comparer(
           cible,
           empreinte,
           leve: resultat.statut !== "conforme" && reponses.leve(null, cible, empreinte),
-          elements: [reference, autre].map(({ documentId, origine, valeur }) => ({ documentId, origine, valeur })),
+          elements: [reference, autre].map(({ documentId, origine, valeur, code = null }) => ({ documentId, origine, valeur, code })),
         },
       ];
     });

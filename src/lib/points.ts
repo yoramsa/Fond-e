@@ -83,6 +83,10 @@ const COMPARAISONS: Record<string, Partial<Mots>> = {
     action: "Choisir le bon capital", constat: "Deux montants de capital se contredisent", question: "Quel est le capital de la société ?",
     bouton: "Comparer les montants", garder: "Garder ce montant", reposer: "Quel est le montant exact du capital ?",
   },
+  "CMP-VERSEMENT-PREVU": {
+    action: "Corriger la somme à verser", constat: "La somme à verser ne va pas avec le capital", question: "Quel montant faut-il corriger ?",
+    bouton: "Comparer les montants", reposer: "Quel est le montant du capital, et quelle somme versez-vous à la création ?",
+  },
   "CMP-ACTIONS": {
     action: "Choisir le bon nombre d'actions", constat: "Deux nombres d'actions se contredisent", question: "Combien y a-t-il d'actions ?",
     garder: "Garder ce nombre", reposer: "Combien d'actions la société aura-t-elle ?",
@@ -108,7 +112,8 @@ export function motsDeComparaison({ regle, titre }: ComparaisonEvaluee): Mots {
 
 /** Quand l'un des deux côtés est une réponse déclarée : l'information qui la porte, donc corrigeable. */
 export function reponseComparee({ regle, cible }: ComparaisonEvaluee): string | null {
-  if (!cible.endsWith(":reponse")) return null;
+  // Deux réponses entre elles : aucune ne fait foi sur l'autre, chacune se corrige à part.
+  if (!cible.endsWith(":reponse") || cible.endsWith(":reponse:reponse")) return null;
   const source = REGLES_COMPARAISON.find(({ id }) => id === regle.id)?.sources.find(({ piece }) => piece === "reponse");
   return source && "code" in source ? source.code : null;
 }
@@ -278,6 +283,17 @@ export function prochainPas(charge: DossierEvalue): Pas {
       );
     }
     case "avancer":
+      // La première étape est finie et aucun projet n'est là : c'est à Légalgo de le rédiger.
+      if (evaluation.attentes.some(({ code, statut }) => code === "projet_statuts" && statut === "a_venir")) {
+        return pas(
+          "pen-nib",
+          "Préparer le projet de statuts",
+          "Tout ce qu'il fallait est là",
+          "Légalgo le rédige avec les informations du dossier. Le client et le cabinet n'ont rien à faire. Vous le relisez avant de l'ajouter.",
+          { href: vers("/statuts"), label: "Préparer les statuts" },
+          { constat: "Le projet de statuts est à préparer" }
+        );
+      }
       return pas("pen-nib", suivi.libelle, "Tout ce qu'il fallait est là", "Ajoutez le document ici quand il est prêt.", {
         href: vers("/documents"),
         label: "Déposer le document",

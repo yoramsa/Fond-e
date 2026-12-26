@@ -84,7 +84,9 @@ function decrire(): RegleDecrite[] {
           { libelle: "Question", valeur: i.question },
           ...(i.aide ? [{ libelle: "Aide", valeur: i.aide }] : []),
           { libelle: "Réponse", valeur: i.choix ? i.choix.join(", ") : TYPES_REPONSE[i.type] },
-          { libelle: "Posée au", valeur: i.qui },
+          i.qui === "equipe"
+            ? { libelle: "Renseignée par", valeur: "L'équipe Légalgo, en préparant les actes" }
+            : { libelle: "Posée au", valeur: i.qui },
           ...(i.facultative ? [{ libelle: "Facultative", valeur: "Oui" }] : []),
           {
             libelle: "Déjà connue si",

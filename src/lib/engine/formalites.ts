@@ -17,7 +17,7 @@ export const CATEGORIES = {
   },
   produit: {
     label: "Préparés par Légalgo",
-    description: "Rien à demander au client. La rédaction automatique n'est pas encore disponible.",
+    description: "Rien à demander au client. Légalgo prépare le projet de statuts ; les autres restent à rédiger par l'équipe.",
   },
   ulterieur: {
     label: "Plus tard",
@@ -90,7 +90,7 @@ function attente(saisie: Saisie): AttenteDefinition {
 }
 
 function information(
-  saisie: Omit<InformationDefinition, keyof RegleMeta> & { titre: string; version?: number }
+  saisie: Omit<InformationDefinition, keyof RegleMeta> & { titre: string; version?: number } & Partial<Pick<RegleMeta, "description" | "source">>
 ): InformationDefinition {
   return {
     version: 1,
@@ -104,12 +104,38 @@ function information(
 
 const oui = (valeur: string | null) => (valeur?.toLowerCase() === "oui" ? "oui" : null);
 
-const PRESIDENT = {
+export const PRESIDENT = {
   moi: "L'associé unique lui-même",
   autre: "Une autre personne",
   societe: "Une société",
 } as const;
-const APPORTS = { argent: "De l'argent seulement", biens: "Des biens, avec ou sans argent" } as const;
+export const APPORTS = { argent: "De l'argent seulement", biens: "Des biens, avec ou sans argent" } as const;
+
+export const REMUNERATION = { oui: "Oui", non: "Non", plus_tard: "À décider plus tard" } as const;
+export const CIVILITES = { madame: "Madame", monsieur: "Monsieur" } as const;
+
+/** Renseignée par l'équipe quand elle prépare les statuts. Rien n'est demandé au client ni au cabinet. */
+const pourStatuts = (
+  code: string,
+  titre: string,
+  question: string,
+  type: InformationDefinition["type"],
+  plus: Pick<Partial<InformationDefinition>, "aide" | "choix"> = {}
+): InformationDefinition =>
+  information({
+    code, titre: `Statuts : ${titre}`, question, type, qui: "equipe", ...plus,
+    description: "Case du modèle de statuts qu'aucune question au client ne remplit. L'équipe la renseigne en préparant le projet.",
+    source: SOURCES.modele_statuts,
+  });
+
+const personne = (code: string, qui: string): InformationDefinition[] => [
+  pourStatuts(`${code}_civilite`, `civilité ${qui}`, `Civilité ${qui}`, "choix", { choix: Object.values(CIVILITES) }),
+  pourStatuts(`${code}_nom`, `nom ${qui}`, `Prénoms et nom ${qui}`, "nom"),
+  pourStatuts(`${code}_naissance`, `date de naissance ${qui}`, `Date de naissance ${qui}`, "date"),
+  pourStatuts(`${code}_lieu`, `lieu de naissance ${qui}`, `Ville de naissance ${qui}`, "texte", { aide: "Ajoutez le pays si ce n'est pas la France." }),
+  pourStatuts(`${code}_nationalite`, `nationalité ${qui}`, `Nationalité ${qui}`, "texte", { aide: "Au féminin, par exemple « française »." }),
+  pourStatuts(`${code}_adresse`, `adresse personnelle ${qui}`, `Adresse personnelle ${qui}`, "adresse"),
+];
 
 const CREATION_SASU: FormaliteDefinition = {
   code: "creation_sasu",
@@ -466,8 +492,32 @@ const CREATION_SASU: FormaliteDefinition = {
       titre: "Demander : rémunération du président",
       question: "Le président sera-t-il rémunéré ?",
       type: "choix",
-      choix: ["Oui", "Non", "À décider plus tard"],
+      choix: Object.values(REMUNERATION),
       qui: "cabinet",
+    }),
+
+    pourStatuts("objet_social", "objet social", "Objet social, tel qu'il sera écrit dans les statuts", "texte_long", {
+      aide: "Partez des mots du client et reformulez-les si besoin.",
+    }),
+    pourStatuts("tribunal_ville", "tribunal du siège", "Ville du tribunal de commerce dont dépend le siège", "texte"),
+    ...personne("associe", "de l'associé unique"),
+    ...personne("president", "du président"),
+    pourStatuts("presidente_nom", "nom de la société présidente", "Nom de la société présidente", "texte"),
+    pourStatuts("presidente_forme", "forme de la société présidente", "Forme de la société présidente", "texte", {
+      aide: "En toutes lettres, par exemple « société à responsabilité limitée ».",
+    }),
+    pourStatuts("presidente_capital", "capital de la société présidente", "Capital de la société présidente", "montant"),
+    pourStatuts("presidente_siege", "siège de la société présidente", "Adresse du siège de la société présidente", "adresse"),
+    pourStatuts("presidente_rcs", "RCS de la société présidente", "Ville du registre (RCS) de la société présidente", "texte"),
+    pourStatuts("presidente_siren", "SIREN de la société présidente", "Numéro SIREN de la société présidente", "siren"),
+    pourStatuts("presidente_representant", "représentant de la société présidente", "Prénoms et nom de son représentant", "nom"),
+    pourStatuts("presidente_qualite", "qualité du représentant", "En quelle qualité la représente-t-il ?", "texte", { aide: "Par exemple « gérant » ou « président »." }),
+    pourStatuts("mandat_president", "durée du mandat", "Durée du mandat du président, en années", "entier", { aide: "Le modèle ne prévoit pas de mandat sans limite de durée." }),
+    pourStatuts("mandataire", "mandataire avant l'immatriculation", "Qui pourra agir pour la société avant l'immatriculation ?", "nom", {
+      aide: "Prénoms et nom. Le modèle lui donne pouvoir pour tous les actes.",
+    }),
+    pourStatuts("actes_accomplis", "actes déjà accomplis", "Actes déjà accomplis pour la société en formation", "texte_long", {
+      aide: "Date, acte et montant, un par ligne. S'il n'y en a aucun, écrivez « Néant ».",
     }),
   ],
 };

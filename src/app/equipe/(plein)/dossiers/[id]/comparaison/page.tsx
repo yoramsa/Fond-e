@@ -32,19 +32,20 @@ export default async function ComparaisonPage({
   const mots = motsDeComparaison(comparaison);
   const code = reponseComparee(comparaison);
   const reponse = code ? dossier.informations.find((information) => information.code === code) : undefined;
+  const entreReponses = comparaison.elements.every((element) => element.code !== null);
   const prenom = prenomDe(dossier.client_full_name);
 
   const cotes = comparaison.elements.map((element): CoteAffiche => {
     const document = evaluation.documents.find((d) => d.id === element.documentId);
     if (!document) {
-      const declare = reponse && element.valeur === reponse.valeur ? reponse : undefined;
+      const declare = dossier.informations.find((information) => information.code === element.code);
       return {
         origine: declare
           ? `Réponse ${declare.origine === "client" ? `de ${prenom}` : PAR[declare.origine]()}, le ${formatDate(declare.updated_at)}`
           : element.origine,
         valeur: element.valeur,
         document: null,
-        question: declare ? (formalite(dossier.formality_type)?.informations.find((i) => i.code === code)?.question ?? null) : null,
+        question: declare ? (formalite(dossier.formality_type)?.informations.find((i) => i.code === element.code)?.question ?? null) : null,
         remplace: null,
       };
     }
@@ -90,6 +91,7 @@ export default async function ComparaisonPage({
       precedent={points[rang - 1]?.href ?? null}
       suivant={suivant}
       apres={autre}
+      corriger={entreReponses ? adresseDossier(id, "/informations#informations") : null}
       demander={{
         href: adresseDossier(id, `/demande?${new URLSearchParams({ question: mots.reposer || mots.question })}`) as Route,
         a: dossier.contact_autorise ? `à ${prenom}` : "au cabinet",

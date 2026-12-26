@@ -109,7 +109,9 @@ function manquantes(definition: FormaliteDefinition, dossier: DossierSuivi, eval
   if (produit !== "a_venir") return [];
   return definition.informations.filter(
     (information) =>
-      !dossier.informations.some(({ code }) => code === information.code) && !dejaLue(information, evaluation.faits)
+      information.qui !== "equipe" &&
+      !dossier.informations.some(({ code }) => code === information.code) &&
+      !dejaLue(information, evaluation.faits)
   );
 }
 
@@ -163,7 +165,7 @@ export function proposerDemande(dossier: DossierSuivi, evaluation: EvaluationDos
   const incertaines = new Set(dossier.informations.filter(estIncertaine).map(({ code }) => code));
   const informations = [
     ...manquantes(definition, dossier, evaluation),
-    ...definition.informations.filter(({ code }) => incertaines.has(code)),
+    ...definition.informations.filter(({ code, qui }) => qui !== "equipe" && incertaines.has(code)),
   ]
     .filter(({ code }) => !enCours(code))
     .map((information): ElementPropose => ({

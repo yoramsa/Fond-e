@@ -40,10 +40,10 @@ type Options = Partial<Pick<RegleExtraction, "rejet" | "valeur" | "choix" | "uni
 
 /** Numéro de version des règles modifiées depuis leur première publication. */
 const VERSION: Record<string, number> = {
-  "DENOMINATION-STATUTS": 2, SIEGE: 2, ASSOCIE: 2, PRESIDENT: 2, "PRESIDENT-NOMME": 2,
+  "DENOMINATION-STATUTS": 2, SIEGE: 2, ASSOCIE: 2, PRESIDENT: 3, "PRESIDENT-NOMME": 3, "PRESIDENT-SOCIETE": 2,
   "DENOMINATION-DEPOT": 2, SOUSCRIPTEUR: 2, "ADRESSE-SIEGE": 2, "TITULAIRE-SIEGE": 2,
   "DENOMINATION-SIEGE": 2, "ADRESSE-DOMICILE": 2, "TITULAIRE-DOMICILE": 2, DECLARANT: 2, PERE: 2, MERE: 2,
-  "DENOMINATION-ANNONCE": 2, "PRESIDENT-ANNONCE": 2, MANDANT: 2, BENEFICIAIRE: 2, "TITULAIRE-ACTIVITE": 2,
+  "DENOMINATION-ANNONCE": 2, "PRESIDENT-ANNONCE": 3, MANDANT: 2, BENEFICIAIRE: 2, "TITULAIRE-ACTIVITE": 2,
   COMMISSAIRE: 2,
 };
 
@@ -82,12 +82,12 @@ const SOUSSIGNE = [
   m`soussignee?s?\)?\s?[:,]?\s*(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
 ];
 const PRESIDENT = [
-  m`(?:premiere?r? )?presidente?(?: de la societe)?(?: est| sera)?\s?:\s?(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
+  m`(?:premiere?r? )?presidente?(?: de la societe)?(?: est| sera)?\s?:\s?(?!la societe est representee\b)(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`,
   m`${CIVILITE}\s(?<v>${NOM})(?:,[^.]{0,200}?)? est (?:nommee?|designee?)[^.]{0,60}?president`,
   m`(?:nomm|design)\w+\s(?:en qualite de |comme |aux fonctions de )?(?:premiere?r? )?presidente?[^.\n]{0,80}?\s?[:,]?\s${CIVILITE}\s(?<v>${NOM})${FIN_NOM}`,
   m`(?:nomm|design)\w+\s${CIVILITE}\s(?<v>${NOM})(?:,[^.]{0,200}?)?\s(?:en qualite de |comme |aux fonctions de )?(?:premiere?r? )?president`,
 ];
-PRESIDENT.push(m`presidee? par\s(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`);
+PRESIDENT.push(m`presidee? par\s(?!le president\b)(?:${CIVILITE}\s)?(?<v>${NOM})${FIN_NOM}`);
 const DATE_ACTE = [
   m`fait(?: et signe)?\s?(?:a|en)[^\n]{0,70}?\ble\s?:?\s?(?<v>${DATE})`,
   m`\bsigne\w*[^\n]{0,60}?\ble\s(?<v>${DATE})`,
@@ -138,7 +138,7 @@ export const REGLES_EXTRACTION: readonly RegleExtraction[] = [
   ], { valeur: "non" }),
   regle("PRESIDENT-SOCIETE", "statuts", "president_societe", [
     m`la societe\s[^.]{3,160}?(?:rcs|immatriculee)[^.]{0,200}?est (?:nommee|designee)[^.]{0,40}president`,
-    m`president(?: de la societe)?(?: est)?\s?:\s?la societe\s`,
+    m`president(?: de la societe)?(?: est)?\s?:\s?la societe\s(?!est representee\b)`,
   ], { valeur: "oui" }),
   regle("APPORT-NATURE", "statuts", "apport_nature", [
     m`(?:fait|font) apport[^.]{0,120}(?:en nature|du fonds|des biens|du materiel|du vehicule)`,

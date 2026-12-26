@@ -1,0 +1,172 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { analyserTexte } from "../src/lib/engine/analyse";
+import type { DossierSuivi } from "../src/lib/engine/demandes";
+import { suivre } from "../src/lib/engine/demandes";
+import { cibleCondition, evaluerDossier, type DocumentBrut } from "../src/lib/engine/evaluation";
+import { APPORTS, formalite, PRESIDENT, REMUNERATION } from "../src/lib/engine/formalites";
+import { lireReponse } from "../src/lib/engine/informations";
+import { enLettres, nombreEnLettres } from "../src/lib/engine/valeurs";
+import { normaliser, type TexteDocument } from "../src/lib/engine/texte";
+import { preparerStatuts, type ProjetStatuts } from "../src/lib/engine/statuts/preparer";
+import { enTexte } from "./outils";
+
+const MAINTENANT = new Date("2027-01-20T10:00:00Z");
+const CNI = enTexte("RÉPUBLIQUE FRANÇAISE\nCARTE NATIONALE D'IDENTITÉ\nNom : FABREGUETTES\nPrénoms : Marius\nNationalité : FRA\nDate de naissance : 02 03 1979\nLieu de naissance : NANTES\nDate d'expiration : 01 03 2031");
+const FACTURE = enTexte("EAU DU RHÔNE\nFacture d'eau\nDate de facture : 05/01/2027\nM. Marius FABREGUETTES\n14 avenue Jean Jaurès\n69007 Lyon\nAdresse de consommation : 14 avenue Jean Jaurès 69007 Lyon");
+
+const CLIENT: Record<string, string> = {
+  denomination: "Atelier Boréal", activite: "Fabrication de meubles", siege_occupation: "Au domicile du président",
+  siege_adresse: "14 avenue Jean Jaurès 69007 Lyon", capital: "2 500 €", capital_verse: "1 250 €", nombre_actions: "250",
+  apports: APPORTS.argent, president: PRESIDENT.moi, pere: "Jean Fabreguettes", mere: "Anne Roux", situation_matrimoniale: "Célibataire",
+  cloture: "31/12/2027", regime_fiscal: "Impôt sur les sociétés", tva: "Réel normal", remuneration: REMUNERATION.non,
+};
+const EQUIPE: Record<string, string> = {
+  objet_social: "La fabrication et la vente de meubles", tribunal_ville: "Lyon", associe_civilite: "Monsieur",
+  associe_lieu: "Nantes", associe_nationalite: "française", associe_adresse: "14 avenue Jean Jaurès 69007 Lyon",
+  mandat_president: "3", mandataire: "Marius Fabreguettes", actes_accomplis: "Néant",
+};
+const KBIS = enTexte("Greffe du Tribunal de commerce de Nantes\nExtrait Kbis\nEXTRAIT D'IMMATRICULATION PRINCIPALE AU REGISTRE DU COMMERCE ET DES SOCIÉTÉS\nImmatriculation au RCS, numéro : 732 829 320 R.C.S. Nantes\nDénomination ou raison sociale : HOLDING DU PORT\nForme juridique : Société à responsabilité limitée\nCapital social : 10 000 €\nAdresse du siège : 3 quai de la Fosse 44000 Nantes");
+const PRESIDENTE = {
+  president: PRESIDENT.societe, associe_nom: "Marius Fabreguettes", associe_naissance: "02/03/1979",
+  presidente_nom: "HOLDING DU PORT", presidente_forme: "société à responsabilité limitée", presidente_capital: "10 000 €",
+  presidente_siege: "3 quai de la Fosse 44000 Nantes", presidente_rcs: "Nantes", presidente_siren: "732 829 320",
+  presidente_representant: "Claire Vasseur", presidente_qualite: "gérante",
+};
+const AUTRE = {
+  president: PRESIDENT.autre, associe_civilite: "Madame", associe_nom: "Lucie Marchand", associe_naissance: "14/07/1985",
+  president_civilite: "Monsieur", president_nom: "Marius Fabreguettes", president_naissance: "02/03/1979",
+  president_lieu: "Nantes", president_nationalite: "française", president_adresse: "14 avenue Jean Jaurès 69007 Lyon",
+};
+
+function monter(reponses: Record<string, string>, nomination: "oui" | "non" | null = "non", plus: Record<string, TexteDocument> = {}) {
+  const documents = Object.entries({ cni: CNI, eau: FACTURE, ...plus }).map(([id, texte]): DocumentBrut & { element_id: null } => ({
+    id, original_filename: `${id}.pdf`, manual_type: null, element_id: null,
+    analyse: { status: "terminee", started_at: MAINTENANT.toISOString(), result: analyserTexte(texte, "test"), error_human: null, retryable: false },
+  }));
+  const dossier = {
+    formality_type: "creation_sasu", client_full_name: "Marius Fabreguettes", company_name: "Atelier Boréal", contact_autorise: true,
+    informations: Object.entries(reponses).map(([code, valeur]) => ({ code, valeur, origine: "equipe" as const, updated_at: MAINTENANT.toISOString() })),
+    demandes: [], liens_client: [], documents,
+    verifications: Object.entries({ nomination, activite: "non", procuration: "non", beneficiaires: "non" }).flatMap(([code, valeur]) =>
+      valeur ? [{ document_id: null, cible: cibleCondition(code), empreinte: null, valeur }] : []
+    ),
+  } satisfies DossierSuivi & Record<string, unknown>;
+  const evaluation = evaluerDossier(dossier, documents, dossier.verifications, "test", MAINTENANT);
+  return { dossier, evaluation, projet: preparerStatuts(dossier, evaluation), suivi: suivre(dossier, evaluation, MAINTENANT) };
+}
+const lignes = (projet: ProjetStatuts) => projet.paragraphes.map(({ fragments }) => fragments.map(({ texte }) => texte).join(""));
+const manque = (projet: ProjetStatuts) => projet.manquantes.map(({ saisie }) => ("code" in saisie ? saisie.code : saisie.cible));
+
+test("nombres en lettres : relus à l'identique par le moteur", () => {
+  for (const [n, attendu] of Object.entries({
+    1: "un", 21: "vingt et un", 71: "soixante et onze", 80: "quatre-vingts", 81: "quatre-vingt-un", 97: "quatre-vingt-dix-sept",
+    100: "cent", 200: "deux cents", 201: "deux cent un", 1000: "mille", 80000: "quatre-vingt mille", 200000: "deux cent mille", 1000000: "un million",
+  })) assert.equal(enLettres(Number(n)), attendu);
+  for (let n = 1; n < 2_000_000; n += n < 2100 ? 1 : 997) assert.equal(nombreEnLettres(normaliser(enLettres(n))), n, enLettres(n));
+});
+
+test("dossier complet : le projet est prêt, sans aucune case vide", () => {
+  const { projet, suivi } = monter({ ...CLIENT, ...EQUIPE });
+  assert.deepEqual(manque(projet), []);
+  assert.deepEqual(projet.blocages, []);
+  assert.ok(projet.pret);
+  assert.equal(suivi.libelle, "À préparer : projet de statuts");
+  const texte = lignes(projet).join("\n").replaceAll("\u00a0", " ");
+  assert.doesNotMatch(texte, /\{\{|\}\}|à compléter|undefined|null|NaN|\[\w+\]/);
+  assert.match(texte, /Monsieur Marius FABREGUETTES, né le 2 mars 1979 à NANTES, demeurant 14 avenue/i);
+  assert.match(texte, /de deux mille cinq cents euros \(2 500 euros\), correspondant au montant du capital social et à 250 actions de dix euros \(10 euros\)/);
+  assert.match(texte, /libérées à hauteur de 1 250 euros/);
+  assert.match(texte, /commence le 1er janvier et finit le 31 décembre\./);
+  assert.match(texte, /mandat du président est fixée à trois ans,/);
+  assert.match(texte, /le président ne percevra pas de rémunération\./);
+  assert.equal(texte.match(/^ARTICLE \d+/gm)?.length, 34);
+});
+
+test("rien n'est deviné : ce qui manque est demandé, le probable est seulement proposé", () => {
+  const { projet } = monter(CLIENT, null);
+  assert.equal(projet.pret, false);
+  assert.deepEqual(manque(projet), [
+    "objet_social", "tribunal_ville", "condition:nomination", "associe_civilite", "associe_adresse", "mandat_president", "mandataire", "actes_accomplis",
+  ]);
+  const propositions = Object.fromEntries(projet.manquantes.map(({ question, proposition }) => [question, proposition?.valeur]));
+  assert.equal(propositions["Objet social, tel qu'il sera écrit dans les statuts"], "Fabrication de meubles");
+  assert.equal(propositions["Ville du tribunal de commerce dont dépend le siège"], undefined);
+  assert.ok(lignes(projet).some((ligne) => ligne.includes("à compléter")));
+});
+
+test("président différent de l'associé : la pièce d'identité n'est attribuée à personne sans accord", () => {
+  const { objet_social, tribunal_ville } = EQUIPE as Record<string, string>;
+  const { projet } = monter({ ...CLIENT, president: PRESIDENT.autre, objet_social: objet_social!, tribunal_ville: tribunal_ville! });
+  assert.ok(["associe_nom", "associe_naissance", "president_nom", "president_naissance"].every((code) => manque(projet).includes(code)));
+  const nom = projet.manquantes.find(({ saisie }) => "code" in saisie && saisie.code === "president_nom");
+  assert.match(nom?.proposition?.valeur ?? "", /Marius/);
+});
+
+test("les questions de l'équipe ne partent jamais vers le client ni le cabinet", () => {
+  const { suivi } = monter(CLIENT);
+  assert.equal(suivi.action, "avancer");
+});
+
+test("capital incohérent : signalé avant toute rédaction", () => {
+  for (const [verse, mots] of [["5 000 €", /dépasse le capital/], ["1 000 €", /moitié du capital/]] as const) {
+    const { projet, suivi, evaluation } = monter({ ...CLIENT, ...EQUIPE, capital_verse: verse });
+    assert.equal(suivi.action, "trancher");
+    assert.match(evaluation.comparaisons[0]!.explication, mots);
+    assert.equal(projet.pret, false);
+    assert.ok(projet.blocages.some(({ texte }) => mots.test(texte)));
+  }
+  const refuse = (plus: Record<string, string>) => monter({ ...CLIENT, ...EQUIPE, ...plus }).projet.blocages.map(({ texte }) => texte).join(" ");
+  assert.match(refuse({ nombre_actions: "7" }), /ne se divise pas/);
+  assert.match(refuse({ apports: APPORTS.biens }), /apports en argent/);
+});
+
+const cas: [string, Record<string, string>, "oui" | "non"][] = [
+  ["l'associé est président", {}, "non"],
+  ["une autre personne est présidente", AUTRE, "non"],
+  ["une société est présidente", PRESIDENTE, "non"],
+  ["le président est nommé à part", PRESIDENTE, "oui"],
+  ["petites valeurs, sigle et objet sur plusieurs lignes", { sigle: "AB", capital: "100 €", capital_verse: "100 €", nombre_actions: "200", objet_social: "La fabrication de meubles ;\nLeur vente en ligne.", cloture: "28/02/2028" }, "non"],
+];
+for (const [nom, plus, nomination] of cas) {
+  test(`projet relu par le moteur, sans doute ni contradiction : ${nom}`, () => {
+    const reponses = { ...CLIENT, ...EQUIPE, ...plus } as Record<string, string>;
+    const pieces: Record<string, TexteDocument> = plus === PRESIDENTE ? { kbis: KBIS } : {};
+    const { projet } = monter(reponses, nomination, pieces);
+    assert.deepEqual([manque(projet), projet.blocages], [[], []]);
+    const { evaluation, suivi } = monter(reponses, nomination, { ...pieces, projet: enTexte(lignes(projet).join("\n")) });
+    const document = evaluation.documents.find(({ id }) => id === "projet")!;
+    assert.deepEqual(document.pieces.map(({ type }) => type), ["statuts"]);
+    const [statuts] = document.pieces;
+    assert.deepEqual(statuts!.aVerifier, []);
+    assert.equal(statuts!.signature, "non");
+    assert.deepEqual(evaluation.comparaisons.filter(({ statut }) => statut !== "conforme").map(({ regle, elements }) => [regle.id, elements]), []);
+    const lu = (cle: string) => statuts!.champs.find((champ) => champ.cle === cle)?.valeur?.replace(/\s/g, " ") ?? null;
+    assert.equal(lu("denomination"), "Atelier Boréal");
+    assert.equal(lu("capital"), reponses.capital);
+    assert.equal(lu("nombre_actions"), reponses.nombre_actions);
+    assert.equal(lu("projet"), "oui");
+    assert.equal(lu("date_document"), null);
+    assert.equal(lu("president_societe"), nomination === "non" && plus === PRESIDENTE ? "oui" : null);
+    assert.equal(lu("president_nomme"), nomination === "oui" ? "non" : plus === PRESIDENTE ? null : "oui");
+    assert.equal(suivi.etape, "Dépôt du capital");
+  });
+}
+
+test("statuts existants : « présidée par le président » n'est pas un nom, « La société est représentée » n'est pas une présidente", () => {
+  const { evaluation } = monter({}, null, {
+    statuts: enTexte("STATUTS\nSociété par actions simplifiée unipersonnelle\nArticle 1 - Forme\nArticle 2 - Objet\nArticle 3 - Dénomination\nArticle 17 - Direction\nPrésident :\nLa société est représentée à l'égard des tiers par un président.\nL'assemblée est présidée par le président ; à défaut, elle élit son président de séance."),
+  });
+  const champs = evaluation.documents.find(({ id }) => id === "statuts")!.pieces[0]!.champs.map(({ cle }) => cle);
+  assert.ok(!champs.some((cle) => cle.startsWith("president")), champs.join(", "));
+});
+
+test("chaque question du modèle accepte la réponse proposée", () => {
+  const { projet } = monter(CLIENT, null);
+  const definitions = formalite("creation_sasu")!.informations;
+  for (const { saisie, proposition } of projet.manquantes) {
+    if (saisie.genre === "information" && proposition) {
+      assert.ok("valeur" in lireReponse(definitions.find(({ code }) => code === saisie.code)!, proposition.valeur));
+    }
+  }
+});

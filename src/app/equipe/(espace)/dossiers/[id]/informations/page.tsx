@@ -24,7 +24,8 @@ function lireInformations({ dossier, evaluation }: DossierEvalue): InformationAf
         aLire: aLire ? { cible } : null,
       };
     }),
-    ...(formalite(dossier.formality_type)?.informations ?? []).map(
+    // Celles que l'équipe remplit en préparant les statuts se voient et se corrigent sur leur page.
+    ...(formalite(dossier.formality_type)?.informations ?? []).filter(({ qui }) => qui !== "equipe").map(
       (definition): InformationAffichee => ({
         code: definition.code,
         question: definition.question,

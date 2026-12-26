@@ -329,6 +329,231 @@
       "code": "e3b0c44298fc1c14"
     }
   ],
+  "DEM-SASU-OBJET-SOCIAL": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "6dcc168fb6d3893d",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-TRIBUNAL-VILLE": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "4c216c77e88a41df",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-ASSOCIE-CIVILITE": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "2819a68781626c97",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-ASSOCIE-NOM": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "633cea5c48d2ce44",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-ASSOCIE-NAISSANCE": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "4ad7db74b17b5bf7",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-ASSOCIE-LIEU": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "422cfa946bef4bd6",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-ASSOCIE-NATIONALITE": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "11dfbd82a9184e31",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-ASSOCIE-ADRESSE": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "1449f1ea029eed3e",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENT-CIVILITE": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "1ce63407330fbe21",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENT-NOM": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "477a21f4a8cb1633",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENT-NAISSANCE": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "d9cbbdbd01af7a74",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENT-LIEU": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "3d9f7b4d35bfd8c5",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENT-NATIONALITE": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "0071bd29e0f7ac82",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENT-ADRESSE": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "bb0084729582ec66",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENTE-NOM": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "0ab22ecd211b210d",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENTE-FORME": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "56e25b8e2bb745e7",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENTE-CAPITAL": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "9b28613202178ae2",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENTE-SIEGE": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "2f286724adc65a63",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENTE-RCS": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "89e67180a0172d80",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENTE-SIREN": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "4572184d38c8902f",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENTE-REPRESENTANT": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "8f523178bbdf93b0",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-PRESIDENTE-QUALITE": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "588bc9c080db2644",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-MANDAT-PRESIDENT": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "f6ac0f3096a645ba",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-MANDATAIRE": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "b591271a94a06351",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-ACTES-ACCOMPLIS": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "a5c02941790cd38b",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
   "REC-STATUTS": [
     {
       "version": 1,
@@ -562,6 +787,13 @@
       "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
       "empreinte": "a503c8d0401a6ea2",
       "code": "bb86fd19e30063a2"
+    },
+    {
+      "version": 3,
+      "date": "2026-12-26",
+      "motif": "« Présidée par le président » et « La société est représentée » ne désignent personne",
+      "empreinte": "97b8410473f805a0",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-PRESIDENT-NOMME": [
@@ -577,6 +809,13 @@
       "date": "2026-12-24",
       "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
       "empreinte": "ea6fb15c278989c5",
+      "code": "e3b0c44298fc1c14"
+    },
+    {
+      "version": 3,
+      "date": "2026-12-26",
+      "motif": "« Présidée par le président » et « La société est représentée » ne désignent personne",
+      "empreinte": "c42315907c93368b",
       "code": "e3b0c44298fc1c14"
     }
   ],
@@ -595,6 +834,13 @@
       "date": "2026-12-24",
       "motif": "Première version",
       "empreinte": "bb32d6304f0d8153",
+      "code": "e3b0c44298fc1c14"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-26",
+      "motif": "« Présidée par le président » et « La société est représentée » ne désignent personne",
+      "empreinte": "d85bec37e220f0fc",
       "code": "e3b0c44298fc1c14"
     }
   ],
@@ -941,6 +1187,13 @@
       "motif": "Prudence : ne jamais accepter une valeur fausse quand la lecture est mauvaise",
       "empreinte": "a7a981fd12a84395",
       "code": "bb86fd19e30063a2"
+    },
+    {
+      "version": 3,
+      "date": "2026-12-26",
+      "motif": "« Présidée par le président » et « La société est représentée » ne désignent personne",
+      "empreinte": "dae37cde6be6aa70",
+      "code": "bb86fd19e30063a2"
     }
   ],
   "INF-DATE-ANNONCE": [
@@ -1274,6 +1527,22 @@
       "motif": "Première version",
       "empreinte": "54194a7d7d96b67b",
       "code": "3c82401795f3e7f2"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "16c67c2d1513b666",
+      "code": "62b9536a773f18a9"
+    }
+  ],
+  "CMP-VERSEMENT-PREVU": [
+    {
+      "version": 1,
+      "date": "2026-12-26",
+      "motif": "Préparer les statuts : cases renseignées par l'équipe, contrôle de la somme à verser",
+      "empreinte": "30a1de265d9761fa",
+      "code": "9066dd37682a8fa9"
     }
   ],
   "CMP-VERSEMENT": [

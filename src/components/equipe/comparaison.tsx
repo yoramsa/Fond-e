@@ -35,6 +35,7 @@ export function ComparaisonPlein({
   precedent,
   suivant,
   apres,
+  corriger,
   demander,
 }: {
   dossierId: string;
@@ -50,6 +51,8 @@ export function ComparaisonPlein({
   precedent: Route | null;
   suivant: Route | null;
   apres: Route;
+  /** Deux réponses incompatibles : l'une des deux est à corriger, les garder toutes deux n'aurait pas de sens. */
+  corriger: Route | null;
   demander: { href: Route; a: string } | null;
 }) {
   const router = useRouter();
@@ -142,6 +145,10 @@ export function ComparaisonPlein({
                 <Link href={cote.document.ouvrir} className="btn btn2">
                   Corriger la lecture
                 </Link>
+              ) : corriger ? (
+                <Link href={corriger} className="btn btn1">
+                  Corriger ce montant
+                </Link>
               ) : null}
             </div>
           </section>
@@ -167,9 +174,11 @@ export function ComparaisonPlein({
                 Demander {demander.a}
               </Link>
             ) : null}
-            <button type="button" className="lien" disabled={pending} onClick={lever}>
-              Les deux sont exactes
-            </button>
+            {corriger ? null : (
+              <button type="button" className="lien" disabled={pending} onClick={lever}>
+                Les deux sont exactes
+              </button>
+            )}
           </>
         )}
       </div>

@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { Icone } from "@/components/ui/icone";
+import { adresseDossier } from "@/lib/adresses";
 import { cibleCondition, type AttenteEvaluee, type EvaluationDossier, type StatutAttente } from "@/lib/engine/evaluation";
 import { CATEGORIES, type Categorie } from "@/lib/engine/formalites";
 import styles from "./fiche.module.css";
@@ -66,6 +68,11 @@ export function PiecesAttendues({
                       <small>{repondre ? question : `${quand}, ${qui}`}</small>
                       {repondre && dossierId ? (
                         <OuiNon question={question} reponse={reponse} cible={{ dossierId, documentId: null, cible: cibleCondition(code) }} />
+                      ) : null}
+                      {code === "projet_statuts" && dossierId ? (
+                        <Link href={adresseDossier(dossierId, "/statuts")} className="lien">
+                          {statut === "a_venir" ? "Préparer les statuts" : "Préparer une autre version"}
+                        </Link>
                       ) : null}
                     </div>
                     <span className={`${styles.etat} ${STATUT[statut].style ?? ""}`}>{STATUT[statut].label}</span>

@@ -67,7 +67,7 @@ export function useUploads() {
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...changes } : item)));
   }
 
-  function add(files: FileList | null): UploadItem[] {
+  function add(files: ArrayLike<File> | null): UploadItem[] {
     const added = Array.from(files ?? []).map((file): UploadItem => {
       const check = isAllowedFile(file.name, file.size);
       return {

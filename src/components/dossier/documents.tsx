@@ -23,8 +23,10 @@ function etat(document: DocumentEvalue): { icone: NomIcone; texte: string; style
     return { icone: "question", texte: "Document non reconnu", style: styles.alerte };
   }
   const points = questionsDuDocument(document).length;
-  return points > 0
-    ? { icone: "warning-circle", texte: pluriel(points, "point à vérifier", "points à vérifier"), style: styles.alerte }
+  if (points > 0) return { icone: "warning-circle", texte: pluriel(points, "point à vérifier", "points à vérifier"), style: styles.alerte };
+  // Une personne a dit ce que c'est, mais Légalgo n'y a rien lu : aucun contrôle n'a porté sur le contenu.
+  return document.analyse === null
+    ? { icone: "eye-slash", texte: "Non lu, type indiqué par l'équipe" }
     : { icone: "check-circle-fill", texte: "En ordre", style: styles.bon };
 }
 

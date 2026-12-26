@@ -46,6 +46,7 @@ export type RegleExtraction = RegleMeta & {
 
 export const SOURCES = {
   parcours: { texte: "Liste de départ du parcours SASU établie avec l'organigramme, à corriger par l'expert-comptable" },
+  modele_statuts: { texte: "Modèle de statuts de SASU fourni par l'équipe, provisoire tant qu'un professionnel ne l'a pas validé" },
   usage: { texte: "Rédaction usuelle de ce type de document, relevée par Légalgo" },
   infogreffe: {
     texte: "Infogreffe, guide des formalités, immatriculation d'une SAS (extraits)",

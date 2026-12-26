@@ -33,6 +33,17 @@ const egal =
     }
   };
 
+/** Au moins la moitié du capital, sans le dépasser. */
+function liberation(reference: ValeurComparee, autre: ValeurComparee, somme: string): ResultatControle {
+  const capital = Number(forme("montant", reference.valeur));
+  const verse = Number(forme("montant", autre.valeur));
+  if (verse === capital) return { statut: "conforme", explication: "Capital entièrement libéré." };
+  if (verse > capital) return { statut: "ecart", explication: `${somme} dépasse le capital.` };
+  return verse * 2 >= capital
+    ? { statut: "conforme", explication: "Capital libéré partiellement, au moins pour moitié." }
+    : { statut: "ecart", explication: `${somme} est inférieure à la moitié du capital.` };
+}
+
 const meta = (id: string, titre: string, description: string, source: RegleMeta["source"], version = 1): RegleMeta => ({
   id: `CMP-${id}`,
   version,
@@ -112,21 +123,22 @@ export const REGLES_COMPARAISON: readonly RegleComparaison[] = [
     comparer: egal("montant"),
   },
   {
-    ...meta("LIBERATION", "Somme déposée", "La somme déposée doit représenter au moins la moitié du capital, sans le dépasser. La règle suppose un capital entièrement en numéraire.", SOURCES.liberation),
+    ...meta("LIBERATION", "Somme déposée", "La somme déposée doit représenter au moins la moitié du capital, sans le dépasser. La règle suppose un capital entièrement en numéraire.", SOURCES.liberation, 2),
     type: "montant",
     sources: [
       { piece: "statuts", champs: ["capital"] },
       { piece: "attestation_depot_fonds", champs: ["montant"] },
     ],
-    comparer: (reference, autre) => {
-      const capital = Number(forme("montant", reference.valeur));
-      const depot = Number(forme("montant", autre.valeur));
-      if (depot === capital) return { statut: "conforme", explication: "Capital entièrement libéré." };
-      if (depot > capital) return { statut: "ecart", explication: "La somme déposée dépasse le capital." };
-      return depot * 2 >= capital
-        ? { statut: "conforme", explication: "Capital libéré partiellement, au moins pour moitié." }
-        : { statut: "ecart", explication: "Moins de la moitié du capital a été déposée." };
-    },
+    comparer: (reference, autre) => liberation(reference, autre, "La somme déposée"),
+  },
+  {
+    ...meta("VERSEMENT-PREVU", "Somme à verser", "La somme que le client annonce verser doit représenter au moins la moitié du capital annoncé, sans le dépasser. La règle suppose un capital entièrement en argent.", SOURCES.liberation),
+    type: "montant",
+    sources: [
+      { piece: "reponse", code: "capital" },
+      { piece: "reponse", code: "capital_verse" },
+    ],
+    comparer: (reference, autre) => liberation(reference, autre, "La somme à verser"),
   },
   {
     ...meta("VERSEMENT", "Somme versée par le souscripteur", "Le versement du souscripteur doit être égal à la somme déposée.", COHERENCE),

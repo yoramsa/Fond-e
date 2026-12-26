@@ -68,6 +68,38 @@ export function nombreEnLettres(texte: string): number | null {
   return total + groupe || null;
 }
 
+const EN_LETTRES = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize"];
+const DIZAINES = ["", "dix", "vingt", "trente", "quarante", "cinquante", "soixante", "soixante", "quatre-vingt", "quatre-vingt"];
+
+function moinsDeMille(n: number, final: boolean): string {
+  const centaines = Math.floor(n / 100);
+  const reste = n % 100;
+  const mots: string[] = [];
+  if (centaines > 0) mots.push(`${centaines > 1 ? `${EN_LETTRES[centaines]!} ` : ""}cent${centaines > 1 && reste === 0 && final ? "s" : ""}`);
+  if (reste > 0 && reste < 17) mots.push(EN_LETTRES[reste]!);
+  else if (reste >= 17) {
+    const dizaine = Math.floor(reste / 10);
+    // Soixante-dix et quatre-vingt-dix comptent à partir de dix.
+    const unite = dizaine === 7 || dizaine === 9 ? (reste % 10) + 10 : reste % 10;
+    const base = DIZAINES[dizaine]!;
+    if (unite === 0) mots.push(dizaine === 8 && final ? `${base}s` : base);
+    else if ((unite === 1 || unite === 11) && dizaine < 8) mots.push(`${base} et ${EN_LETTRES[unite]!}`);
+    else mots.push(`${base}-${unite < 17 ? EN_LETTRES[unite]! : `dix-${EN_LETTRES[unite - 10]!}`}`);
+  }
+  return mots.join(" ");
+}
+
+/** Nombre entier écrit en toutes lettres, jusqu'à 999 999 999 : 2500 → « deux mille cinq cents ». */
+export function enLettres(n: number): string {
+  if (n === 0) return EN_LETTRES[0]!;
+  const [millions, milliers, unites] = [Math.floor(n / 1_000_000), Math.floor(n / 1000) % 1000, n % 1000];
+  return [
+    millions > 0 ? `${moinsDeMille(millions, true)} million${millions > 1 ? "s" : ""}` : "",
+    milliers > 0 ? `${milliers > 1 ? `${moinsDeMille(milliers, false)} ` : ""}mille` : "",
+    unites > 0 ? moinsDeMille(unites, true) : "",
+  ].filter(Boolean).join(" ");
+}
+
 export function sirenValide(siren: string): boolean {
   if (!/^\d{9}$/.test(siren)) return false;
   const somme = [...siren].reduce((total, chiffre, index) => {

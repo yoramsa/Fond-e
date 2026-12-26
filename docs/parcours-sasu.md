@@ -6,7 +6,7 @@ La colonne « Aujourd'hui dans Légalgo » décrit ce que fait la version actuel
 | Étape de l'organigramme | Responsable | Documents prévus par l'organigramme | Aujourd'hui dans Légalgo |
 |---|---|---|---|
 | 1. Ouverture et collecte | Cabinet | Lettre de mission signée, pièces client | Pièce d'identité et justificatif du siège demandés. **Lettre de mission absente.** |
-| 2. Audit et rédaction | Légalgo | Projet de statuts | Contrôles faits. Projet de statuts, déclaration de non-condamnation et liste des souscripteurs « préparés par Légalgo », rédaction pas encore disponible. |
+| 2. Audit et rédaction | Légalgo | Projet de statuts | Contrôles faits. **Projet de statuts rédigé par Légalgo** à partir du dossier, sur un modèle provisoire, relu par l'équipe. Déclaration de non-condamnation et liste des souscripteurs : rédaction pas encore disponible. |
 | 3. Validation et dépôt du capital | Cabinet, client | Statuts validés, ouverture du compte, attestation de dépôt des fonds | Attestation attendue après le projet de statuts. **Validation des statuts et ouverture du compte non suivies.** |
 | 4. Finalisation et signatures | Légalgo | Statuts datés et signés, pouvoir | Statuts signés attendus après l'attestation de dépôt. **Pouvoir (procuration) demandé seulement si le cabinet dépose la formalité.** |
 | 5. Publicité et dépôt INPI | Légalgo | Annonce légale, Guichet unique, bénéficiaires effectifs | Attestation de parution attendue après la signature. Bénéficiaires effectifs : document séparé seulement si nécessaire. |

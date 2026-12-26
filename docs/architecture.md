@@ -25,6 +25,19 @@ puis lit après avoir répondu. Si la demande se perd, la fiche la refait à l'o
 
 ESLint refuse tout import qui franchirait ces frontières.
 
+## Préparer les statuts
+
+- `src/lib/engine/statuts/modele.ts` : le texte fourni par l'équipe, avec ses cases. **Provisoire** tant qu'un
+  professionnel ne l'a pas validé. Pour en changer, modifier ce texte et augmenter `VERSION_MODELE`.
+- `preparer.ts` : remplit les cases avec le dossier, sans IA. Une valeur absente est demandée à l'équipe, une valeur
+  seulement probable est proposée et ne compte qu'une fois enregistrée. Capital incohérent, apport en biens ou point
+  non réglé : rien n'est rédigé.
+- Les réponses propres aux statuts sont des informations du dossier marquées `qui: "equipe"` : jamais demandées
+  au client ni au cabinet.
+- L'écran montre le texte, la personne le relit, puis `statuts/fichier` donne le Word de ce texte exact (empreinte) et
+  le navigateur le dépose par le chemin habituel : lecture, contrôles et journal sont ceux de tout document.
+- `tests/statuts.test.ts` vérifie que le moteur relit chaque projet sans doute ni contradiction.
+
 ## Contrôles automatiques
 
 - `npm run build` compile puis pèse chaque fonction (`scripts/controler-poids.ts`). La compilation

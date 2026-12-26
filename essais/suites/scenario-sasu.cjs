@@ -463,6 +463,91 @@ let courante;
     t,
   );
   await vue(eq, "equipe etape suivante");
+  ok("statuts : préparés par Légalgo, rien à faire pour le client", t.includes("Le client et le cabinet n'ont rien à faire"), t);
+  // Une somme à verser plus grande que le capital arrête le dossier avant toute rédaction.
+  const verser = async (somme) => {
+    await eq.goto(D + "/informations");
+    await eq.getByRole("button", { name: /Modifier : Quelle somme verserez/ }).click();
+    await eq.locator("#info-capital_verse").fill(somme);
+    await eq.getByRole("button", { name: "Enregistrer" }).click();
+    await eq.locator("#info-capital_verse").waitFor({ state: "detached" });
+    await eq.goto(D);
+    return T(eq);
+  };
+  t = await verser("2000");
+  ok("somme à verser supérieure au capital : signalée", t.includes("La somme à verser ne va pas avec le capital"), t);
+  await eq.locator("[aria-label=Maintenant] a.btn").click();
+  await eq.waitForURL(/comparaison/);
+  t = await T(eq);
+  ok(
+    "montants incompatibles : l'un des deux se corrige, impossible de garder les deux",
+    t.includes("dépasse le capital") && (await eq.getByRole("link", { name: "Corriger ce montant" }).count()) === 2 && !/Les deux sont exactes|Garder/.test(t),
+    t,
+  );
+  await vue(eq, "equipe montants");
+  await eq.goto(D + "/statuts");
+  t = await T(eq);
+  ok("statuts : la raison du blocage est dite", t.includes("La somme à verser dépasse le capital"), t);
+  await vue(eq, "equipe statuts bloques");
+  t = await verser("1000");
+  ok("montant corrigé : la rédaction peut commencer", t.includes("Le projet de statuts est à préparer"), t);
+  await eq.getByRole("link", { name: "Préparer les statuts" }).click();
+  await eq.waitForURL(/\/statuts$/);
+  t = await T(eq);
+  ok("statuts : ce qui manque est demandé, pas deviné", /Il manque \d+ informations/.test(t) && t.includes("Modèle provisoire"), t);
+  ok("statuts : impossible à ranger tant qu'il manque quelque chose", (await eq.getByRole("button", { name: "Ajouter au dossier" }).count()) === 0);
+  await vue(eq, "equipe statuts manque");
+  const CASES = {
+    objet_social: "La fabrication et la vente de meubles en bois", tribunal_ville: "Lyon", nombre_actions: "abc",
+    associe_civilite: "Madame", associe_nom: nom, associe_naissance: "1988-05-04", associe_lieu: "Lyon", associe_nationalite: "française",
+    associe_adresse: "12 rue des Tilleuls 69003 Lyon", mandat_president: "3", mandataire: nom, actes_accomplis: "Néant", apports: "De l'argent seulement",
+  };
+  const remplir = async () => {
+    for (const [code, valeur] of Object.entries(CASES)) {
+      const champ = eq.locator("form #case-" + code);
+      if (!(await champ.count())) continue;
+      if (await champ.evaluate((x) => x.tagName === "SELECT")) await champ.selectOption(valeur);
+      else await champ.fill(valeur);
+    }
+    const separe = eq.getByLabel(/nommé par un acte séparé/);
+    if (await separe.count()) await separe.selectOption("Non");
+    await eq.getByRole("button", { name: /^Enregistrer/ }).click();
+  };
+  await remplir();
+  await eq.getByText("Indiquez un nombre.").waitFor();
+  ok("statuts : réponse mal formée refusée, le reste n'est pas perdu", (await eq.locator("#case-tribunal_ville").inputValue()) === "Lyon");
+  CASES.nombre_actions = "100";
+  await remplir();
+  await eq.getByRole("heading", { name: "Le projet de statuts est prêt, relisez-le" }).waitFor();
+  t = (await eq.getByRole("region", { name: "Projet de statuts" }).innerText()).replace(/[\u00a0\u202f]/g, " ");
+  ok(
+    "statuts : rédigés avec le dossier, sans case vide",
+    t.includes("Atelier Boréal") && /100 actions de/.test(t) && t.includes("née le 4 mai 1988") && t.includes("12 rue des Tilleuls") && !/à compléter|undefined|\{\{/.test(t),
+    t.slice(0, 2500),
+  );
+  const ranger = eq.getByRole("button", { name: "Ajouter au dossier" });
+  ok("statuts : rien n'est rangé sans relecture", await ranger.isDisabled());
+  await vue(eq, "equipe statuts prets");
+  const adresseWord = await eq.getByRole("link", { name: "Télécharger en Word" }).getAttribute("href");
+  const word = await eq.context().request.get(BASE + adresseWord);
+  ok("statuts : téléchargés en Word", word.status() === 200 && /wordprocessingml/.test(word.headers()["content-type"]), word.status());
+  fs.writeFileSync(`${DIR}/projet-de-statuts-${M}.docx`, await word.body());
+  ok("statuts : un autre texte que celui relu n'est jamais donné", (await eq.context().request.get(BASE + adresseWord.replace(/empreinte=.*/, "empreinte=0"))).status() === 409);
+  const interdit = await cab.context().request.get(BASE + adresseWord);
+  ok("statuts : fermés au cabinet", !/wordprocessingml/.test(interdit.headers()["content-type"]), interdit.status());
+  await eq.getByLabel("J'ai relu tout le projet").check();
+  await ranger.click();
+  await eq.getByRole("heading", { name: "Le projet de statuts est dans le dossier" }).waitFor({ timeout: 60000 });
+  await vue(eq, "equipe statuts ranges");
+  await eq.getByRole("link", { name: "Revenir au dossier" }).click();
+  await eq.waitForURL(D);
+  await lu(eq);
+  await eq.reload();
+  t = await T(eq);
+  ok("statuts : relus par Légalgo sans aucun doute, étape suivante", /Étape 3 sur 7/i.test(await eq.locator("main").textContent()) && !/à vérifier|à trancher|signé \?/i.test(t), t);
+  await vue(eq, "equipe apres statuts");
+  await eq.goto(D + "/statuts");
+  ok("statuts : ceux déjà rangés sont signalés", (await T(eq)).includes("Des statuts sont déjà dans le dossier"));
   // 8. Sécurité du lien
   const intrus = await page("intrus", tel);
   await intrus.goto(lien.slice(0, -1) + (lien.endsWith("0") ? "1" : "0"));

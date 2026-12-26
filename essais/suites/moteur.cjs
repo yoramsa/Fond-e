@@ -284,6 +284,7 @@ const ok = (l, p, x = "") => {
   const recette = p.url().split("?")[0];
   await aller("/documents");
   ok("type indiqué à la main", /^Procuration/.test((await row("recette.pdf").getByRole("link").first().innerText()).trim()), await row("recette.pdf").innerText());
+  ok("fichier lu : jamais annoncé « Non lu »", !(await row("recette.pdf").innerText()).includes("Non lu"), await row("recette.pdf").innerText());
   await p.goto(recette);
   await p.getByText("Ce fichier", { exact: true }).waitFor();
   await deplier();
@@ -294,6 +295,14 @@ const ok = (l, p, x = "") => {
   await aller("/documents");
   await row("recette.pdf").getByText("Document non reconnu").waitFor({ timeout: 60000 });
   ok("correction de type annulée", true);
+  // Un fichier illisible, classé par une personne : aucun contrôle n'a porté dessus, il n'est pas « En ordre ».
+  await fiche("abime.pdf");
+  await p.getByRole("group", { name: "Type du document" }).getByRole("button", { name: /^Autorisation/ }).click();
+  await p.getByRole("status").filter({ hasText: "Autorisation" }).or(p.locator("header").filter({ hasText: "Autorisation" })).first().waitFor({ state: "attached", timeout: 60000 });
+  await fin();
+  await aller("/documents");
+  t = await row("abime.pdf").innerText();
+  ok("fichier illisible classé à la main : dit non lu", t.includes("Non lu, type indiqué par l'équipe") && !t.includes("En ordre"), t);
   await deposer([C("B-passeport.photo.jpg")]);
   await fiche("B-passeport");
   t = await infos();
@@ -358,7 +367,7 @@ const ok = (l, p, x = "") => {
   t = await main();
   ok(
     "règles : conformes à leur version",
-    t.includes("Conformes à leur version") && /123 règles/.test(t),
+    t.includes("Conformes à leur version") && /149 règles/.test(t),
     t.slice(0, 300),
   );
   await fits("règles");
