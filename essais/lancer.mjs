@@ -23,6 +23,7 @@ const VAGUES = [
   ],
   [["securite"]],
   [["isolement"]],
+  [["mot-de-passe", "iPhone"]],
 ];
 
 const enfants = new Set();

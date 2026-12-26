@@ -40,6 +40,7 @@ const ok = (l, p, x = "") => {
     ok(x + " : sans débordement", await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
   const main = async () => {
     await p.locator("main h1:visible, main h2:visible").first().waitFor();
+    await p.locator("main").getByText("Chargement", { exact: true }).first().waitFor({ state: "detached" });
     return (await p.locator("main").innerText()).replace(/[\u00a0\u202f]/g, " ").replace(/\u2060/g, "");
   };
   const ouvrir = () => p.evaluate(() => document.querySelectorAll("main details").forEach((d) => (d.open = true)));

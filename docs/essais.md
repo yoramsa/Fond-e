@@ -41,5 +41,6 @@ début du passage suivant, au cas où la machine se serait arrêtée brutalement
 | `isolement` | Cloisonnement entre cabinets, lectures simultanées |
 | `journal` | Journal impossible à fabriquer, modifier ou contourner |
 | `roles` | Ce que chaque rôle ne peut pas faire |
+| `mot-de-passe` | Lien de réinitialisation : une seule fois, limité dans le temps, pour un seul compte |
 
 `tests/` contient les tests du moteur, sans base ni navigateur (`npm test`).

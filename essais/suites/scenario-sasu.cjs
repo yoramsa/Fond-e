@@ -44,6 +44,7 @@ let courante;
     courante = p;
     // Le contenu arrive après le cadre de la page.
     await p.locator("main h1:visible, main h2:visible").first().waitFor();
+    await p.locator("main").getByText("Chargement", { exact: true }).first().waitFor({ state: "detached" });
     return (await p.locator("main").innerText()).replace(/[\u00a0\u202f]/g, " ").replace(/\u2060/g, "");
   };
   const vue = async (p, nom) => {
