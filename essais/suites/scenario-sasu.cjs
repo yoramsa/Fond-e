@@ -525,6 +525,7 @@ let courante;
     t.includes("Atelier Boréal") && /100 actions de/.test(t) && t.includes("née le 4 mai 1988") && t.includes("12 rue des Tilleuls") && !/à compléter|undefined|\{\{/.test(t),
     t.slice(0, 2500),
   );
+  ok("statuts : ville et date laissées pour le jour de la signature", /, le …+ \(à remplir le jour de la signature\)/.test(t), t.slice(-900));
   const ranger = eq.getByRole("button", { name: "Ajouter au dossier" });
   ok("statuts : rien n'est rangé sans relecture", await ranger.isDisabled());
   await vue(eq, "equipe statuts prets");

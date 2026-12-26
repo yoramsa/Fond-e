@@ -7,7 +7,7 @@
  * `{{case}}` valeur du dossier ; `[option]` ligne gardée seulement dans ce cas ; `# ` article ;
  * `## ` sous-titre ; `! ` titre centré ; `= ` ligne centrée ; `~ ` avertissement ; `- ` élément de liste.
  */
-export const VERSION_MODELE = 1;
+export const VERSION_MODELE = 2;
 
 export const MODELE = `! PROJET DE STATUTS
 ~ Document provisoire, préparé par Légalgo à partir du dossier. Le modèle doit encore être validé par un professionnel.
@@ -338,7 +338,7 @@ Du seul fait de l'immatriculation de la société au Registre du commerce et des
 # ARTICLE 34 - FRAIS
 À compter de l'immatriculation, tous les frais relatifs à la constitution seront pris en charge par la société qui devra les amortir avant toute distribution de bénéfices et au plus tard dans le délai de cinq ans.
 
-Fait en autant d'exemplaires que requis par la loi, à ……………………, le ……………………
+Fait en autant d'exemplaires que requis par la loi, à ……………………, le …………………… (à remplir le jour de la signature)
 {{associe_nom_complet}}, associé unique
 Signature :
 [personne] {{president_nom_complet}}, président, avec la mention « Bon pour acceptation des fonctions de président »
