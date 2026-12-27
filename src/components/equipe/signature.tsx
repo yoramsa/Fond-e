@@ -63,7 +63,7 @@ export function SuiviSignature({
           <p role="status">
             <b>{signature.lieu}</b>, envoi noté le {envoyeeLe ? formatDate(envoyeeLe) : ""}. {insecable("Quand les statuts sont signés, déposez le fichier ici : Légalgo ne le reçoit pas tout seul.")}
           </p>
-          <Link href={`/equipe/dossiers/${dossierId}/documents` as Route} className="btn btn1">
+          <Link href={`/equipe/dossiers/${dossierId}/deposer/statuts_signes` as Route} className="btn btn1">
             <Icone nom="upload-simple" />
             Déposer les statuts signés
           </Link>

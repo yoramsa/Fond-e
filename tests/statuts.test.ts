@@ -265,6 +265,21 @@ test("la validation vient de l'équipe ou du cabinet, jamais du client", () => {
   assert.equal(correction?.remarque, "Le mandat.");
 });
 
+test("statuts signés rendus en PDF : une seule pièce, où que tombent les pages", () => {
+  const complet = { ...CLIENT, ...EQUIPE };
+  const { projet } = monter({ ...complet, statuts_valides: monter(complet).projet.aValider, signature_ville: "Lyon", signature_date: "01/02/2027" });
+  // Des lignes coupées comme sur une feuille, puis des pages de longueurs variées.
+  const feuille = lignes(projet).flatMap((ligne) => ligne.match(/.{1,95}(?:\s|$)/g) ?? []);
+  const paginer = (taille: number) => Array.from({ length: Math.ceil(feuille.length / taille) }, (_, i) => feuille.slice(i * taille, (i + 1) * taille).join("\n"));
+  for (let taille = 22; taille <= 60; taille++) {
+    const { pieces } = analyserTexte(enTexte(...paginer(taille)), "test");
+    assert.deepEqual(pieces.map(({ type, certitude }) => [type, certitude]), [["statuts", "elevee"]], `${taille} lignes par page`);
+  }
+  // Un acte rangé à la suite dans le même fichier reste une pièce à part.
+  const acte = "ACTE DE NOMINATION DU PRÉSIDENT\nDénomination : ATELIER BORÉAL\nL'associé unique de la société nomme Monsieur Marius FABREGUETTES président, qui accepte ces fonctions.\nFait à Lyon, le 1er février 2027";
+  assert.deepEqual(analyserTexte(enTexte(...paginer(45), acte), "test").pieces.map(({ type }) => type), ["statuts", "acte_nomination"]);
+});
+
 test("chaque document à obtenir dit qui le donne et quoi faire", () => {
   const complet = { ...CLIENT, ...EQUIPE };
   const { projet } = monter(complet);

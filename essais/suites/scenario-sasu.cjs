@@ -766,6 +766,37 @@ let courante;
   t = await T(eq);
   ok("signature : terminée quand le fichier signé est accepté", t.includes("Les statuts sont signés"), t.slice(0, 900));
   await vue(eq, "equipe signature faite");
+
+  // Un document demandé a sa page : ce que c'est, qui le donne, puis le dépôt.
+  await eq.goto(D);
+  t = await T(eq);
+  ok("statuts signés : lus comme une seule pièce, sans fausse contradiction", !/contredisent|nomination/i.test(t), t);
+  // Une question reste avant le dépôt du capital : on y répond.
+  for (let i = 0; i < 4 && !(await eq.getByRole("link", { name: "Déposer le document" }).count()); i++) {
+    const question = (await eq.locator("[aria-label=Maintenant] h2, [aria-label=Maintenant] h1").first().innerText()).replace(/\u2060/g, "").slice(0, 24);
+    await eq.goto(D + "/informations");
+    await eq.evaluate(() => document.querySelectorAll("main details").forEach((d) => (d.open = true)));
+    const ligne = eq.locator("main li").filter({ hasText: question }).last();
+    await ligne.getByRole("button", { name: "Non", exact: true }).click();
+    await eq.waitForTimeout(800);
+    await eq.goto(D);
+  }
+  await eq.getByRole("link", { name: "Déposer le document" }).click();
+  await eq.waitForURL(/deposer\/depot_fonds/);
+  await eq.getByRole("heading", { name: "Attestation de dépôt des fonds" }).waitFor();
+  t = await T(eq);
+  ok("déposer : dit qui le donne, comment l'obtenir et quoi vérifier", t.includes("La banque ou le notaire du client") && t.includes("Comment l'obtenir") && t.includes("À vérifier avant de le déposer"), t);
+  await vue(eq, "equipe deposer");
+  const deposer = (nomFichier, buffer) => eq.locator("main input[type=file]").setInputFiles({ name: nomFichier, mimeType: "application/pdf", buffer });
+  await deposer("recette.pdf", fs.readFileSync(F("recette.pdf")));
+  await eq.getByText("Légalgo n'a pas reconnu ce document").waitFor({ timeout: 60000 });
+  await vue(eq, "equipe deposer mauvais");
+  await deposer("attestation.pdf", await navigateurPdf("BANQUE DU RHÔNE FICTIVE\nATTESTATION DE DÉPÔT DES FONDS\nNous attestons avoir reçu en dépôt, le 10 décembre 2026, la somme de 2 000 euros représentant la totalité du capital de la société en formation ATELIER BORÉAL, SASU, versée par Madame Camille DURANTIN pour 100 actions.\nFait à Lyon, le 10 décembre 2026."));
+  await eq.getByRole("heading", { name: "C'est bon, il convient" }).waitFor({ timeout: 60000 });
+  ok("déposer : le bon document est accepté sur place", true);
+  await vue(eq, "equipe deposer accepte");
+  ok("déposer : un document inconnu n'a pas de page", (await eq.goto(D + "/deposer/nimporte")).status() === 404);
+  ok("déposer : fermé au cabinet", !(await (await cab.goto(D + "/deposer/depot_fonds")).text()).includes("Comment l'obtenir"));
   // 8. Sécurité du lien
   const intrus = await page("intrus", tel);
   await intrus.goto(lien.slice(0, -1) + (lien.endsWith("0") ? "1" : "0"));

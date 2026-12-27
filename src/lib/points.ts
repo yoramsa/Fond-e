@@ -1,5 +1,6 @@
 import type { Route } from "next";
 import type { NomIcone } from "@/components/ui/noms";
+import { FICHES } from "@/lib/fiches-documents";
 import { adresseDossier } from "@/lib/adresses";
 import type { DossierEvalue } from "@/lib/dossiers";
 import { compterDoutes, lienActif, suivreElements, type Action, type ElementSuivi } from "@/lib/engine/demandes";
@@ -212,30 +213,6 @@ export type Pas = Omit<Point, "href" | "bouton"> & { bloque: boolean; lien: { hr
 /** Dossiers arrêtés tant que l'équipe n'a rien fait : une contradiction, ou un client sans lien valable. */
 export const BLOQUANTES: readonly Action[] = ["trancher", "transmettre"];
 
-/** Pour chaque document à faire avancer : qui le donne, et quoi faire. Légalgo ne rédige que les statuts. */
-const EXPLICATIONS: Record<string, { raison: string; texte: string }> = {
-  depot_fonds: {
-    raison: "Le client dépose son capital",
-    texte: "Le client remet le projet de statuts à sa banque ou à un notaire et dépose l'argent. Il reçoit une attestation : ajoutez-la ici.",
-  },
-  nomination: {
-    raison: "Les statuts ne nomment pas le président",
-    texte: "Vous avez choisi de nommer le président dans un acte séparé. Légalgo ne le rédige pas encore : préparez-le, faites-le signer, puis ajoutez-le ici.",
-  },
-  procuration: {
-    raison: "Légalgo dépose la formalité pour le client",
-    texte: "Le client doit donner son accord par écrit. Légalgo ne rédige pas encore ce document : préparez-le, faites-le signer, puis ajoutez-le ici.",
-  },
-  annonce_legale: {
-    raison: "Les statuts sont signés",
-    texte: "Commandez l'annonce auprès d'un support d'annonces légales. Il remet une attestation de parution : ajoutez-la ici.",
-  },
-  kbis: {
-    raison: "L'annonce est faite",
-    texte: "Déposez la formalité vous-même sur le site de l'INPI : Légalgo n'y est pas relié. Quand le greffe l'accepte, il délivre l'extrait Kbis : ajoutez-le ici.",
-  },
-};
-
 /** La seule chose à faire maintenant, d'après l'action calculée par le moteur. */
 export function prochainPas(charge: DossierEvalue): Pas {
   const { dossier, evaluation, suivi } = charge;
@@ -302,11 +279,14 @@ export function prochainPas(charge: DossierEvalue): Pas {
     case "avancer": {
       const autre = () => {
         const attendue = evaluation.attentes.find(({ label }) => suivi.libelle.endsWith(` : ${label.toLowerCase()}`));
-        const { raison, texte } = EXPLICATIONS[attendue?.code ?? ""] ?? {
-          raison: "Tout ce qu'il fallait est là",
-          texte: "Ajoutez le document ici quand il est prêt.",
-        };
-        return pas("pen-nib", suivi.libelle, raison, texte, { href: vers("/documents"), label: "Déposer le document" });
+        const fiche = attendue && FICHES[attendue.code];
+        return pas(
+          "pen-nib",
+          suivi.libelle,
+          fiche?.raison ?? "Tout ce qu'il fallait est là",
+          fiche?.texte ?? "Ajoutez le document au dossier quand il est prêt.",
+          { href: vers(attendue ? `/deposer/${attendue.code}` : "/documents"), label: "Déposer le document" }
+        );
       };
       const validation = validationStatuts(dossier.informations);
       if (validation?.remarque && evaluation.attentes.some(({ code, statut }) => code === "statuts_signes" && statut !== "trouvee")) {

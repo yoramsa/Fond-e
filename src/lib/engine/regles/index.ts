@@ -180,7 +180,7 @@ export function versionConforme(regle: RegleDecrite): boolean {
 export const MOTEUR = sha(
   REGISTRE.filter(({ famille }) => famille === "reconnaissance" || famille === "information")
     .map(({ id, version }) => `${id}@${version}`)
-    .concat(`seuils ${SEUIL_CERTAIN}/${SEUIL_POSSIBLE}`)
+    .concat(`seuils ${SEUIL_CERTAIN}/${SEUIL_POSSIBLE}`, "découpage 2")
     .join("\n")
 ).slice(0, 8);
 

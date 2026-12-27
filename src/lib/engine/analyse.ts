@@ -81,6 +81,7 @@ export function lectureIncertaine({ origine, pieces }: Analyse): boolean {
   return origine === "locale" && (pieces.length === 0 || pieces.some(({ certitude }) => certitude === "moyenne"));
 }
 
+const ARTICLES_SUIVIS = 10;
 const LIGNES_TITRE = 14;
 /** Au-delà, un bloc de texte est une phrase, pas un titre. */
 const LONGUEUR_TITRE = 140;
@@ -123,13 +124,37 @@ function noter(pages: readonly PageLue[]): Evaluation[] {
   }).sort((a, b) => b.score - a.score);
 }
 
+/** Les numéros des titres d'articles d'une page, dans l'ordre. */
+const numerosArticles = (page: PageLue): number[] =>
+  page.lignes.flatMap(({ texte }) => {
+    const numero = /^\s*article\s+(\d{1,3})(?:er)?\b/i.exec(texte)?.[1];
+    return numero ? [Number(numero)] : [];
+  });
+
+/** Avance dans la numérotation, sans jamais sauter un article. */
+const prolonger = (dernier: number, numeros: readonly number[]) =>
+  numeros.reduce((n, numero) => (numero === n + 1 ? numero : n), dernier);
+
 /**
  * Découpe un fichier en pièces : une page qui porte le titre d'une autre pièce
  * en ouvre une nouvelle ; les pages sans titre prolongent la précédente.
+ * Tant que la numérotation des articles continue plus loin, on est encore dans les statuts :
+ * une phrase en haut de page n'y est pas un titre.
  */
 function decouper(pages: readonly PageLue[]): PageLue[][] {
   const segments: { type: PieceCode | null; pages: PageLue[] }[] = [];
-  for (const page of pages) {
+  const articles = pages.map(numerosArticles);
+  let dernierArticle = 0;
+  for (const [rang, page] of pages.entries()) {
+    const enCours = segments.at(-1);
+    if (enCours?.type === "statuts" && dernierArticle > 0) {
+      const suite = articles.slice(rang).flat().some((numero) => numero === dernierArticle + 1);
+      if (suite) {
+        enCours.pages.push(page);
+        dernierArticle = prolonger(dernierArticle, articles[rang]!);
+        continue;
+      }
+    }
     const [meilleure] = noter([page]);
     const ouverture =
       meilleure && meilleure.score >= SEUIL_POSSIBLE && (meilleure.titre || meilleure.regle.piece === "piece_identite")
@@ -142,6 +167,7 @@ function decouper(pages: readonly PageLue[]): PageLue[][] {
       courant.pages.push(page);
       courant.type ??= ouverture;
     }
+    dernierArticle = segments.at(-1)!.pages.length === 1 ? prolonger(0, articles[rang]!) : prolonger(dernierArticle, articles[rang]!);
   }
   return segments.map((segment) => segment.pages);
 }
@@ -288,7 +314,10 @@ export function analyserTexte(texte: TexteDocument, moteur: string): Analyse {
     }
     const type = premiere.regle.piece;
     const certaine =
-      premiere.score >= SEUIL_CERTAIN && premiere.score - (seconde?.score ?? 0) >= ECART_MINIMAL;
+      premiere.score >= SEUIL_CERTAIN &&
+      (premiere.score - (seconde?.score ?? 0) >= ECART_MINIMAL ||
+        // Des statuts longs parlent aussi de mandat, de décisions, de formalités : leurs articles suivis suffisent.
+        (type === "statuts" && prolonger(0, segment.flatMap(numerosArticles)) >= ARTICLES_SUIVIS));
     pieces.push({
       type,
       certitude: certaine ? "elevee" : "moyenne",
