@@ -6,6 +6,7 @@ import type { DossierEvalue } from "@/lib/dossiers";
 import { compterDoutes, lienActif, suivreElements, type Action, type ElementSuivi } from "@/lib/engine/demandes";
 import { cibleChamp, type ComparaisonEvaluee, type ControleEvalue, type DocumentEvalue, type PieceEvaluee } from "@/lib/engine/evaluation";
 import { NE_SAIT_PAS } from "@/lib/engine/informations";
+import { estActe } from "@/lib/engine/statuts/actes";
 import { preparerStatuts, SIGNATURE_ATTENDUE, validationStatuts } from "@/lib/engine/statuts/preparer";
 import { champDefinition, type PieceCode } from "@/lib/engine/pieces";
 import { pluriel } from "@/lib/format";
@@ -280,12 +281,14 @@ export function prochainPas(charge: DossierEvalue): Pas {
       const autre = () => {
         const attendue = evaluation.attentes.find(({ label }) => suivi.libelle.endsWith(` : ${label.toLowerCase()}`));
         const fiche = attendue && FICHES[attendue.code];
+        // Préparé puis déposé sans signature : il ne reste qu'à déposer la version signée.
+        const aPreparer = attendue && estActe(attendue.code) && attendue.statut !== "a_signer";
         return pas(
           "pen-nib",
           suivi.libelle,
           fiche?.raison ?? "Tout ce qu'il fallait est là",
           fiche?.texte ?? "Ajoutez le document au dossier quand il est prêt.",
-          { href: vers(attendue ? `/deposer/${attendue.code}` : "/documents"), label: "Déposer le document" }
+          { href: vers(attendue ? `/deposer/${attendue.code}` : "/documents"), label: aPreparer ? "Préparer le document" : "Déposer le document" }
         );
       };
       const validation = validationStatuts(dossier.informations);

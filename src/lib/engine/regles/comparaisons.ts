@@ -17,6 +17,8 @@ export type RegleComparaison = RegleMeta & {
   type: TypeValeur;
   /** La première source présente sert de référence ; les suivantes lui sont comparées. */
   sources: readonly SourceComparee[];
+  /** Pièces d'une personne, sans rapport avec le président quand celui-ci est une société. */
+  saufSociete?: readonly PieceCode[];
   comparer: (reference: ValeurComparee, autre: ValeurComparee) => ResultatControle;
 };
 
@@ -72,8 +74,9 @@ export const REGLES_COMPARAISON: readonly RegleComparaison[] = [
     comparer: egal("texte"),
   },
   {
-    ...meta("PRESIDENT", "Identité du président", "Le président doit être la même personne dans toutes les pièces. Les prénoms supplémentaires et l'ordre des mots ne comptent pas.", COHERENCE),
+    ...meta("PRESIDENT", "Identité du président", "Le président doit être la même personne dans toutes les pièces. Les prénoms supplémentaires et l'ordre des mots ne comptent pas. Quand le président est une société, la pièce d'identité et la déclaration de son représentant ne lui sont pas comparées.", COHERENCE, 2),
     type: "nom",
+    saufSociete: ["piece_identite", "declaration_non_condamnation"],
     sources: [
       { piece: "statuts", champs: ["president"] },
       { piece: "acte_nomination", champs: ["president"] },
@@ -103,8 +106,9 @@ export const REGLES_COMPARAISON: readonly RegleComparaison[] = [
     comparer: egal("nom"),
   },
   {
-    ...meta("NAISSANCE", "Date de naissance", "La date de naissance doit être celle de la pièce d'identité.", COHERENCE),
+    ...meta("NAISSANCE", "Date de naissance", "La date de naissance doit être celle de la pièce d'identité. Quand le président est une société, son représentant qui signe la déclaration peut être quelqu'un d'autre.", COHERENCE, 2),
     type: "date",
+    saufSociete: ["declaration_non_condamnation"],
     sources: [
       { piece: "piece_identite", champs: ["date_naissance"] },
       { piece: "statuts", champs: ["date_naissance"] },

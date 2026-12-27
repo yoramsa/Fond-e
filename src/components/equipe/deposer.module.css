@@ -46,6 +46,12 @@
   font-size: 14.5px;
   font-weight: 400;
 }
+.page header > :global(.btn) {
+  margin-top: 24px;
+}
+.depot h2 {
+  margin-bottom: 4px;
+}
 .depot {
   grid-area: depot;
   display: grid;

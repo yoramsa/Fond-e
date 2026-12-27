@@ -1,4 +1,4 @@
-/** Ce que l'équipe doit savoir d'un document à déposer. Légalgo ne rédige que les statuts, et le dit. */
+/** Ce que l'équipe doit savoir d'un document à déposer. Les documents que Légalgo prépare sont dans `engine/statuts/actes.ts`. */
 type Fiche = {
   /** Pourquoi il est attendu maintenant. */
   raison: string;
@@ -13,11 +13,11 @@ type Fiche = {
 export const FICHES: Record<string, Fiche> = {
   depot_fonds: {
     raison: "Le client dépose son capital",
-    texte: "Le client remet le projet de statuts à sa banque ou à un notaire et dépose l'argent. Il reçoit une attestation, à ajouter au dossier.",
+    texte: "Le client remet le projet de statuts et la liste des souscripteurs à sa banque ou à un notaire, et dépose l'argent. Il reçoit une attestation, à ajouter au dossier.",
     utilite: "Elle prouve que l'argent du capital est bien déposé, avant la signature des statuts.",
     qui: "La banque ou le notaire du client",
     etapes: [
-      "Le client remet le projet de statuts à sa banque ou à un notaire.",
+      "Le client remet le projet de statuts et la liste des souscripteurs à sa banque ou à un notaire.",
       "Il dépose l'argent du capital.",
       "Il reçoit l'attestation et vous la transmet.",
     ],
@@ -37,26 +37,50 @@ export const FICHES: Record<string, Fiche> = {
   },
   nomination: {
     raison: "Les statuts ne nomment pas le président",
-    texte: "Vous avez choisi de nommer le président dans un acte séparé. Légalgo ne le rédige pas encore : préparez-le, faites-le signer, puis ajoutez-le au dossier.",
+    texte: "Vous avez choisi de nommer le président dans un acte séparé. Légalgo le prépare avec le dossier. Vous le relisez, puis vous le faites signer.",
     utilite: "Il désigne le président de la société, parce que les statuts ne le nomment pas.",
-    qui: "Vous le préparez, l'associé le signe",
-    etapes: ["Préparez l'acte : Légalgo ne le rédige pas encore.", "Faites-le relire par l'expert-comptable.", "Faites-le signer par l'associé."],
-    verifier: ["Le nom de la société", "Le nom du président", "La date", "La signature"],
+    qui: "Légalgo le prépare, l'associé et le président le signent",
+    etapes: ["Préparez l'acte avec Légalgo et relisez-le.", "Faites-le signer par l'associé et par le président.", "Déposez ici le fichier signé."],
+    verifier: ["Le nom de la société", "Le nom du président", "La date", "Les signatures"],
+  },
+  non_condamnation: {
+    raison: "Le greffe la demande avec les statuts",
+    texte: "Le président déclare sur l'honneur qu'il a le droit de diriger une société, et donne le nom de ses parents. Légalgo prépare le texte, il le signe.",
+    utilite: "Elle prouve au greffe que le président a le droit de diriger une société.",
+    qui: "Légalgo la prépare, le président la signe",
+    etapes: [
+      "Préparez la déclaration avec Légalgo et relisez-la.",
+      "Faites-la signer par le président. Si c'est une société, par la personne qui la représente.",
+      "Déposez ici le fichier signé.",
+    ],
+    verifier: ["Le nom de la personne qui signe", "Les noms de ses parents", "La date", "La signature"],
+  },
+  souscripteurs: {
+    raison: "La banque la demande avant le dépôt du capital",
+    texte: "Elle dit qui apporte l'argent du capital, et combien. Légalgo la prépare avec le dossier. Le client la remet à sa banque avec le projet de statuts.",
+    utilite: "Elle dit à la banque qui apporte l'argent du capital, et combien.",
+    qui: "Légalgo la prépare, l'associé la signe",
+    etapes: ["Préparez la liste avec Légalgo et relisez-la.", "Faites-la signer par l'associé.", "Déposez-la ici, et remettez-la au client pour sa banque."],
+    verifier: ["Le nom de l'associé", "Le nombre d'actions", "La somme versée"],
   },
   procuration: {
     raison: "Légalgo dépose la formalité pour le client",
-    texte: "Le client doit donner son accord par écrit. Légalgo ne rédige pas encore ce document : préparez-le, faites-le signer, puis ajoutez-le au dossier.",
+    texte: "Le client doit donner son accord par écrit. Légalgo prépare le document avec le dossier. Vous le relisez, puis vous le faites signer.",
     utilite: "Elle vous autorise à déposer la formalité à la place du client.",
-    qui: "Vous la préparez, le client la signe",
-    etapes: ["Préparez la procuration : Légalgo ne la rédige pas encore.", "Faites-la signer par le client."],
+    qui: "Légalgo la prépare, le client la signe",
+    etapes: ["Préparez la procuration avec Légalgo et relisez-la.", "Faites-la signer par le client.", "Déposez ici le fichier signé."],
     verifier: ["Le nom de la personne qui donne pouvoir", "Le nom de celle qui le reçoit", "La date", "La signature"],
   },
   annonce_legale: {
     raison: "Les statuts sont signés",
-    texte: "Commandez l'annonce auprès d'un support d'annonces légales. Il remet une attestation de parution, à ajouter au dossier.",
+    texte: "Légalgo prépare le texte de l'annonce. Vous l'envoyez à un support d'annonces légales, qui remet une attestation de parution à ajouter au dossier.",
     utilite: "Elle prouve que la création de la société a été annoncée publiquement.",
     qui: "Le support d'annonces légales",
-    etapes: ["Commandez l'annonce auprès d'un support d'annonces légales.", "Il vous remet une attestation de parution."],
+    etapes: [
+      "Préparez le texte de l'annonce avec Légalgo et relisez-le.",
+      "Envoyez-le à un support d'annonces légales : Légalgo n'y est pas relié.",
+      "Il vous remet une attestation de parution. Déposez-la ici.",
+    ],
     verifier: ["Le nom de la société", "Le capital et l'adresse du siège", "Le nom du président", "La date de parution"],
   },
   kbis: {

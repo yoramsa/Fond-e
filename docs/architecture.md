@@ -47,6 +47,11 @@ ESLint refuse tout import qui franchirait ces frontières.
 - Comparer deux sources : garder une valeur corrige toutes les autres sources du même fait (`planifierCorrection`), pour ne jamais
   reposer la question : pièce en double, réponse reprise dans les statuts. Une réponse se remplace, une lecture se corrige (le fichier
   reste intact), un projet de Légalgo s'écarte et se refait. Une différence déjà acceptée le reste. Une valeur vraiment écrite se redemande.
+- Cinq autres documents se préparent de la même façon (`/actes/[code]`) : liste des souscripteurs, nomination, déclaration de
+  non-condamnation, procuration, texte de l'annonce. Textes dans `statuts/modeles-actes.ts`, rédigés par Légalgo et provisoires ;
+  cases dans `statuts/actes.ts` ; ce qui est commun avec les statuts dans `statuts/recueil.ts`. La validation est notée dans
+  `valide_<code>` et tombe si le texte change. Rien n'est envoyé ni rangé tout seul : la version signée se dépose sur `/deposer/[code]`.
+- `tests/actes.test.ts` vérifie que chaque document, une fois signé, est relu sans doute ni contradiction.
 - `tests/statuts.test.ts` vérifie que le moteur relit chaque projet sans doute ni contradiction.
 
 ## Contrôles automatiques

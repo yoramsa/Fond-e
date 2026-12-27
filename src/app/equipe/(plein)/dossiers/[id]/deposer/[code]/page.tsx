@@ -6,6 +6,7 @@ import { adresseDossier, nomDossier } from "@/lib/adresses";
 import { requireEquipe } from "@/lib/auth/guards";
 import { lireDossier } from "@/lib/dossiers";
 import { formalite } from "@/lib/engine/formalites";
+import { estActe } from "@/lib/engine/statuts/actes";
 import { FICHES } from "@/lib/fiches-documents";
 import { pointsDuDossier } from "@/lib/points";
 
@@ -34,6 +35,7 @@ export default async function DeposerPage({ params }: { params: Promise<{ id: st
         qui={fiche?.qui ?? attente.qui}
         etapes={fiche?.etapes ?? []}
         verifier={fiche?.verifier ?? []}
+        preparer={estActe(code) && attente.statut !== "sans_objet" ? adresseDossier(id, `/actes/${code}`) : null}
         recu={attente.statut === "trouvee"}
         documents={evaluation.documents.map((document) => ({
           id: document.id,

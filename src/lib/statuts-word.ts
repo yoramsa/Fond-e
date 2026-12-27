@@ -1,7 +1,8 @@
 import "server-only";
 import JSZip from "jszip";
 import { mimeType } from "@/lib/engine/documents";
-import type { Paragraphe, ProjetStatuts } from "@/lib/engine/statuts/preparer";
+import type { ProjetStatuts } from "@/lib/engine/statuts/preparer";
+import type { Paragraphe } from "@/lib/engine/statuts/recueil";
 
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -41,8 +42,8 @@ function paragraphe({ genre, fragments }: Paragraphe): string {
   return `<w:p><w:pPr><w:pStyle w:val="${STYLES[genre][0]}"/>${saut}${place}</w:pPr><w:r><w:t xml:space="preserve">${texteXml(texte)}</w:t></w:r></w:p>`;
 }
 
-/** Les statuts dans un fichier Word modifiable, mot pour mot ce que l'écran a montré. */
-export async function ecrireWord({ paragraphes, version }: Pick<ProjetStatuts, "paragraphes" | "version">): Promise<Blob> {
+/** Un texte préparé par Légalgo dans un fichier Word modifiable, mot pour mot ce que l'écran a montré. */
+async function ecrireWord({ paragraphes, version }: Pick<ProjetStatuts, "paragraphes" | "version">): Promise<Blob> {
   const type = (partie: string, genre: string) =>
     `<Override PartName="/word/${partie}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${genre}+xml"/>`;
   const lien = (id: number, genre: string, cible: string) => `<Relationship Id="rId${id}" Type="${RELATIONS}/${genre}" Target="${cible}"/>`;
@@ -64,4 +65,29 @@ export async function ecrireWord({ paragraphes, version }: Pick<ProjetStatuts, "
     `${XML}<w:document ${W} xmlns:r="${RELATIONS}"><w:body>${paragraphes.map(paragraphe).join("")}<w:sectPr><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1304" w:right="1304" w:bottom="1304" w:left="1304" w:header="680" w:footer="680" w:gutter="0"/></w:sectPr></w:body></w:document>`
   );
   return zip.generateAsync({ type: "blob", mimeType: mimeType("statuts.docx"), compression: "DEFLATE" });
+}
+
+export const refuser = (texte: string, status: number) => new Response(texte, { status, headers: { "Cache-Control": "no-store" } });
+
+/**
+ * Le fichier Word à télécharger. `empreinte`, dans l'adresse, désigne le texte relu à l'écran :
+ * si le dossier a changé depuis, rien n'est donné, pour ne jamais sortir un texte que personne n'a relu.
+ */
+export async function fichierRelu(
+  request: Request,
+  projet: Pick<ProjetStatuts, "paragraphes" | "version" | "pret" | "empreinte" | "nomFichier">
+): Promise<Response> {
+  if (!projet.pret || new URL(request.url).searchParams.get("empreinte") !== projet.empreinte) {
+    return refuser("Le dossier a changé depuis votre lecture. Relisez le texte mis à jour.", 409);
+  }
+  const fichier = await ecrireWord(projet);
+  // Une apostrophe ou une parenthèse non codée ferait perdre son nom au fichier.
+  const nom = encodeURIComponent(projet.nomFichier).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
+  return new Response(fichier, {
+    headers: {
+      "Content-Type": fichier.type,
+      "Content-Disposition": `attachment; filename="document.docx"; filename*=UTF-8''${nom}`,
+      "Cache-Control": "no-store",
+    },
+  });
 }

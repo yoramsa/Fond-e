@@ -1,5 +1,5 @@
 import { AnalyseSchema, type Analyse, type ChampLu, type PieceLue } from "./analyse";
-import { formalite, type AttenteDefinition, type Categorie, type Faits } from "./formalites";
+import { formalite, PRESIDENT, type AttenteDefinition, type Categorie, type Faits } from "./formalites";
 import { estUtilisable, type Information } from "./informations";
 import {
   champDefinition,
@@ -380,8 +380,13 @@ function comparer(
 ): ComparaisonEvaluee[] {
   type Element = ValeurComparee & { documentId: string | null; origine: string; cle: string; code?: string; champ?: { piece: string; cle: ChampCle } };
 
+  const presidentSociete =
+    dossier.informations?.some((information) => information.code === "president" && estUtilisable(information) && information.valeur === PRESIDENT.societe) ||
+    documents.some(({ pieces }) => pieces.some(({ type, champs }) => type === "statuts" && champs.some(({ cle, valeur }) => cle === "president_societe" && valeur?.toLowerCase() === "oui")));
+
   return REGLES_COMPARAISON.flatMap((regle) => {
-    const elements = regle.sources.flatMap((source): Element[] => {
+    const sources = regle.sources.filter(({ piece }) => !presidentSociete || !regle.saufSociete?.some((sauf) => sauf === piece));
+    const elements = sources.flatMap((source): Element[] => {
       if (source.piece === "reponse") {
         const reponse = dossier.informations?.find(({ code }) => code === source.code);
         if (!reponse || !estUtilisable(reponse) || forme(regle.type, reponse.valeur) === null) return [];

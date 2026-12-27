@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useAction } from "@/components/dossier/use-action";
 import { Feuille } from "@/components/ui/feuille";
 import { Icone } from "@/components/ui/icone";
-import type { Paragraphe } from "@/lib/engine/statuts/preparer";
+import type { Paragraphe } from "@/lib/engine/statuts/recueil";
 import { relireStatutsAction } from "../../../../(espace)/dossiers/[id]/actions";
 import styles from "./relecture.module.css";
 

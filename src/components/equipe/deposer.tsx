@@ -28,6 +28,8 @@ type Props = {
   qui: string;
   etapes: readonly string[];
   verifier: readonly string[];
+  /** La page où Légalgo prépare ce document, ou le texte qui permet de l'obtenir. */
+  preparer: Route | null;
   /** Le document attendu est dans le dossier et accepté. */
   recu: boolean;
   documents: Depose[];
@@ -60,7 +62,7 @@ function Resultat({ document: { nom, lecture, reconnu, attendu, suite } }: { doc
 }
 
 /** Une page par document demandé : ce que c'est, qui le donne, ce qu'il faut vérifier, et le dépôt. */
-export function Deposer({ dossierId, cabinetId, nom, titre, utilite, qui, etapes, verifier, recu, documents }: Props) {
+export function Deposer({ dossierId, cabinetId, nom, titre, utilite, qui, etapes, verifier, preparer, recu, documents }: Props) {
   const [avant] = useState(() => new Set(documents.map(({ id }) => id)));
   const [dejaRecu] = useState(recu);
   const deposes = documents.filter(({ id }) => !avant.has(id));
@@ -99,9 +101,16 @@ export function Deposer({ dossierId, cabinetId, nom, titre, utilite, qui, etapes
             {qui}
           </span>
         </p>
+        {preparer ? (
+          <Link href={preparer} className="btn btn1">
+            Préparer avec Légalgo
+            <Icone nom="arrow-right" />
+          </Link>
+        ) : null}
       </header>
 
       <section className={styles.depot} aria-label="Déposer le document">
+        {preparer ? <h2>Vous l&apos;avez déjà ? Déposez-le</h2> : null}
         <DepotMembre cabinetId={cabinetId} dossierId={dossierId} />
         {deposes.map((document) => (
           <Resultat key={document.id} document={document} />

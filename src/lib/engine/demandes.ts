@@ -297,6 +297,12 @@ export function lienActif(dossier: Pick<DossierSuivi, "liens_client">, now = new
   );
 }
 
+/** Le premier document qui manque encore, dans l'ordre de l'étape. */
+export const resteAFaire = (codes: readonly string[], { attentes }: EvaluationDossier) =>
+  codes
+    .flatMap((code) => attentes.find((attente) => attente.code === code) ?? [])
+    .find(({ statut }) => !["trouvee", "sans_objet", "a_determiner"].includes(statut));
+
 /** Une seule prochaine action par dossier, la plus urgente. */
 export function suivre(dossier: DossierSuivi, evaluation: EvaluationDossier, now = new Date()): Suivi {
   const etape = etapeActuelle(dossier, evaluation);
@@ -334,10 +340,8 @@ export function suivre(dossier: DossierSuivi, evaluation: EvaluationDossier, now
   if (etape.terminee) return resultat("personne", 9, "termine", "Formalité terminée");
 
   const codes = formalite(dossier.formality_type)?.etapes[etape.rang - 1]?.attentes ?? [];
-  const suite = evaluation.attentes.find(
-    ({ code, statut }) => codes.includes(code) && !["trouvee", "sans_objet", "a_determiner"].includes(statut)
-  );
-  const verbe = suite?.categorie === "produit" ? "À préparer" : suite?.statut === "a_signer" ? "À faire signer" : "À obtenir";
+  const suite = resteAFaire(codes, evaluation);
+  const verbe = suite?.statut === "a_signer" ? "À faire signer" : suite?.qui.startsWith("Légalgo") ? "À préparer" : "À obtenir";
   return resultat("equipe", 4, "avancer", suite ? `${verbe} : ${suite.label.toLowerCase()}` : "Étape à faire avancer");
 }
 

@@ -18,7 +18,7 @@ export const CATEGORIES = {
   },
   produit: {
     label: "Préparés par Légalgo",
-    description: "Rien à demander au client. Légalgo prépare le projet de statuts ; les autres restent à rédiger par l'équipe.",
+    description: "Rien à demander au client. Légalgo prépare ces documents avec le dossier, l'équipe les relit.",
   },
   ulterieur: {
     label: "Plus tard",
@@ -103,6 +103,9 @@ function information(
   };
 }
 
+/** L'information où l'équipe note qu'un acte est validé. */
+export const codeValidation = (acte: string) => `valide_${acte}`;
+
 const oui = (valeur: string | null) => (valeur?.toLowerCase() === "oui" ? "oui" : null);
 
 export const PRESIDENT = {
@@ -129,6 +132,14 @@ const pourStatuts = (
     source: SOURCES.modele_statuts,
   });
 
+/** Renseignée par l'équipe quand elle prépare un autre acte : procuration, déclaration, liste, avis. */
+const pourActe = (...[code, titre, question, type, plus]: Parameters<typeof pourStatuts>): InformationDefinition =>
+  information({
+    code, titre: `Actes : ${titre}`, question, type, qui: "equipe", ...plus,
+    description: "Case d'un modèle d'acte qu'aucune question au client ne remplit. L'équipe la renseigne en préparant l'acte.",
+    source: SOURCES.modele_actes,
+  });
+
 const personne = (code: string, qui: string): InformationDefinition[] => [
   pourStatuts(`${code}_civilite`, `civilité ${qui}`, `Civilité ${qui}`, "choix", { choix: Object.values(CIVILITES) }),
   pourStatuts(`${code}_nom`, `nom ${qui}`, `Prénoms et nom ${qui}`, "nom"),
@@ -144,8 +155,8 @@ const CREATION_SASU: FormaliteDefinition = {
   etapes: [
     { label: "Ouverture et collecte", attentes: ["identite", "siege", "president_societe"] },
     { label: "Audit et rédaction", attentes: ["projet_statuts"] },
-    { label: "Dépôt du capital", attentes: ["depot_fonds"] },
-    { label: "Signatures", attentes: ["statuts_signes", "nomination", "procuration"] },
+    { label: "Dépôt du capital", attentes: ["souscripteurs", "depot_fonds"] },
+    { label: "Signatures", attentes: ["statuts_signes", "nomination", "non_condamnation", "procuration"] },
     { label: "Publicité et dépôt", attentes: ["annonce_legale"] },
     { label: "Instruction du greffe", attentes: ["kbis"] },
   ],
@@ -285,10 +296,11 @@ const CREATION_SASU: FormaliteDefinition = {
       label: "Déclaration de non-condamnation et de filiation",
       categorie: "produit",
       accepte: ["declaration_non_condamnation"],
+      version: 2,
       signee: true,
-      quand: "Avec le projet de statuts",
+      quand: "Avec la signature des statuts",
       qui: "Légalgo, puis signature du président",
-      description: "Attestation sur l'honneur du président, avec sa filiation.",
+      description: "Attestation sur l'honneur du président, avec sa filiation. Si le président est une société, son représentant la signe.",
       source: SOURCES.annexe,
     }),
     attente({
@@ -296,9 +308,10 @@ const CREATION_SASU: FormaliteDefinition = {
       label: "Liste des souscripteurs",
       categorie: "produit",
       accepte: ["liste_souscripteurs"],
-      quand: "Avec le projet de statuts",
+      version: 2,
+      quand: "Avant le dépôt du capital",
       qui: "Légalgo",
-      description: "Nombre d'actions souscrites et sommes versées, jointe au certificat de dépôt.",
+      description: "Nombre d'actions souscrites et sommes versées. Remise à la banque avec le projet de statuts, puis jointe au certificat de dépôt.",
       source: SOURCES.bpifrance,
     }),
 
@@ -529,6 +542,23 @@ const CREATION_SASU: FormaliteDefinition = {
     pourStatuts("signature_envoi", "envoi à la signature", "Texte envoyé à la signature", "texte", {
       aide: "Empreinte du texte envoyé, notée par l'équipe. Si le texte change ensuite, il est à renvoyer.",
     }),
+
+    pourActe("representant_civilite", "civilité du représentant", "Civilité du représentant de la société présidente", "choix", { choix: Object.values(CIVILITES) }),
+    pourActe("representant_naissance", "date de naissance du représentant", "Sa date de naissance", "date"),
+    pourActe("representant_lieu", "lieu de naissance du représentant", "Sa ville de naissance", "texte", { aide: "Ajoutez le pays si ce n'est pas la France." }),
+    pourActe("representant_nationalite", "nationalité du représentant", "Sa nationalité", "texte", { aide: "Au féminin, par exemple « française »." }),
+    pourActe("representant_adresse", "adresse du représentant", "Son adresse personnelle", "adresse"),
+    pourActe("representant_pere", "père du représentant", "Nom et prénoms de son père", "nom"),
+    pourActe("representant_mere", "mère du représentant", "Nom de naissance et prénoms de sa mère", "nom"),
+    pourActe("formaliste_nom", "qui dépose la formalité", "Qui dépose la formalité ?", "texte", {
+      aide: "Le nom légal exact de la société ou de la personne qui reçoit le pouvoir.",
+    }),
+    pourActe("formaliste_adresse", "adresse de qui dépose", "Son adresse", "adresse"),
+    ...["souscripteurs", "nomination", "non_condamnation", "procuration", "annonce_legale"].map((code) =>
+      pourActe(codeValidation(code), `validation, ${code.replaceAll("_", " ")}`, "Texte validé par l'expert-comptable", "texte", {
+        aide: "Empreinte du texte validé. Si le dossier change ensuite, le document redevient provisoire.",
+      })
+    ),
   ],
 };
 

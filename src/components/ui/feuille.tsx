@@ -1,4 +1,4 @@
-import type { Paragraphe } from "@/lib/engine/statuts/preparer";
+import type { Paragraphe } from "@/lib/engine/statuts/recueil";
 import styles from "./feuille.module.css";
 
 const BALISES = { titre: "h2", article: "h3", sous_titre: "h4" } as const;

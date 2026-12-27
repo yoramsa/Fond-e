@@ -1,65 +1,26 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analyserTexte } from "../src/lib/engine/analyse";
-import type { DossierSuivi } from "../src/lib/engine/demandes";
-import { suivre } from "../src/lib/engine/demandes";
 import { planifierCorrection } from "../src/lib/engine/correction";
-import { cibleCondition, evaluerDossier, type DocumentBrut } from "../src/lib/engine/evaluation";
-import { APPORTS, formalite, PRESIDENT, REMUNERATION } from "../src/lib/engine/formalites";
+import { evaluerDossier } from "../src/lib/engine/evaluation";
+import { APPORTS, formalite, PRESIDENT } from "../src/lib/engine/formalites";
 import { lireReponse } from "../src/lib/engine/informations";
 import { enLettres, nombreEnLettres } from "../src/lib/engine/valeurs";
 import { normaliser, type TexteDocument } from "../src/lib/engine/texte";
-import { demanderCorrection, preparerStatuts, SIGNATURE_ATTENDUE, suivreSignature, validationStatuts, type ProjetStatuts } from "../src/lib/engine/statuts/preparer";
+import { demanderCorrection, SIGNATURE_ATTENDUE, suivreSignature, validationStatuts } from "../src/lib/engine/statuts/preparer";
 import { signaturePossible } from "../src/lib/engine/statuts/signature";
 import { prochainPas } from "../src/lib/points";
+import { AUTRE, CLIENT, CNI, EQUIPE, KBIS, lignes, manque, MAINTENANT, monter, PRESIDENTE } from "./dossier-type";
 import { enTexte } from "./outils";
 
-const MAINTENANT = new Date("2027-01-20T10:00:00Z");
-const CNI = enTexte("RÉPUBLIQUE FRANÇAISE\nCARTE NATIONALE D'IDENTITÉ\nNom : FABREGUETTES\nPrénoms : Marius\nNationalité : FRA\nDate de naissance : 02 03 1979\nLieu de naissance : NANTES\nDate d'expiration : 01 03 2031");
-const FACTURE = enTexte("EAU DU RHÔNE\nFacture d'eau\nDate de facture : 05/01/2027\nM. Marius FABREGUETTES\n14 avenue Jean Jaurès\n69007 Lyon\nAdresse de consommation : 14 avenue Jean Jaurès 69007 Lyon");
-
-const CLIENT: Record<string, string> = {
-  denomination: "Atelier Boréal", activite: "Fabrication de meubles", siege_occupation: "Au domicile du président",
-  siege_adresse: "14 avenue Jean Jaurès 69007 Lyon", capital: "2 500 €", capital_verse: "1 250 €", nombre_actions: "250",
-  apports: APPORTS.argent, president: PRESIDENT.moi, pere: "Jean Fabreguettes", mere: "Anne Roux", situation_matrimoniale: "Célibataire",
-  cloture: "31/12/2027", regime_fiscal: "Impôt sur les sociétés", tva: "Réel normal", remuneration: REMUNERATION.non,
+/** Les deux documents que le dossier demande toujours autour du dépôt et de la signature. */
+const ANNEXES = {
+  liste: { ...enTexte("LISTE DES SOUSCRIPTEURS\nSouscripteur : Monsieur Marius FABREGUETTES\nNombre d'actions souscrites : 250 actions\nSomme versée : 1 250 euros"), signatureElectronique: true },
+  declaration: {
+    ...enTexte("DÉCLARATION DE NON-CONDAMNATION ET DE FILIATION\nJe soussigné Monsieur Marius FABREGUETTES, né le 2 mars 1979 à Nantes, déclare sur l'honneur n'avoir fait l'objet d'aucune condamnation pénale de nature à m'interdire de gérer une société.\nPère : Jean Fabreguettes\nMère : Anne Roux"),
+    signatureElectronique: true,
+  },
 };
-const EQUIPE: Record<string, string> = {
-  objet_social: "La fabrication et la vente de meubles", tribunal_ville: "Lyon", associe_civilite: "Monsieur",
-  associe_lieu: "Nantes", associe_nationalite: "française", associe_adresse: "14 avenue Jean Jaurès 69007 Lyon",
-  mandat_president: "3", mandataire: "Marius Fabreguettes", actes_accomplis: "Néant",
-};
-const KBIS = enTexte("Greffe du Tribunal de commerce de Nantes\nExtrait Kbis\nEXTRAIT D'IMMATRICULATION PRINCIPALE AU REGISTRE DU COMMERCE ET DES SOCIÉTÉS\nImmatriculation au RCS, numéro : 732 829 320 R.C.S. Nantes\nDénomination ou raison sociale : HOLDING DU PORT\nForme juridique : Société à responsabilité limitée\nCapital social : 10 000 €\nAdresse du siège : 3 quai de la Fosse 44000 Nantes");
-const PRESIDENTE = {
-  president: PRESIDENT.societe, associe_nom: "Marius Fabreguettes", associe_naissance: "02/03/1979",
-  presidente_nom: "HOLDING DU PORT", presidente_forme: "société à responsabilité limitée", presidente_capital: "10 000 €",
-  presidente_siege: "3 quai de la Fosse 44000 Nantes", presidente_rcs: "Nantes", presidente_siren: "732 829 320",
-  presidente_representant: "Claire Vasseur", presidente_qualite: "gérante",
-};
-const AUTRE = {
-  president: PRESIDENT.autre, associe_civilite: "Madame", associe_nom: "Lucie Marchand", associe_naissance: "14/07/1985",
-  president_civilite: "Monsieur", president_nom: "Marius Fabreguettes", president_naissance: "02/03/1979",
-  president_lieu: "Nantes", president_nationalite: "française", president_adresse: "14 avenue Jean Jaurès 69007 Lyon",
-};
-
-function monter(reponses: Record<string, string>, nomination: "oui" | "non" | null = "non", plus: Record<string, TexteDocument> = {}) {
-  const documents = Object.entries({ cni: CNI, eau: FACTURE, ...plus }).map(([id, texte]): DocumentBrut & { element_id: null } => ({
-    id, original_filename: `${id}.pdf`, manual_type: null, element_id: null,
-    analyse: { status: "terminee", started_at: MAINTENANT.toISOString(), result: analyserTexte(texte, "test"), error_human: null, retryable: false },
-  }));
-  const dossier = {
-    formality_type: "creation_sasu", client_full_name: "Marius Fabreguettes", company_name: "Atelier Boréal", contact_autorise: true,
-    informations: Object.entries(reponses).map(([code, valeur]) => ({ code, valeur, origine: "equipe" as const, updated_at: MAINTENANT.toISOString() })),
-    demandes: [], liens_client: [], documents,
-    verifications: Object.entries({ nomination, activite: "non", procuration: "non", beneficiaires: "non" }).flatMap(([code, valeur]) =>
-      valeur ? [{ document_id: null, cible: cibleCondition(code), empreinte: null, valeur }] : []
-    ),
-  } satisfies DossierSuivi & Record<string, unknown>;
-  const evaluation = evaluerDossier(dossier, documents, dossier.verifications, "test", MAINTENANT);
-  return { dossier, evaluation, projet: preparerStatuts(dossier, evaluation), suivi: suivre(dossier, evaluation, MAINTENANT) };
-}
-const lignes = (projet: ProjetStatuts) => projet.paragraphes.map(({ fragments }) => fragments.map(({ texte }) => texte).join(""));
-const manque = (projet: ProjetStatuts) => projet.manquantes.map(({ saisie }) => ("code" in saisie ? saisie.code : saisie.cible));
 
 test("nombres en lettres : relus à l'identique par le moteur", () => {
   for (const [n, attendu] of Object.entries({
@@ -197,7 +158,7 @@ test("capital déposé : l'équipe est menée vers la version à signer, puis ve
   const complet = { ...CLIENT, ...EQUIPE };
   const { projet } = monter(complet);
   const depot = enTexte("ATTESTATION DE DÉPÔT DES FONDS\nLa banque atteste avoir reçu en dépôt la somme de 1 250 euros, capital de la société en formation Atelier Boréal.\nFait à Lyon, le 15 janvier 2027");
-  const pieces = { projet: enTexte(lignes(projet).join("\n")), depot };
+  const pieces = { projet: enTexte(lignes(projet).join("\n")), depot, ...ANNEXES };
   const suite = (reponses: Record<string, string>) => {
     const charge = monter(reponses, "non", pieces);
     assert.equal(charge.suivi.etape, "Signatures");
@@ -288,15 +249,19 @@ test("chaque document à obtenir dit qui le donne et quoi faire", () => {
     const charge = monter(complet, nomination, pieces);
     return prochainPas(charge as unknown as Parameters<typeof prochainPas>[0]).texte;
   };
+  assert.match(texte("non"), /qui apporte l'argent du capital/);
+  pieces.liste = ANNEXES.liste;
   assert.match(texte("non"), /sa banque ou à un notaire/);
   pieces.depot = enTexte("ATTESTATION DE DÉPÔT DES FONDS\nLa banque atteste avoir reçu en dépôt la somme de 1 250 euros, capital de la société en formation Atelier Boréal.\nFait à Lyon, le 15 janvier 2027");
   const { projet: final } = monter({ ...complet, statuts_valides: projet.aValider, signature_ville: "Lyon", signature_date: "01/02/2027" });
   pieces.signes = { ...enTexte(lignes(final).join("\n")), signatureElectronique: true };
+  assert.match(texte("non"), /droit de diriger une société/);
+  pieces.declaration = ANNEXES.declaration;
   assert.match(texte("non"), /support d'annonces légales/);
   // Les statuts signés renvoient à un acte séparé : c'est lui qui manque.
   const separe = monter({ ...complet, statuts_valides: monter(complet, "oui").projet.aValider }, "oui").projet;
   pieces.signes = { ...enTexte(lignes(separe).join("\n")), signatureElectronique: true };
-  assert.match(texte("oui"), /Légalgo ne le rédige pas encore/);
+  assert.match(texte("oui"), /nommer le président dans un acte séparé. Légalgo le prépare/);
 });
 
 test("signature : à envoyer, en attente, à renvoyer si le texte change, puis signée", () => {
@@ -307,7 +272,7 @@ test("signature : à envoyer, en attente, à renvoyer si le texte change, puis s
   assert.equal(final.signature.etat, "a_envoyer");
   const envoye = { ...valide, signature_lieu: "Yousign", signature_envoi: final.empreinte };
   const depot = enTexte("ATTESTATION DE DÉPÔT DES FONDS\nLa banque atteste avoir reçu en dépôt la somme de 1 250 euros, capital de la société en formation Atelier Boréal.\nFait à Lyon, le 15 janvier 2027");
-  const pieces = { projet: enTexte(lignes(projet).join("\n")), depot };
+  const pieces = { projet: enTexte(lignes(projet).join("\n")), depot, ...ANNEXES };
   const etat = (reponses: Record<string, string>, plus: Record<string, TexteDocument> = {}, nomination: "oui" | "non" = "non") => {
     const charge = monter(reponses, nomination, { ...pieces, ...plus });
     const suivi = suivreSignature(charge.dossier, charge.evaluation, charge.suivi);

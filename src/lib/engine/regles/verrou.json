@@ -129,6 +129,13 @@
       "motif": "Première version",
       "empreinte": "b2a3318d7d98dffa",
       "code": "e3b0c44298fc1c14"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "0bddc64caae160a0",
+      "code": "e3b0c44298fc1c14"
     }
   ],
   "ATT-SASU-SOUSCRIPTEURS": [
@@ -137,6 +144,13 @@
       "date": "2026-12-24",
       "motif": "Première version",
       "empreinte": "2abef1b6a4cde6f4",
+      "code": "e3b0c44298fc1c14"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "42dc2863b198b7ff",
       "code": "e3b0c44298fc1c14"
     }
   ],
@@ -596,6 +610,132 @@
       "date": "2026-12-27",
       "motif": "Signature des statuts : où elle se fait et quel texte a été envoyé",
       "empreinte": "38ad09f9c4a7b4a9",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-REPRESENTANT-CIVILITE": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "77843e81d0845228",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-REPRESENTANT-NAISSANCE": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "5b72e687c8106c25",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-REPRESENTANT-LIEU": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "0bb7b01c312e4358",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-REPRESENTANT-NATIONALITE": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "df07617cd037328d",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-REPRESENTANT-ADRESSE": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "754a273dae131a33",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-REPRESENTANT-PERE": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "7dd6d2907402beff",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-REPRESENTANT-MERE": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "827e956700b86902",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-FORMALISTE-NOM": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "111607c7bee7942a",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-FORMALISTE-ADRESSE": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "9888a8cc0eccfa63",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-VALIDE-SOUSCRIPTEURS": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "18db341ba6f3f62a",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-VALIDE-NOMINATION": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "240495781b1cde36",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-VALIDE-NON-CONDAMNATION": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "2df9be212c6f2576",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-VALIDE-PROCURATION": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "e5769f5dd80e9345",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-VALIDE-ANNONCE-LEGALE": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "0bd148b4da4f880d",
       "code": "e3b0c44298fc1c14"
     }
   ],
@@ -1520,6 +1660,13 @@
       "motif": "Première version",
       "empreinte": "fdcb8a52b5fde497",
       "code": "f0eef6193caed476"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "417dc582cbaa67f4",
+      "code": "f0eef6193caed476"
     }
   ],
   "CMP-CLIENT": [
@@ -1546,6 +1693,13 @@
       "date": "2026-12-24",
       "motif": "Première version",
       "empreinte": "f405f48a14cdcf88",
+      "code": "f0eef6193caed476"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-27",
+      "motif": "Cinq documents préparés par Légalgo ; président société non comparé à une personne",
+      "empreinte": "d00ce15ee0e1f32f",
       "code": "f0eef6193caed476"
     }
   ],
