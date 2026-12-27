@@ -2,11 +2,18 @@
 
 import type { DocumentActionResult } from "@/components/dossier/actions";
 import { requireEquipe, requirePlatformAdmin } from "@/lib/auth/guards";
+import type { Route } from "next";
+import { adresseDossier } from "@/lib/adresses";
 import { chargerDossier } from "@/lib/dossiers";
-import { lienActif, proposerDemande, type Destinataire } from "@/lib/engine/demandes";
+import { planifierCorrection, sourcesComparees } from "@/lib/engine/correction";
+import { lienActif, lireReponses, proposerDemande, type Destinataire } from "@/lib/engine/demandes";
 import { isUuid } from "@/lib/engine/documents";
+import { CIBLE_HORS_SUJET, lireCible } from "@/lib/engine/evaluation";
 import { formalite } from "@/lib/engine/formalites";
+import { champDefinition } from "@/lib/engine/pieces";
 import { preparerStatuts } from "@/lib/engine/statuts/preparer";
+import { forme } from "@/lib/engine/valeurs";
+import { pointsDuDossier } from "@/lib/points";
 
 /* Actions de l'équipe Légalgo et de l'administration. La base revérifie chaque droit. */
 
@@ -101,6 +108,78 @@ export async function demanderRelectureAction(dossierId: string, demandeId: stri
       p_elements: [{ genre: "information", code: "statuts_valides", libelle: "Relire et valider les statuts", regle, provisoire: false }],
     })
   );
+}
+
+export type ResultatCorrection = { success: true; suite: { href: Route; label: string }; refaire: boolean } | { success: false; error: string };
+
+/**
+ * Garde la valeur d'un côté et corrige partout où l'autre apparaît. Le plan est refait ici d'après l'état réel
+ * du dossier. `empreinte` : les deux valeurs que la personne avait sous les yeux.
+ */
+export async function corrigerAction(dossierId: string, cible: string, empreinte: string, cote: number): Promise<ResultatCorrection> {
+  const { supabase, user } = await requireEquipe();
+  const charge = await chargerDossier(supabase, String(dossierId));
+  const affichee = charge?.evaluation.comparaisons.find((comparaison) => comparaison.cible === cible);
+  const plan = charge && (cote === 0 || cote === 1) ? planifierCorrection(charge.dossier, charge.evaluation, cible, cote) : null;
+  if (!charge || !affichee || affichee.empreinte !== empreinte || !plan) {
+    return { success: false, error: "Le dossier a changé entre-temps. Revenez au dossier pour voir où il en est." };
+  }
+  const { dossier } = charge;
+  const { valeur } = plan;
+  const refuse = plan.lectures.find(({ cible: lecture }) => {
+    const champ = lireCible(lecture).champ;
+    return !champ || valeur.length > 300 || forme(champDefinition(champ).type, valeur) === null;
+  });
+  const lues = lireReponses(dossier.formality_type, Object.fromEntries(plan.reponses.map((code) => [code, valeur])));
+  if (refuse || "erreurs" in lues) return { success: false, error: "Cette valeur ne peut pas être reprise telle quelle. Rien n'a été corrigé : corrigez à la main." };
+
+  const verifier = (lignes: { document_id: string | null; cible: string; valeur?: string; empreinte?: string }[]) =>
+    supabase.from("verifications").upsert(
+      lignes.map((ligne) => ({ valeur: null, empreinte: null, ...ligne, cabinet_id: dossier.cabinet_id, dossier_id: dossier.id, created_by: user.id })),
+      { onConflict: "dossier_id,document_id,cible" }
+    );
+  const echec = (error: unknown): ResultatCorrection => {
+    console.error("[correction] non enregistrée", error);
+    return { success: false, error: "La correction n'a pas pu être enregistrée en entier. Réessayez." };
+  };
+
+  // Les réponses d'abord : si la suite échoue, la comparaison existe encore et la correction se rejoue.
+  if (plan.reponses.length > 0) {
+    const { error } = await supabase.rpc("renseigner", { p_dossier_id: dossier.id, p_reponses: lues.valeurs });
+    if (error) return echec(error);
+  }
+  const lignes = [
+    ...plan.lectures.map((lecture) => ({ document_id: lecture.documentId, cible: lecture.cible, valeur })),
+    ...plan.statuts.map((id) => ({ document_id: id, cible: CIBLE_HORS_SUJET })),
+  ];
+  if (lignes.length > 0) {
+    const { error } = await verifier(lignes);
+    if (error) return echec(error);
+  }
+
+  const lire = async () => (await chargerDossier(supabase, dossier.id))!;
+  let apres = await lire();
+  const ouvertes = () => apres.evaluation.comparaisons.filter(({ regle, statut, leve }) => regle.id === affichee.regle.id && statut !== "conforme" && !leve);
+  // Une différence déjà acceptée le reste, même si la valeur d'en face vient de changer.
+  const acceptees = ouvertes().filter((c) => sourcesComparees(c.cible).some((source) => plan.acceptees.includes(source)));
+  if (acceptees.length > 0) {
+    const { error } = await verifier(acceptees.map((c) => ({ document_id: null, cible: c.cible, empreinte: c.empreinte })));
+    if (error) return echec(error);
+    apres = await lire();
+  }
+  if (ouvertes().some((comparaison) => comparaison.cible === cible)) return echec("contradiction toujours présente");
+
+  const refaire = plan.statuts.length > 0;
+  const [point] = pointsDuDossier(apres);
+  return {
+    success: true,
+    refaire,
+    suite: point
+      ? { href: point.href, label: "Voir le point suivant" }
+      : refaire
+        ? { href: adresseDossier(dossier.id, "/statuts"), label: "Refaire les statuts" }
+        : { href: adresseDossier(dossier.id), label: "Revenir au dossier" },
+  };
 }
 
 export async function annulerDemandeAction(id: string): Promise<DocumentActionResult> {

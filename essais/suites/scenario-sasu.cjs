@@ -301,8 +301,8 @@ let courante;
   await eq.getByRole("region", { name: "Que corriger ?" }).waitFor();
   t = await T(eq);
   ok(
-    "contradiction : mal lu ou vraiment écrit, la différence est demandée",
-    t.includes("Légalgo a mal lu, corriger") && t.includes("Le redemander à Camille") && t.includes("vraiment écrit ainsi") && t.includes("Le fichier ne change pas"),
+    "contradiction : dit ce qui va être corrigé, avant de le faire",
+    t.includes("sera remplacé par") && t.includes("Justificatif de domicile") && t.includes("Redemander le document à Camille") && t.includes("Les fichiers ne changent pas"),
     t,
   );
   await vue(eq, "equipe comparaison corriger");
@@ -389,18 +389,36 @@ let courante;
 
   // 5. L'équipe tranche et redemande une fois
   // Lecture corrigée depuis la comparaison, dans un sens puis dans l'autre : le fichier, lui, ne change pas.
+  const corriger = async () => {
+    await eq.getByRole("button", { name: "Corriger", exact: true }).click();
+    await eq.getByRole("heading", { name: "C'est corrigé" }).waitFor();
+  };
+  // Un échec se dit, sans perdre le choix ; la correction se rejoue.
+  await eq.goto(D);
+  await eq.locator("[aria-label=Maintenant] a.btn").click();
+  await eq.waitForURL(/comparaison/);
+  await garder("Jaurès").click();
+  await eq.route("**/comparaison?**", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
+  await eq.getByRole("button", { name: "Corriger", exact: true }).click();
+  await eq.getByText("Connexion interrompue. Réessayez.").waitFor();
+  await vue(eq, "equipe correction echec");
+  await eq.unroute("**/comparaison?**");
+  await corriger();
+  await vue(eq, "equipe corrige");
+  await eq.locator("main a.btn").click();
+  await eq.waitForURL((u) => !u.href.includes("CMP-SIEGE"));
+  ok("correction : la suite ne repose pas la même question", !/adresse du siège/i.test(await eq.locator("main h1").first().innerText()));
   const malLu = async (bonne) => {
     await eq.goto(D);
     await eq.locator("[aria-label=Maintenant] a.btn").click();
     await eq.waitForURL(/comparaison/);
     await garder(bonne).click();
-    await eq.getByRole("button", { name: "Légalgo a mal lu, corriger" }).click();
-    await eq.waitForURL((u) => !u.href.includes("cible=comparaison%3ACMP-SIEGE"));
+    await corriger();
+    ok("correction : la réussite est annoncée, avec la valeur gardée", (await T(eq)).includes(bonne));
     await eq.goto(D);
     t = await T(eq);
     ok("mauvaise lecture remplacée par la bonne valeur : " + bonne, !/adresse du siège/i.test(await eq.locator("[aria-label=Maintenant]").innerText()), t);
   };
-  await malLu("Jaurès");
   await eq.goto(D + "/informations");
   await eq.getByRole("button", { name: /Modifier : À quelle adresse/ }).click();
   const adr = eq.locator("#info-siege_adresse");
@@ -657,12 +675,52 @@ let courante;
   await eq.waitForURL(/comparaison/);
   await eq.locator("main section").filter({ hasText: /2.000/ }).getByRole("button", { name: "Garder ce montant" }).click();
   t = await T(eq);
-  ok("projet de Légalgo : à refaire, jamais « mal lu »", t.includes("Les statuts sont à refaire") && !t.includes("mal lu"), t);
-  await eq.getByRole("button", { name: "Refaire les statuts" }).click();
+  ok("projet de Légalgo : à refaire, jamais « mal lu »", t.includes("Projet de statuts, à refaire"), t);
+  await corriger();
+  await vue(eq, "equipe corrige statuts");
+  await eq.getByRole("link", { name: "Refaire les statuts" }).click();
   await eq.getByRole("heading", { name: "Le projet de statuts est prêt, relisez-le" }).waitFor();
   ok("projet refait avec la bonne valeur", /Au\scapital\sde\s2\s000\seuros/.test(await feuille()), (await feuille()).slice(0, 900));
   await eq.goto(D + "/documents");
   ok("ancien projet écarté, pas supprimé", (await T(eq)).includes("Écarté, il ne compte plus"), await T(eq));
+
+  // La même carte déposée deux fois et une date déclarée différente : un seul choix règle tout.
+  await eq.locator("main input[type=file]").first().setInputFiles(C("A-cni.photo.jpg"));
+  await eq.locator("main").getByRole("link", { name: /Pièce d'identité/ }).nth(1).waitFor({ timeout: 90000 });
+  await eq.goto(D);
+  await lu(eq);
+  const datesDeNaissance = async (date) => {
+    await eq.goto(D + "/statuts");
+    await eq.getByText("Informations utilisées").click();
+    await eq.getByRole("button", { name: /Modifier : Date de naissance/ }).click();
+    await eq.locator("#case-associe_naissance").fill(date);
+    await eq.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await eq.locator("#case-associe_naissance").waitFor({ state: "detached" });
+    await eq.getByRole("checkbox", { name: "J'ai relu tout le projet" }).check();
+    await eq.getByRole("button", { name: "Ajouter au dossier" }).click();
+    await eq.getByRole("heading", { name: "Le projet de statuts est dans le dossier" }).waitFor({ timeout: 60000 });
+    await eq.goto(D);
+    await lu(eq);
+    await eq.locator("[aria-label=Maintenant] a.btn").click();
+    await eq.waitForURL(/comparaison/);
+  };
+  await datesDeNaissance("1980-12-26");
+  const garderDate = (texte) => eq.locator("main section").filter({ hasText: texte }).getByRole("button", { name: "Garder cette date" }).click();
+  await garderDate("04/05/1988");
+  t = await T(eq);
+  ok("date : le projet et la réponse qui le remplit sont corrigés ensemble", t.includes("Projet de statuts, à refaire") && t.includes("Réponse enregistrée"), t);
+  await corriger();
+  await eq.getByRole("link", { name: "Refaire les statuts" }).click();
+  await eq.getByRole("heading", { name: "Le projet de statuts est prêt, relisez-le" }).waitFor();
+  ok("date : le projet refait a la bonne date", /4\smai\s1988/.test(await feuille()) && !/1980/.test(await feuille()));
+  await datesDeNaissance("1980-12-26");
+  await garderDate("26/12/1980");
+  t = await T(eq);
+  ok("date : les deux exemplaires de la carte sont listés", (t.match(/A-cni\.photo\.jpg/g) ?? []).length === 2, t);
+  await corriger();
+  await eq.goto(D);
+  t = await T(eq);
+  ok("date : la question ne revient plus", !/naissance|contredisent/i.test(t), t);
   // 8. Sécurité du lien
   const intrus = await page("intrus", tel);
   await intrus.goto(lien.slice(0, -1) + (lien.endsWith("0") ? "1" : "0"));

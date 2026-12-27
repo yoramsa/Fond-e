@@ -40,8 +40,9 @@ ESLint refuse tout import qui franchirait ces frontières.
   dossier (`statuts_valides`) ; dès que le texte change, elle ne correspond plus et les statuts redeviennent provisoires.
 - Le cabinet peut valider lui-même (`/cabinet/dossiers/[id]/statuts`) : l'équipe crée une demande qui porte l'information
   `statuts_valides`, et la base n'accepte sa réponse qu'à ce titre. Il répond par l'empreinte lue, ou « À corriger : … ».
-- Comparer deux sources : garder l'une corrige l'autre, selon `memeValeurAttendue`. Une réponse se remplace, une lecture se corrige
-  (le fichier reste intact), un projet de Légalgo s'écarte et se refait. Une valeur vraiment écrite dans la pièce se redemande.
+- Comparer deux sources : garder une valeur corrige toutes les autres sources du même fait (`planifierCorrection`), pour ne jamais
+  reposer la question : pièce en double, réponse reprise dans les statuts. Une réponse se remplace, une lecture se corrige (le fichier
+  reste intact), un projet de Légalgo s'écarte et se refait. Une différence déjà acceptée le reste. Une valeur vraiment écrite se redemande.
 - `tests/statuts.test.ts` vérifie que le moteur relit chaque projet sans doute ni contradiction.
 
 ## Contrôles automatiques

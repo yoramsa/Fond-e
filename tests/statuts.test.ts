@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { analyserTexte } from "../src/lib/engine/analyse";
 import type { DossierSuivi } from "../src/lib/engine/demandes";
 import { suivre } from "../src/lib/engine/demandes";
+import { planifierCorrection } from "../src/lib/engine/correction";
 import { cibleCondition, evaluerDossier, type DocumentBrut } from "../src/lib/engine/evaluation";
 import { APPORTS, formalite, PRESIDENT, REMUNERATION } from "../src/lib/engine/formalites";
 import { lireReponse } from "../src/lib/engine/informations";
@@ -203,6 +204,53 @@ test("capital déposé : l'équipe est menée vers la version à signer, puis ve
   };
   assert.equal(suite(complet), "Préparer la version à signer");
   assert.equal(suite({ ...complet, statuts_valides: projet.aValider }), "Faire signer les statuts");
+});
+
+test("une pièce déposée deux fois reste utilisable, deux personnes différentes non", () => {
+  const complet = { ...CLIENT, ...EQUIPE };
+  const seule = monter(complet).projet;
+  assert.deepEqual(manque(monter(complet, "non", { double: CNI }).projet), manque(seule));
+  const sansNom: Record<string, string> = { ...complet };
+  for (const cle of Object.keys(sansNom)) if (/^associe_(nom|naissance|lieu|nationalite)$/.test(cle)) delete sansNom[cle];
+  assert.deepEqual(manque(monter(sansNom, "non", { double: CNI }).projet), manque(monter(sansNom).projet));
+  const autre = enTexte("RÉPUBLIQUE FRANÇAISE\nCARTE NATIONALE D'IDENTITÉ\nNom : LEROUX\nPrénoms : Anne\nNationalité : FRA\nDate de naissance : 05 06 1985\nLieu de naissance : NANTES\nDate d'expiration : 01 03 2031");
+  assert.ok(["associe_nom", "associe_naissance", "associe_lieu", "associe_nationalite"].every((code) => manque(monter(sansNom, "non", { autre }).projet).includes(code)));
+});
+
+test("choisir une valeur corrige toutes ses sources : pièce en double, réponse reprise dans les statuts, projet de Légalgo", () => {
+  const complet = { ...CLIENT, ...EQUIPE, associe_naissance: "26/12/1980" };
+  const { projet } = monter({ ...CLIENT, ...EQUIPE });
+  const autreDate = enTexte(lignes(projet).join("\n").replaceAll("2 mars 1979", "26 décembre 1980"));
+  const { dossier, evaluation } = monter(complet, "non", { double: CNI, projet: autreDate });
+  const ecart = evaluation.comparaisons.find(({ regle, statut }) => regle.id === "CMP-NAISSANCE" && statut === "ecart")!;
+  const plan = (origine: string, valeur: string) => {
+    const documents = dossier.documents.map(({ id }) => ({ id, origine: id === "projet" ? origine : "client" }));
+    return planifierCorrection({ ...dossier, documents }, evaluation, ecart.cible, ecart.elements[0]!.valeur === valeur ? 0 : 1)!;
+  };
+  // Garder la date des statuts : les deux exemplaires de la carte sont corrigés, d'un seul geste.
+  const statuts = plan("equipe", "26/12/1980");
+  assert.deepEqual(statuts.lectures.map(({ documentId }) => documentId), ["cni", "double"]);
+  assert.deepEqual([statuts.reponses, statuts.statuts], [[], []]);
+  // Garder celle de la carte : la réponse qui remplit les statuts change aussi, sinon le projet refait aurait la même erreur.
+  const carte = plan("equipe", "02/03/1979");
+  assert.deepEqual([carte.lectures, carte.reponses, carte.statuts], [[], ["associe_naissance"], ["projet"]]);
+  // Des statuts déposés par le client se corrigent comme une lecture.
+  assert.deepEqual(plan("client", "02/03/1979").lectures.map(({ documentId }) => documentId), ["projet"]);
+});
+
+test("une différence déjà acceptée n'est pas corrigée en silence", () => {
+  const { dossier } = monter({ ...CLIENT, ...EQUIPE, siege_adresse: "3 rue Neuve, 69001 Lyon" });
+  const evaluer = (verifications: { cible: string; empreinte: string }[]) =>
+    evaluerDossier(dossier, [...dossier.documents, { ...dossier.documents[1]!, id: "eau2" }], verifications.map((v) => ({ ...v, document_id: null, valeur: null })), "test", MAINTENANT);
+  const domicile = enTexte("Facture d'électricité\nDate de facture : 05/01/2027\nTitulaire du contrat : Marius FABREGUETTES\nLieu de consommation : 8 rue Ancienne, 69005 Lyon\nMontant TTC : 48 euros");
+  dossier.documents.push({ ...dossier.documents[1]!, id: "ancien", analyse: { ...dossier.documents[1]!.analyse!, result: analyserTexte(domicile, "test") } });
+  const siege = (e: ReturnType<typeof evaluer>) => e.comparaisons.filter(({ regle, statut }) => regle.id === "CMP-SIEGE" && statut !== "conforme");
+  const acceptee = siege(evaluer([])).find(({ elements }) => elements[1]!.documentId === "ancien")!;
+  const evaluation = evaluer([{ cible: acceptee.cible, empreinte: acceptee.empreinte }]);
+  const ouverte = siege(evaluation).find(({ leve }) => !leve)!;
+  const plan = planifierCorrection({ ...dossier, documents: evaluation.documents.map(({ id }) => ({ id, origine: "client" })) }, evaluation, ouverte.cible, 1)!;
+  assert.deepEqual(plan.lectures.map(({ documentId }) => documentId), ["eau", "eau2"]);
+  assert.deepEqual(plan.acceptees, ["ancien/justificatif_domicile"]);
 });
 
 test("la validation vient de l'équipe ou du cabinet, jamais du client", () => {

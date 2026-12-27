@@ -4,10 +4,11 @@ import { ComparaisonPlein, type CoteAffiche, type Correction } from "@/component
 import { adresseDossier, nomDossier } from "@/lib/adresses";
 import { requireEquipe } from "@/lib/auth/guards";
 import { lireDossier } from "@/lib/dossiers";
-import { cibleChamp, CIBLE_HORS_SUJET } from "@/lib/engine/evaluation";
+import { planifierCorrection } from "@/lib/engine/correction";
+import { cibleChamp } from "@/lib/engine/evaluation";
 import { formalite } from "@/lib/engine/formalites";
 import { formatDate, prenomDe } from "@/lib/format";
-import { informationComparee, memeValeurAttendue, motsDeComparaison, pointsDuDossier } from "@/lib/points";
+import { motsDeComparaison, pointsDuDossier } from "@/lib/points";
 
 export const metadata: Metadata = { title: "Comparer" };
 
@@ -30,38 +31,35 @@ export default async function ComparaisonPage({
   if (!comparaison) redirect(adresseDossier(id));
 
   const mots = motsDeComparaison(comparaison);
-  const declaree = informationComparee(comparaison);
-  const siConnue = dossier.informations.some((information) => information.code === declaree) ? declaree : null;
   const entreReponses = comparaison.elements.every((element) => element.code !== null);
   const codeDeclare = entreReponses ? null : comparaison.elements.find((element) => element.code !== null)?.code;
   const reponse = dossier.informations.find((information) => information.code === codeDeclare);
   const prenom = prenomDe(dossier.client_full_name);
 
   const aDemander = dossier.contact_autorise ? `à ${prenom}` : "au cabinet";
-  /** Ce qu'il faut corriger de ce côté quand l'autre est le bon. Rien si personne ne peut le faire sans deviner. */
-  const corrections = comparaison.elements.map((element): Correction | null => {
-    if (!memeValeurAttendue(comparaison)) return null;
-    if (element.code !== null) return { genre: "reponse", code: element.code };
-    const document = evaluation.documents.find((d) => d.id === element.documentId);
-    const piece = document?.pieces.find(({ cle }) => cle === element.champ?.piece);
-    if (!document || !piece || !element.champ) return null;
-    // Le texte vient de Légalgo : il n'a pas été mal lu, il est à refaire.
-    const deLegalgo =
-      piece.type === "statuts" &&
-      piece.champs.some(({ cle, valeur }) => cle === "projet" && valeur === "oui") &&
-      dossier.documents.find((d) => d.id === document.id)?.origine === "equipe";
-    if (deLegalgo) return { genre: "statuts", documentId: document.id, ecarter: CIBLE_HORS_SUJET, code: siConnue };
-    const question = `Pouvez-vous envoyer un autre document : ${piece.label.toLowerCase()} ? Celui que nous avons reçu indique « ${element.valeur.slice(0, 120)} ».`;
+  const questionDe = (code: string) => formalite(dossier.formality_type)?.informations.find((i) => i.code === code)?.question ?? code;
+  /** Ce que garder ce côté corrige, partout où l'autre valeur apparaît. */
+  const corriger = (cote: 0 | 1): Correction | null => {
+    const plan = planifierCorrection(dossier, evaluation, comparaison.cible, cote);
+    if (!plan) return null;
+    const enFace = comparaison.elements[1 - cote]!;
+    const lecture = plan.lectures.find(({ documentId }) => documentId === enFace.documentId);
+    const nom = (documentId: string) => evaluation.documents.find((d) => d.id === documentId)!.nom;
+    const question = lecture && `Pouvez-vous envoyer un autre document : ${lecture.label.toLowerCase()} ? Celui que nous avons reçu indique « ${enFace.valeur.slice(0, 120)} ».`;
     return {
-      genre: "lecture",
-      documentId: document.id,
-      cible: cibleChamp(element.champ.piece, element.champ.cle),
-      redemander: { href: adresseDossier(id, `/demande?${new URLSearchParams({ question })}`), label: `Le redemander ${aDemander}` },
+      sources: [
+        ...plan.lectures.map(({ documentId, label }) => ({ titre: label, detail: nom(documentId) })),
+        ...plan.reponses.map((code) => ({ titre: "Réponse enregistrée", detail: questionDe(code) })),
+        ...plan.statuts.map((documentId) => ({ titre: "Projet de statuts, à refaire", detail: nom(documentId) })),
+      ],
+      redemander: question
+        ? { href: adresseDossier(id, `/demande?${new URLSearchParams({ question })}`), label: `Redemander le document ${aDemander}` }
+        : null,
     };
-  });
+  };
 
   const cotes = comparaison.elements.map((element, i): CoteAffiche => {
-    const correction = corrections[1 - i] ?? null;
+    const correction = corriger(i === 0 ? 0 : 1);
     const document = evaluation.documents.find((d) => d.id === element.documentId);
     if (!document) {
       const declare = dossier.informations.find((information) => information.code === element.code);
@@ -71,7 +69,7 @@ export default async function ComparaisonPage({
           : element.origine,
         valeur: element.valeur,
         document: null,
-        question: declare ? (formalite(dossier.formality_type)?.informations.find((i) => i.code === element.code)?.question ?? null) : null,
+        question: declare ? questionDe(declare.code) : null,
         correction,
       };
     }

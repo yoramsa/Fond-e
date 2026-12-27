@@ -7,7 +7,6 @@ import { cibleChamp, type ComparaisonEvaluee, type ControleEvalue, type Document
 import { NE_SAIT_PAS } from "@/lib/engine/informations";
 import { validationStatuts } from "@/lib/engine/statuts/preparer";
 import { champDefinition, type PieceCode } from "@/lib/engine/pieces";
-import { REGLES_COMPARAISON } from "@/lib/engine/regles/comparaisons";
 import { pluriel } from "@/lib/format";
 
 /**
@@ -70,12 +69,6 @@ const AUTRE_TYPE = {
 } as const;
 export const motsDuChamp = (champ: Champ) => PAR_TYPE[champDefinition(champ.cle).type] ?? AUTRE_TYPE;
 
-/** Ces règles attendent la même valeur des deux côtés : l'une peut donc corriger l'autre. Une date « avant » ou « après » n'en fait pas partie. */
-const MEME_VALEUR: ReadonlySet<string> = new Set([
-  "CMP-SIEGE", "CMP-DENOMINATION", "CMP-CAPITAL", "CMP-ACTIONS", "CMP-PRESIDENT", "CMP-ASSOCIE", "CMP-NAISSANCE", "CMP-VERSEMENT",
-]);
-export const memeValeurAttendue = ({ regle }: ComparaisonEvaluee) => MEME_VALEUR.has(regle.id);
-
 type Mots = { action: string; constat: string; question: string; bouton: string; garder: string; reposer: string };
 const COMPARAISONS: Record<string, Partial<Mots>> = {
   "CMP-SIEGE": {
@@ -116,12 +109,6 @@ export function motsDeComparaison({ regle, titre }: ComparaisonEvaluee): Mots {
     reposer: "",
     ...COMPARAISONS[regle.id],
   };
-}
-
-/** L'information déclarée du dossier qui porte la même valeur que ces documents. */
-export function informationComparee({ regle }: ComparaisonEvaluee): string | null {
-  const source = REGLES_COMPARAISON.find(({ id }) => id === regle.id)?.sources.find(({ piece }) => piece === "reponse");
-  return source && "code" in source ? source.code : null;
 }
 
 export type Point = {

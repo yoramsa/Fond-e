@@ -4,11 +4,12 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { renseignerAction, repondreAction, type DocumentActionResult } from "@/components/dossier/actions";
+import { repondreAction } from "@/components/dossier/actions";
 import { useAction } from "@/components/dossier/use-action";
 import { Icone } from "@/components/ui/icone";
 import { Apercu } from "@/components/visionneuse/apercu";
 import { insecable } from "@/lib/format";
+import { corrigerAction, type ResultatCorrection } from "./actions";
 import styles from "./comparaison.module.css";
 
 export type CoteAffiche = {
@@ -20,12 +21,15 @@ export type CoteAffiche = {
   /** Ce que garder ce côté corrige en face. */
   correction: Correction | null;
 };
-export type Correction =
-  | { genre: "reponse"; code: string }
-  /** Mal lu : la lecture se corrige. Vraiment écrit ainsi : le document est à redemander. */
-  | { genre: "lecture"; documentId: string; cible: string; redemander: { href: Route; label: string } }
-  /** Un projet rédigé par Légalgo : l'écarter, corriger l'information qui l'a rempli, puis le refaire. */
-  | { genre: "statuts"; documentId: string; ecarter: string; code: string | null };
+export type Correction = {
+  /** Tout ce qui portera la valeur gardée, y compris ce qui n'est pas à l'écran. */
+  sources: { titre: string; detail: string }[];
+  /** La valeur est vraiment écrite dans le document : il est à redemander. */
+  redemander: { href: Route; label: string } | null;
+};
+
+/** Montre le panneau quand il apparaît, sans suivre ses changements. */
+const panneau = (bloc: HTMLElement | null) => bloc?.scrollIntoView({ block: "nearest" });
 
 /** Deux valeurs qui se contredisent, chacune à sa source. Une personne tranche. */
 export function ComparaisonPlein({
@@ -68,35 +72,49 @@ export function ComparaisonPlein({
     if (ok) router.replace(apres);
   };
   const lever = () => void run(() => repondreAction({ dossierId, documentId: null, cible, empreinte })).then(suite);
-  const [garde, setGarde] = useState<number | null>(null);
+  const [garde, setGarde] = useState<0 | 1 | null>(null);
+  const [envoi, setEnvoi] = useState(false);
+  const [resultat, setResultat] = useState<ResultatCorrection | null>(null);
   const bon = garde === null ? null : cotes[garde]!;
   const autre = garde === null ? null : cotes[1 - garde]!;
 
-  const renseigner = async (code: string, valeur: string): Promise<DocumentActionResult> => {
-    const resultat = await renseignerAction(dossierId, { [code]: valeur });
-    return resultat.success ? resultat : { success: false, error: resultat.champs?.[code] ?? resultat.error };
-  };
-
-  function garderCote(i: number) {
-    const { correction, valeur } = cotes[i]!;
-    // Une réponse se corrige seule. Un document demande de dire s'il est mal lu ou s'il est faux.
-    if (correction?.genre === "reponse") void run(() => renseigner(correction.code, valeur)).then(suite);
-    else setGarde(i);
+  // La page n'est pas rechargée ici : la contradiction n'existe plus, le message de réussite disparaîtrait avec elle.
+  async function corrigerTout() {
+    if (garde === null || envoi) return;
+    setEnvoi(true);
+    setResultat(null);
+    const recu = await corrigerAction(dossierId, cible, empreinte, garde).catch(
+      (): ResultatCorrection => ({ success: false, error: "Connexion interrompue. Réessayez." })
+    );
+    setResultat(recu);
+    setEnvoi(false);
+    if (recu.success) window.scrollTo(0, 0);
   }
 
-  const corrigerLecture = ({ documentId, cible }: Extract<Correction, { genre: "lecture" }>, valeur: string) =>
-    void run(() => repondreAction({ dossierId, documentId, cible, valeur })).then(suite);
-
-  const refaireStatuts = ({ documentId, ecarter, code }: Extract<Correction, { genre: "statuts" }>, valeur: string) =>
-    void run(async () => {
-      if (code) {
-        const resultat = await renseigner(code, valeur);
-        if (!resultat.success) return resultat;
-      }
-      return repondreAction({ dossierId, documentId, cible: ecarter });
-    }).then((ok) => {
-      if (ok) router.replace(`/equipe/dossiers/${dossierId}/statuts` as Route);
-    });
+  if (resultat?.success && bon) {
+    return (
+      <main className={`${styles.page} ${styles.reussi}`} role="status">
+        <Icone nom="check-circle-fill" />
+        <h1>C&apos;est corrigé</h1>
+        <p>
+          <mark>{bon.valeur}</mark>
+        </p>
+        <p>
+          {insecable("Cette valeur est maintenant retenue partout dans le dossier.")}
+          {resultat.refaire ? " L'ancien projet de statuts est écarté : il reste à le refaire." : null}
+        </p>
+        <Link href={resultat.suite.href} replace className="btn btna">
+          {resultat.suite.label}
+          <Icone nom="arrow-right" />
+        </Link>
+        {resultat.suite.href === `/equipe/dossiers/${dossierId}` ? null : (
+          <Link href={`/equipe/dossiers/${dossierId}` as Route} replace className="lien">
+            Revenir au dossier
+          </Link>
+        )}
+      </main>
+    );
+  }
 
   return (
     <main className={styles.page}>
@@ -165,7 +183,7 @@ export function ComparaisonPlein({
               </p>
               {leve || garde !== null ? null : cote.correction ? (
                 <>
-                  <button type="button" className="btn btn1" disabled={pending} onClick={() => garderCote(i)}>
+                  <button type="button" className="btn btn1" disabled={pending} onClick={() => setGarde(i === 0 ? 0 : 1)}>
                     {garder}
                   </button>
                   {cote.document ? (
@@ -187,32 +205,47 @@ export function ComparaisonPlein({
           </section>
         ))}
       </div>
-      {bon && autre && bon.correction && bon.correction.genre !== "reponse" ? (
-        <section className={styles.pourquoi} aria-label="Que corriger ?" ref={(bloc) => bloc?.scrollIntoView({ block: "nearest" })}>
-          <h2>{insecable(bon.correction.genre === "statuts" ? "Les statuts sont à refaire" : "L'autre document, que s'est-il passé ?")}</h2>
+      {bon?.correction && autre ? (
+        <section className={styles.pourquoi} aria-label="Que corriger ?" ref={panneau}>
+          <h2>{insecable("Corriger l'autre valeur ?")}</h2>
           <p>
-            Vous gardez <b>{bon.valeur}</b>. {autre.origine} : <b>{autre.valeur}</b>.
+            <b>{autre.valeur}</b> sera remplacé par <b>{bon.valeur}</b> dans :
           </p>
-          {bon.correction.genre === "statuts" ? (
+          <ul>
+            {bon.correction.sources.map(({ titre: source, detail }, i) => (
+              <li key={i}>
+                <b>{source}</b>
+                <small>{detail}</small>
+              </li>
+            ))}
+          </ul>
+          {resultat && !resultat.success ? (
+            <p role="alert" className="avis rouge">
+              <Icone nom="warning-circle" />
+              {resultat.error}
+            </p>
+          ) : null}
+          <button type="button" className="btn btn1" disabled={envoi} aria-busy={envoi} onClick={() => void corrigerTout()}>
+            Corriger
+          </button>
+          <small>Les fichiers ne changent pas : seule la lecture de Légalgo est corrigée.</small>
+          {bon.correction.redemander ? (
             <>
-              <button type="button" className="btn btn1" disabled={pending} aria-busy={pending} onClick={() => refaireStatuts(bon.correction as Extract<Correction, { genre: "statuts" }>, bon.valeur)}>
-                Refaire les statuts
-              </button>
-              <small>L&apos;ancien projet est écarté, pas supprimé.</small>
-            </>
-          ) : (
-            <>
-              <button type="button" className="btn btn1" disabled={pending} aria-busy={pending} onClick={() => corrigerLecture(bon.correction as Extract<Correction, { genre: "lecture" }>, bon.valeur)}>
-                Légalgo a mal lu, corriger
-              </button>
-              <small>Le fichier ne change pas : seule la lecture est corrigée.</small>
               <Link href={bon.correction.redemander.href} className="btn btn2">
                 {bon.correction.redemander.label}
               </Link>
               <small>Si c&apos;est vraiment écrit ainsi dans le document.</small>
             </>
-          )}
-          <button type="button" className="lien" disabled={pending} onClick={() => setGarde(null)}>
+          ) : null}
+          <button
+            type="button"
+            className="lien"
+            disabled={envoi}
+            onClick={() => {
+              setGarde(null);
+              setResultat(null);
+            }}
+          >
             Revenir au choix
           </button>
         </section>

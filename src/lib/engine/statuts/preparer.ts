@@ -108,16 +108,22 @@ function deVille(ville: string): string {
 /** Une pièce d'identité donne un code ou un masculin ; hors du cas français, une personne l'écrit. */
 const nationalite = (lue: string) => (/^(?:fra|fr|francaise?)$/.test(normaliser(lue).trim()) ? "française" : null);
 
-/** L'unique pièce de ce type. S'il y en a deux, le moteur ne choisit pas. */
-function seulePiece({ documents }: EvaluationDossier, type: PieceCode): PieceEvaluee | null {
+/**
+ * Les pièces de ce type, exemplaires en double compris. `reperes` : ce qui dit qu'il s'agit de la même personne ou
+ * de la même société. Si les exemplaires s'y contredisent, le moteur ne choisit pas.
+ */
+function piecesDe({ documents }: EvaluationDossier, type: PieceCode, ...reperes: ChampCle[]): PieceEvaluee[] {
   const pieces = documents.filter(({ ecarte }) => !ecarte).flatMap((d) => d.pieces).filter((piece) => piece.type === type);
-  return pieces.length === 1 ? pieces[0]! : null;
+  return pieces.length < 2 || reperes.every((cle) => lireDans(pieces, cle)) ? pieces : [];
 }
 
-function lireDans(piece: PieceEvaluee | null, ...cles: ChampCle[]): Trouvee | null {
-  if (!piece) return null;
-  const valeurs = cles.map((cle) => piece.champs.find((champ) => champ.cle === cle)?.valeur ?? null);
-  return valeurs.includes(null) ? null : { valeur: valeurs.join(" "), source: piece.label };
+/** La valeur lue, si tous les exemplaires qui la portent donnent la même. */
+function lireDans(pieces: readonly PieceEvaluee[], ...cles: ChampCle[]): Trouvee | null {
+  const lues = pieces.flatMap((piece) => {
+    const valeurs = cles.map((cle) => piece.champs.find((champ) => champ.cle === cle)?.valeur ?? null);
+    return valeurs.includes(null) ? [] : [{ valeur: valeurs.join(" "), source: piece.label }];
+  });
+  return new Set(lues.map(({ valeur }) => normaliser(valeur).replace(/\s+/g, " ").trim())).size === 1 ? lues[0]! : null;
 }
 
 export function preparerStatuts(dossier: Dossier, evaluation: EvaluationDossier): ProjetStatuts {
@@ -143,7 +149,7 @@ export function preparerStatuts(dossier: Dossier, evaluation: EvaluationDossier)
   const lieu = (piece: Trouvee | null) => piece && { ...piece, valeur: piece.valeur.replace(/\s+/g, " ") };
 
   // La société
-  const siegeLu = lireDans(seulePiece(evaluation, "justificatif_siege"), "adresse") ?? lireDans(seulePiece(evaluation, "justificatif_domicile"), "adresse");
+  const siegeLu = lireDans(piecesDe(evaluation, "justificatif_siege"), "adresse") ?? lireDans(piecesDe(evaluation, "justificatif_domicile"), "adresse");
   const denomination = demander("La société", "denomination", evaluation.faits.denomination ? { valeur: evaluation.faits.denomination, source: "Nom du dossier" } : null);
   const sigle = repondue("sigle")?.valeur;
   const objet = demander("La société", "objet_social", null, repondue("activite"));
@@ -170,7 +176,7 @@ export function preparerStatuts(dossier: Dossier, evaluation: EvaluationDossier)
     proposition: null,
   });
 
-  const identite = seulePiece(evaluation, "piece_identite");
+  const identite = piecesDe(evaluation, "piece_identite", "nom", "prenoms", "date_naissance");
   type Identite = Record<"nom" | "naissance" | "lieu" | "nationalite", Trouvee | null>;
   const surIdentite: Identite = {
     nom: lireDans(identite, "prenoms", "nom"),
@@ -212,7 +218,7 @@ export function preparerStatuts(dossier: Dossier, evaluation: EvaluationDossier)
   if (options.has("personne")) {
     president = qualite === PRESIDENT.moi ? associe : personne("Le président", "president", false, true, null, auDomicile);
   } else if (options.has("societe")) {
-    const kbis = seulePiece(evaluation, "extrait_kbis");
+    const kbis = piecesDe(evaluation, "extrait_kbis", "siren");
     const g = "Le président";
     valeurs.presidente_nom = demander(g, "presidente_nom", lireDans(kbis, "denomination"));
     valeurs.presidente_forme = demander(g, "presidente_forme");
