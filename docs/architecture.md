@@ -42,7 +42,11 @@ avoir plusieurs sociétés, une société plusieurs clients.
   erreur technique ni note interne. `src/lib/historique.ts` les écrit en français et réunit les faits
   semblables. Le journal complet reste réservé à la supervision.
 - **Échéances.** Saisies par le cabinet. Aucune n'est déduite d'une règle de droit.
-- **Sans réponse.** Une formalité qui attend le client ou le cabinet depuis sept jours.
+- **Sans réponse.** Le délai part de la plus ancienne demande envoyée et encore sans réponse (`demande_le`, calculé par le moteur) ;
+  pour le client, pas avant son premier lien. Chaque cabinet règle le nombre de jours (`cabinets.delai_sans_reponse`, 7 au départ).
+- **Équipe Légalgo.** `fiche_confiee` lui donne l'identité et les coordonnées utiles d'une formalité confiée. Notes, échéances et
+  autres clients lui restent fermés ; le téléphone n'est donné que si le contact direct est autorisé.
+- **Retour en arrière.** `supabase/retour/avant_0019.sql` retire 0019 à 0021 sans toucher aux dossiers ni au journal.
 
 ## Préparer les statuts
 

@@ -235,6 +235,8 @@ export type Suivi = {
   etape: string;
   /** Éléments que le cabinet doit fournir, quelle que soit l'action principale. */
   demandes_cabinet: number;
+  /** Depuis quand la plus ancienne demande encore sans réponse attend. null : personne n'a rien à répondre. */
+  demande_le: string | null;
 };
 
 type Doutes = {
@@ -303,18 +305,33 @@ export const resteAFaire = (codes: readonly string[], { attentes }: EvaluationDo
     .flatMap((code) => attentes.find((attente) => attente.code === code) ?? [])
     .find(({ statut }) => !["trouvee", "sans_objet", "a_determiner"].includes(statut));
 
+/**
+ * Une question proposée n'est pas une demande : seules comptent celles qui sont parties. Le client n'a pu
+ * répondre qu'à partir de son premier lien ; sans autorisation ou sans lien, il n'a rien reçu.
+ */
+function demandeSansReponse(dossier: DossierSuivi, attendus: readonly ElementSuivi[]): string | null {
+  const instant = (date: string) => Date.parse(date);
+  const premierLien = Math.min(...dossier.liens_client.map(({ created_at }) => instant(created_at)));
+  const departs = attendus.flatMap(({ destinataire, created_at }) => {
+    if (destinataire === "cabinet") return [instant(created_at)];
+    return dossier.contact_autorise && Number.isFinite(premierLien) ? [Math.max(instant(created_at), premierLien)] : [];
+  });
+  return departs.length > 0 ? new Date(Math.min(...departs)).toISOString() : null;
+}
+
 /** Une seule prochaine action par dossier, la plus urgente. */
 export function suivre(dossier: DossierSuivi, evaluation: EvaluationDossier, now = new Date()): Suivi {
   const etape = etapeActuelle(dossier, evaluation);
   const attendus = suivreElements(dossier, evaluation).filter(({ etat }) => etat === "attendu");
   const client = attendus.filter(({ destinataire }) => destinataire === "client").length;
   const cabinet = attendus.length - client;
+  const demandeLe = demandeSansReponse(dossier, attendus);
   const doutes = compterDoutes(dossier, evaluation);
   const aVerifier = doutes.points + doutes.documents + doutes.reponses;
   const aDemander = proposerDemande(dossier, evaluation).filter(({ enPlus, facultatif }) => !enPlus && !facultatif).length;
 
   const resultat = (attendu: Attendu, priorite: number, action: Action, libelle: string, nombre = 0): Suivi => ({
-    attendu, priorite, action, libelle, nombre, etape: etape.label, demandes_cabinet: cabinet,
+    attendu, priorite, action, libelle, nombre, etape: etape.label, demandes_cabinet: cabinet, demande_le: demandeLe,
   });
 
   if (doutes.contradictions > 0) {

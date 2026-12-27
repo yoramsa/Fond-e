@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import styles from "@/components/dossier/fiche.module.css";
-import { InfosDossier } from "@/components/dossier/infos";
+import { InfosDossier, type FicheConfiee } from "@/components/dossier/infos";
 import { PiecesAttendues } from "@/components/dossier/pieces-attendues";
 import { Informations, type InformationAffichee } from "@/components/equipe/informations";
 import { requireEquipe } from "@/lib/auth/guards";
@@ -45,7 +45,10 @@ export default async function InformationsPage({ params }: { params: Promise<{ i
   const { supabase } = await requireEquipe();
   const charge = await lireDossier(supabase, id);
   if (!charge) notFound();
-  const cabinet = await supabase.from("cabinets").select("name").eq("id", charge.dossier.cabinet_id).maybeSingle();
+  const [cabinet, fiche] = await Promise.all([
+    supabase.from("cabinets").select("name").eq("id", charge.dossier.cabinet_id).maybeSingle(),
+    supabase.rpc("fiche_confiee", { p_dossier_id: id }).maybeSingle<FicheConfiee>(),
+  ]);
   const decider = charge.suivi.action === "decider";
   const pieces = <PiecesAttendues evaluation={charge.evaluation} dossierId={id} />;
   return (
@@ -53,7 +56,7 @@ export default async function InformationsPage({ params }: { params: Promise<{ i
       {decider ? pieces : null}
       <Informations dossierId={id} informations={lireInformations(charge)} />
       {decider ? null : pieces}
-      <InfosDossier dossier={charge.dossier} cabinet={cabinet.data?.name ?? null} />
+      <InfosDossier dossier={charge.dossier} cabinet={cabinet.data?.name ?? null} fiche={fiche.data} />
     </div>
   );
 }

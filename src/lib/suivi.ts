@@ -10,7 +10,7 @@ import { contient, motsDe } from "@/lib/recherche";
 import { requireEquipe, type Personne } from "@/lib/auth/guards";
 
 /** À augmenter si le calcul de la prochaine action change. */
-const VERSION = `${EMPREINTE_REGLES}.2`;
+const VERSION = `${EMPREINTE_REGLES}.3`;
 const LOT = 25;
 const LOTS_MAX = 12;
 
@@ -94,7 +94,7 @@ export type Filtres = {
   recherche?: string;
   /** Le cabinet a lui-même quelque chose à fournir, ou au contraire rien. */
   aVous?: boolean;
-  /** Le client ou le cabinet a la main depuis une semaine ou plus. */
+  /** Une demande envoyée attend sa réponse depuis au moins le délai choisi par le cabinet. */
   sansReponse?: boolean;
   etape?: string;
   /** Une fiche du répertoire du cabinet. */
@@ -109,7 +109,7 @@ const TRIS = {
   cabinet: [["demandes_cabinet", false], ["created_at", false]],
   activite: [["activite", false]],
   anciennes: [["created_at", true]],
-  attente: [["depuis", true]],
+  attente: [["demande_le", true]],
   nom: [["nom", true]],
 } as const satisfies Record<string, readonly (readonly [string, boolean])[]>;
 export type Tri = keyof typeof TRIS;
@@ -161,7 +161,7 @@ export async function compterFile(
   return data as Compte[];
 }
 
-export type CompteCabinet = Record<"toutes" | "vous" | "legalgo" | "client" | "termine" | "sans_reponse" | "echeances", number>;
+export type CompteCabinet = Record<"toutes" | "vous" | "legalgo" | "client" | "termine" | "sans_reponse" | "echeances" | "delai", number>;
 
 /** Tous les nombres d'un cabinet, en une lecture, avec les filtres de la liste. */
 export async function compterFormalites({ supabase }: Personne, { recherche, etape }: Pick<Filtres, "recherche" | "etape"> = {}): Promise<CompteCabinet> {

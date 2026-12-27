@@ -1,9 +1,21 @@
 import { formaliteLabel } from "@/lib/engine/formalites";
 import type { DossierCharge } from "@/lib/dossiers";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatSiren } from "@/lib/format";
 import styles from "./fiche.module.css";
 
-export function InfosDossier({ dossier, cabinet }: { dossier: DossierCharge; cabinet: string | null }) {
+/** Ce que le répertoire du cabinet dit du client et de la société d'une formalité confiée. */
+export type FicheConfiee = Record<"interlocuteur" | "adresse" | "telephone" | "forme" | "siren" | "siege" | "capital", string | null>;
+
+export function InfosDossier({ dossier, cabinet, fiche }: { dossier: DossierCharge; cabinet: string | null; fiche?: FicheConfiee | null }) {
+  const complements: [string, string | null | undefined][] = [
+    ["Interlocuteur", fiche?.interlocuteur],
+    ["Téléphone", fiche?.telephone],
+    ["Adresse du client", fiche?.adresse],
+    ["Forme", fiche?.forme],
+    ["SIREN", fiche?.siren && formatSiren(fiche.siren)],
+    ["Siège", fiche?.siege],
+    ["Capital", fiche?.capital],
+  ];
   const lignes: [string, string][] = [
     ...(cabinet ? ([["Cabinet", cabinet]] as [string, string][]) : []),
     ["Formalité", formaliteLabel(dossier.formality_type)],
@@ -13,6 +25,7 @@ export function InfosDossier({ dossier, cabinet }: { dossier: DossierCharge; cab
     ["Référence", dossier.ref],
     ["Confié le", formatDate(dossier.created_at)],
     ["Contact du client", dossier.contact_autorise === null ? "À préciser par le cabinet" : dossier.contact_autorise ? "Légalgo directement" : "Par le cabinet"],
+    ...complements.flatMap(([label, valeur]): [string, string][] => (valeur ? [[label, valeur]] : [])),
   ];
   return (
     <section className={styles.section}>

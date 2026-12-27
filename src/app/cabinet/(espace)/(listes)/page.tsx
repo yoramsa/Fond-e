@@ -77,7 +77,7 @@ export default async function CabinetPage() {
     { label: "en cours", nombre: compte.toutes - compte.termine, href: liste("encours") },
     { label: "chez Légalgo", nombre: compte.legalgo, href: liste("legalgo") },
     { label: compte.client > 1 ? "chez vos clients" : "chez votre client", nombre: compte.client, href: liste("client") },
-    { label: "sans réponse depuis 7 jours", nombre: compte.sans_reponse, href: liste("attente"), alerte: true },
+    { label: `sans réponse depuis ${pluriel(compte.delai, "jour", "jours")}`, nombre: compte.sans_reponse, href: liste("attente"), alerte: true },
     { label: compte.echeances > 1 ? "échéances sous 30 jours" : "échéance sous 30 jours", nombre: compte.echeances, href: adresse("/cabinet/societes", { tri: "echeance" }), alerte: true },
     { label: compte.termine > 1 ? "terminées" : "terminée", nombre: compte.termine, href: liste("termine") },
   ];

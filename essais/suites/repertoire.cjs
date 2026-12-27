@@ -94,6 +94,16 @@ async function ecrans() {
   await p.goto(BASE + "/cabinet");
   const reperes = p.getByRole("navigation", { name: "Vos formalités en nombres" });
   await reperes.waitFor();
+  if (telephone) {
+    // Tout en bas de la page, la barre fixe ne couvre aucune ligne, même avec la marge du téléphone.
+    const jeu = await p.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      const lignes = [...document.querySelectorAll('main a[href^="/cabinet/dossiers/"]')].filter((a) => !a.href.endsWith("/nouveau"));
+      const barre = [...document.querySelectorAll("main div")].find((e) => getComputedStyle(e).position === "fixed");
+      return { bas: Math.max(...lignes.map((a) => a.getBoundingClientRect().bottom)), barre: barre.getBoundingClientRect().top };
+    });
+    ok("accueil : la barre fixe laisse voir la dernière formalité", jeu.bas <= jeu.barre, jeu);
+  }
   await vue("accueil");
   const enCours = Number((await reperes.getByRole("link").first().innerText()).match(/\d+/)[0]);
   await reperes.getByRole("link").first().click();
@@ -104,6 +114,16 @@ async function ecrans() {
   await p.selectOption('select[name="tri"]', "nom");
   await p.waitForURL("**tri=nom**");
   ok("tri et onglet gardés ensemble", p.url().includes("etat=encours"));
+
+  await p.goto(BASE + "/cabinet/formalites?etat=attente");
+  await p.locator("main p select").selectOption("10");
+  await bientot(async () => (await p.locator("main p select").inputValue()) === "10" && (await p.locator("main p select").isEnabled()));
+  await p.goto(BASE + "/cabinet");
+  ok("délai choisi par le cabinet, repris à l'accueil", await bientot(async () => /sans réponse depuis 10 jours/.test(await p.locator("main").innerText())));
+  await p.goto(BASE + "/cabinet/formalites?etat=attente");
+  await vue("sans-reponse");
+  await p.locator("main p select").selectOption("7");
+  await bientot(async () => p.locator("main p select").isEnabled());
 
   await p.goto(BASE + "/cabinet/clients?q=" + encodeURIComponent(`HELENE ${MODE}`));
   await p.locator("main ul li").first().waitFor();
@@ -236,6 +256,22 @@ async function droits() {
   await g.from("notes_cabinet").delete().eq("client_id", client_id);
   ok("note d'un autre : suppression sans effet", (await a.from("notes_cabinet").select("id").eq("client_id", client_id)).data.length === 1);
 
+  // L'équipe voit la fiche des formalités confiées, jamais les notes ; le téléphone suit l'autorisation de contact.
+  const remplir = await a.rpc("enregistrer_client", { p_id: client_id, p_fiche: { nature: "personne", nom: "Jean Testard", email: "jean@exemple.fr", telephone: "0600000000", adresse: "1 rue du Test" }, p_version: (await a.from("clients").select("updated_at").eq("id", client_id).single()).data.updated_at });
+  const confiee = await lea.rpc("fiche_confiee", { p_dossier_id: d1.id }).maybeSingle();
+  ok("équipe : fiche utile à la formalité, sans téléphone si le contact n'est pas autorisé", !remplir.error && confiee.data?.adresse === "1 rue du Test" && /testard conseil/i.test(confiee.data.denomination) && confiee.data.telephone === null && !JSON.stringify(confiee.data).includes("Note privée"), confiee);
+  for (const [qui, c] of [["autre cabinet", g], ["administration", admin]]) ok(`${qui} : fiche confiée fermée`, ((await c.rpc("fiche_confiee", { p_dossier_id: d1.id })).data ?? []).length === 0);
+  ok("sans connexion : fiche confiée refusée", !!(await anon.rpc("fiche_confiee", { p_dossier_id: d1.id })).error);
+
+  // Le délai « sans réponse » appartient au cabinet.
+  const delai = async (c) => (await c.from("cabinets").select("delai_sans_reponse").eq("id", c.cab).single()).data.delai_sans_reponse;
+  ok("délai : 7 jours au départ", (await delai(g)) === 7);
+  await a.from("cabinets").update({ delai_sans_reponse: 10 }).eq("id", g.cab);
+  await lea.from("cabinets").update({ delai_sans_reponse: 10 }).eq("id", g.cab);
+  ok("délai d'un autre cabinet : inchangé", (await delai(g)) === 7);
+  refuse("délai hors limites : refusé", await g.from("cabinets").update({ delai_sans_reponse: 0 }).eq("id", g.cab));
+  refuse("nom du cabinet : toujours protégé", await g.from("cabinets").update({ name: "Pris" }).eq("id", g.cab));
+
   // Deux personnes modifient la même fiche.
   const { data: fiche } = await a.from("clients").select("updated_at").eq("id", client_id).single();
   const modifier = (telephone) => a.rpc("enregistrer_client", { p_id: client_id, p_fiche: { nature: "personne", nom: "Jean Testard", email: "jean@exemple.fr", telephone }, p_version: fiche.updated_at });
@@ -289,14 +325,74 @@ async function relectures() {
   await sg.lire(chezG);
   ok("autre cabinet, même fichier : lu", await lu(g, chezG));
   ok("autre cabinet : rien n'est repris du premier", !(await traces(chezG))[0].texte_repris);
+  // Même avec une signature valable du serveur, un cabinet n'atteint pas le texte d'un autre.
+  const signer = (c, operation, contenu) => {
+    const p_ordre = JSON.stringify({ ...contenu, operation, utilisateur: c.uid, emis_le: Math.floor(Date.now() / 1000) });
+    return { p_ordre, p_signature: crypto.createHmac("sha256", process.env.LEGALGO_SIGNATURE).update(p_ordre).digest("hex") };
+  };
+  const empreinte = crypto.createHash("sha256").update(scan).digest("hex");
+  const reprendre = (c, document_id, e = empreinte) => c.rpc("reprendre_texte", signer(c, "reprendre_texte", { document_id, empreinte: e, lecteur: "local-1" }));
+  ok("texte : repris pour son propre document", !!(await reprendre(a, un)).data);
+  ok("texte : document d'un autre cabinet refusé", (await reprendre(g, un)).error?.code === "42501");
+  ok("texte : ni gardé ni remplacé chez un autre", (await g.rpc("garder_texte", signer(g, "garder_texte", { document_id: un, empreinte, lecteur: "local-1", texte: {} }))).error?.code === "42501");
+  ok("texte : contenu différent, rien n'est repris", (await reprendre(a, un, "0".repeat(64))).data === null);
+  const [propreA] = [crypto.createHash("sha256").update(`propre ${crypto.randomUUID()}`).digest("hex")];
+  await a.rpc("garder_texte", signer(a, "garder_texte", { document_id: deux, empreinte: propreA, lecteur: "local-1", texte: { secret: "alpha" } }));
+  ok("texte : même empreinte présentée depuis un autre cabinet, rien", (await reprendre(g, chezG, propreA)).data === null && (await reprendre(a, un, propreA)).data?.secret === "alpha");
   ok("textes gardés : illisibles directement", !!(await a.schema("interne").from("textes_lus").select("*")).error);
   ok("textes gardés : demande non signée refusée", !!(await a.rpc("reprendre_texte", { p_ordre: "{}", p_signature: "x" })).error);
   console.log("durées", t1.duree_ms, t2.duree_ms);
   await Promise.all([sa.b.close(), sg.b.close()]);
 }
 
+/** Une session fermée ou un droit retiré ferme tout de suite pages, fichiers, lectures et actions. */
+async function revocation() {
+  const { execFileSync } = require("child_process");
+  const sql = (requete) => execFileSync("docker", ["exec", "-i", "supabase_db_legalgo-essais", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-qAt"], { input: requete, encoding: "utf8" }).trim();
+  const b = await chromium.launch(navigateur);
+  const entrer = async () => {
+    const ctx = await b.newContext();
+    const p = await ctx.newPage();
+    await p.goto(BASE + "/connexion");
+    await p.fill("#email", "test.cabinet.delta@legalgo-test.local");
+    await p.fill("#password", pw);
+    await p.click("button[type=submit]");
+    await p.waitForURL("**/cabinet");
+    return ctx;
+  };
+  const d = await co("cabinet.delta");
+  const dossier = (await ouvrir(d, { client_full_name: "Paul Révoqué", client_email: "revoque@exemple.fr" })).id;
+  const adresses = ["/cabinet", "/cabinet/clients", "/cabinet/documents", `/cabinet/dossiers/${dossier}`, `/fichiers/${crypto.randomUUID()}`];
+  const ouvertes = async (ctx) => {
+    const vues = [];
+    for (const a of adresses) {
+      const r = await ctx.request.get(BASE + a);
+      if (!/\/connexion/.test(r.url()) || /Révoqué/.test(await r.text())) vues.push([a, r.status(), r.url()]);
+    }
+    const lecture = await ctx.request.post(BASE + "/api/lecture", { headers: { origin: BASE }, data: { documentId: crypto.randomUUID(), mode: "locale" } });
+    if (lecture.status() !== 401) vues.push(["lecture", lecture.status()]);
+    return vues;
+  };
+  const un = await entrer();
+  ok("avant : la session ouvre le dossier", /Révoqué/.test(await (await un.request.get(BASE + adresses[3])).text()));
+  // La signature du jeton reste valable une heure : seule la vérification faite par chaque page peut refuser.
+  sql(`delete from auth.sessions where user_id = '${d.uid}'`);
+  const apres = await ouvertes(un);
+  ok("session révoquée : tout est fermé aussitôt, sans boucle", apres.length === 0, apres);
+  const deux = await entrer();
+  const membre = sql(`with m as (delete from public.cabinet_members where user_id = '${d.uid}' returning *) select row_to_json(m) from m`);
+  try {
+    const texte = await (await deux.request.get(BASE + adresses[3], { maxRedirects: 5 }).catch((e) => ({ text: () => e.message }))).text();
+    ok("cabinet retiré à la personne : le dossier est fermé aussitôt", !/Révoqué/.test(texte));
+    ok("→ et la base aussi", ((await d.from("dossiers").select("id").eq("id", dossier)).data ?? []).length === 0);
+  } finally {
+    sql(`insert into public.cabinet_members select * from json_populate_record(null::public.cabinet_members, '${membre.replaceAll("'", "''")}')`);
+  }
+  await b.close();
+}
+
 (async () => {
-  if (MODE !== "iPhone") await Promise.all([ecrans().then(droits), relectures()]);
+  if (MODE !== "iPhone") await Promise.all([ecrans().then(droits), relectures(), revocation()]);
   else await ecrans();
   if (bad) process.exitCode = 1;
 })().catch((e) => {

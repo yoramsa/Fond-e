@@ -140,3 +140,10 @@ export async function supprimerEcheanceAction(id: string): Promise<DocumentActio
   const { supabase, cabinetId } = await requireCabinetMember();
   return traduire("échéance supprimée", (await supabase.from("echeances").delete().eq("id", id).eq("cabinet_id", cabinetId)).error);
 }
+
+/** Au bout de combien de jours une demande envoyée est signalée sans réponse. */
+export async function reglerDelaiAction(jours: number): Promise<DocumentActionResult> {
+  const { supabase, cabinetId } = await requireCabinetMember();
+  if (!Number.isInteger(jours) || jours < 1 || jours > 60) return refuser("Choisissez un délai entre 1 et 60 jours.");
+  return traduire("délai", (await supabase.from("cabinets").update({ delai_sans_reponse: jours }).eq("id", cabinetId)).error);
+}

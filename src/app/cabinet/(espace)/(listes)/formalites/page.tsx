@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Delai } from "@/components/cabinet/delai";
 import { LignesFormalites } from "@/components/cabinet/lignes";
 import styles from "@/components/cabinet/repertoire.module.css";
 import { Filtres } from "@/components/espace/filtres";
@@ -83,7 +84,7 @@ export default async function FormalitesPage({ searchParams }: { searchParams: P
           ]}
         />
       </div>
-      {etat === "attente" ? <p className={liste.note}>Votre client, ou votre cabinet, a la main depuis au moins 7 jours.</p> : null}
+      {etat === "attente" ? <Delai jours={compte.delai} /> : null}
       {lignes.length === 0 ? (
         <Vide icone="folder" titre={filtree ? "Aucune formalité trouvée" : "Aucune formalité ici"}>
           <p>{filtree ? "Rien ne correspond à cette recherche." : compte.toutes === 0 ? "Confiez votre première formalité : Légalgo s'occupe de la suite." : "Choisissez un autre onglet."}</p>
