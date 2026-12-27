@@ -367,7 +367,7 @@ const ok = (l, p, x = "") => {
   t = await main();
   ok(
     "règles : conformes à leur version",
-    t.includes("Conformes à leur version") && /152 règles/.test(t),
+    t.includes("Conformes à leur version") && /154 règles/.test(t),
     t.slice(0, 300),
   );
   await fits("règles");

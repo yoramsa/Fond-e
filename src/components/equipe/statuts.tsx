@@ -15,6 +15,7 @@ import type { CaseStatuts, ProjetStatuts } from "@/lib/engine/statuts/preparer";
 import { SANS_OBJET } from "@/lib/engine/informations";
 import { formatDate, insecable, pluriel } from "@/lib/format";
 import { demanderRelectureAction } from "./actions";
+import { EnvoiPerime, SuiviSignature } from "./signature";
 import styles from "./statuts.module.css";
 
 type Props = {
@@ -26,6 +27,11 @@ type Props = {
   existant: { id: string; nom: string } | null;
   /** Le cabinet doit relire le texte et n'a pas encore répondu. */
   chezCabinet: boolean;
+  /** Les statuts signés, une fois déposés et acceptés. */
+  signes: { id: string; nom: string } | null;
+  /** Le cabinet accepte que Légalgo s'adresse directement au client. */
+  direct: boolean;
+  capitalDepose: boolean;
 };
 
 const cleDe = ({ saisie }: CaseStatuts) => (saisie.genre === "information" ? saisie.code : saisie.cible);
@@ -293,7 +299,7 @@ function RevenirAuProvisoire({ dossierId }: { dossierId: string }) {
 }
 
 /** Légalgo remplit le modèle, une personne complète, relit, puis range le projet dans le dossier. */
-export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant, chezCabinet }: Props) {
+export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant, chezCabinet, signes, direct, capitalDepose }: Props) {
   const router = useRouter();
   const { items, sending, add, send } = useUploads();
   /** Le texte relu : une modification du dossier oblige à relire. */
@@ -302,7 +308,7 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant, chez
   const [error, setError] = useState<string | null>(null);
   const [fait, setFait] = useState(false);
   const base = `/equipe/dossiers/${dossierId}`;
-  const { cases, manquantes, blocages, paragraphes, empreinte, nomFichier, pret, version, validation } = projet;
+  const { cases, manquantes, blocages, paragraphes, empreinte, nomFichier, pret, version, validation, signature } = projet;
   const definitif = version === "definitif";
   const fichier = `${base}/statuts/fichier?${new URLSearchParams({ empreinte })}`;
   const occupe = prepare || sending;
@@ -349,6 +355,25 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant, chez
     );
   }
 
+  if (signature.etat === "signee") {
+    return (
+      <main className={styles.fait}>
+        <Icone nom="check-circle-fill" />
+        <h1>Les statuts sont signés</h1>
+        <p>La version signée est dans le dossier. Pour en utiliser une autre, écartez d&apos;abord celle-ci.</p>
+        <Link href={base as Route} className="btn btn1">
+          Revenir au dossier
+          <Icone nom="arrow-right" />
+        </Link>
+        {signes ? (
+          <Link href={`${base}/documents/${signes.id}` as Route} className="lien">
+            Voir les statuts signés
+          </Link>
+        ) : null}
+      </main>
+    );
+  }
+
   return (
     <div className={styles.page}>
       <main className={styles.liste}>
@@ -358,7 +383,7 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant, chez
         </Link>
         <h1>
           {definitif
-            ? "Les statuts sont prêts à signer"
+            ? signature.etat === "envoyee" ? "Les statuts sont à la signature" : "Les statuts sont prêts à signer"
             : pret
             ? "Le projet de statuts est prêt, relisez-le"
             : manquantes.length > 0
@@ -378,6 +403,7 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant, chez
             Modèle provisoire : un professionnel doit encore le valider.
           </p>
         )}
+        {signature.etat === "a_renvoyer" ? <EnvoiPerime dossierId={dossierId} lieu={signature.lieu} /> : null}
         {validation?.remarque && !chezCabinet ? (
           <p className={`avis ambre ${styles.blocage}`}>
             <Icone nom="chat-centered-text" />
@@ -411,15 +437,7 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant, chez
         ) : null}
         {definitif ? (
           <>
-            <p className={styles.conseil}>
-              Téléchargez le fichier et faites-le signer, puis déposez la version signée dans les documents du dossier. Une correction faite dans Word
-              n&apos;apparaît pas ici.
-            </p>
-            <p className={styles.revenir}>
-              <Link href={`${base}/documents` as Route} className="lien">
-                Déposer les statuts signés
-              </Link>
-            </p>
+            {signature.etat === "a_renvoyer" ? null : <SuiviSignature dossierId={dossierId} empreinte={empreinte} signature={signature} direct={direct} capitalDepose={capitalDepose} />}
             <VilleEtDate dossierId={dossierId} projet={projet} />
             <RevenirAuProvisoire dossierId={dossierId} />
           </>

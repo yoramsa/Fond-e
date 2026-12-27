@@ -581,6 +581,24 @@
       "code": "e3b0c44298fc1c14"
     }
   ],
+  "DEM-SASU-SIGNATURE-LIEU": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Signature des statuts : où elle se fait et quel texte a été envoyé",
+      "empreinte": "2410184389dc0828",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-SIGNATURE-ENVOI": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Signature des statuts : où elle se fait et quel texte a été envoyé",
+      "empreinte": "38ad09f9c4a7b4a9",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
   "REC-STATUTS": [
     {
       "version": 1,

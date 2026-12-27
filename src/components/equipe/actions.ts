@@ -12,6 +12,7 @@ import { CIBLE_HORS_SUJET, lireCible } from "@/lib/engine/evaluation";
 import { formalite } from "@/lib/engine/formalites";
 import { champDefinition } from "@/lib/engine/pieces";
 import { preparerStatuts } from "@/lib/engine/statuts/preparer";
+import { signaturePossible } from "@/lib/engine/statuts/signature";
 import { forme } from "@/lib/engine/valeurs";
 import { pointsDuDossier } from "@/lib/points";
 
@@ -108,6 +109,21 @@ export async function demanderRelectureAction(dossierId: string, demandeId: stri
       p_elements: [{ genre: "information", code: "statuts_valides", libelle: "Relire et valider les statuts", regle, provisoire: false }],
     })
   );
+}
+
+/** Note que l'équipe a envoyé les statuts à la signature. Légalgo n'envoie rien. `empreinte` : le texte téléchargé. */
+export async function noterEnvoiAction(dossierId: string, empreinte: string, lieu: string): Promise<DocumentActionResult> {
+  const { supabase } = await requireEquipe();
+  const charge = await chargerDossier(supabase, String(dossierId));
+  if (!charge) return { success: false, error: "Dossier introuvable." };
+  const projet = preparerStatuts(charge.dossier, charge.evaluation);
+  if (projet.version !== "definitif" || projet.empreinte !== empreinte) {
+    return { success: false, error: "Le texte a changé entre-temps. Téléchargez-le de nouveau avant de l'envoyer." };
+  }
+  const lues = lireReponses(charge.dossier.formality_type, { signature_lieu: lieu, signature_envoi: empreinte });
+  if ("erreurs" in lues) return { success: false, error: "Dites où vous faites signer les statuts." };
+  if (!signaturePossible(lieu, projet.signature)) return { success: false, error: "Remplissez d'abord la ville et la date de signature." };
+  return enregistrer(await supabase.rpc("renseigner", { p_dossier_id: dossierId, p_reponses: lues.valeurs }));
 }
 
 export type ResultatCorrection = { success: true; suite: { href: Route; label: string }; refaire: boolean } | { success: false; error: string };

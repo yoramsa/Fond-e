@@ -16,6 +16,9 @@ export default async function StatutsPage({ params }: { params: Promise<{ id: st
   if (charge?.dossier.formality_type !== "creation_sasu") notFound();
   const { dossier, evaluation } = charge;
   const existant = evaluation.documents.find(({ ecarte, pieces }) => !ecarte && pieces.some(({ type }) => type === "statuts"));
+  const signes = evaluation.documents.find(
+    ({ ecarte, pieces }) => !ecarte && pieces.some(({ type, signature }) => type === "statuts" && (signature === "oui" || signature === "electronique"))
+  );
   return (
     <StatutsPlein
       dossierId={id}
@@ -23,6 +26,9 @@ export default async function StatutsPage({ params }: { params: Promise<{ id: st
       nom={nomDossier(dossier)}
       projet={preparerStatuts(dossier, evaluation)}
       existant={existant ? { id: existant.id, nom: existant.nom } : null}
+      signes={signes ? { id: signes.id, nom: signes.nom } : null}
+      direct={dossier.contact_autorise === true}
+      capitalDepose={evaluation.attentes.some(({ code, statut }) => code === "depot_fonds" && statut === "trouvee")}
       chezCabinet={relectureDemandee(dossier, evaluation)?.etat === "attendu"}
     />
   );

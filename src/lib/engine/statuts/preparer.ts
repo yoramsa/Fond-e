@@ -1,4 +1,4 @@
-import { compterDoutes, etapeActuelle, suivreElements, type DossierSuivi, type ElementSuivi } from "../demandes";
+import { compterDoutes, etapeActuelle, suivreElements, type DossierSuivi, type ElementSuivi, type Suivi } from "../demandes";
 import { cibleCondition, type EvaluationDossier, type PieceEvaluee } from "../evaluation";
 import { APPORTS, CIVILITES, formalite, PRESIDENT, REMUNERATION } from "../formalites";
 import { estUtilisable, type Information, type InformationDefinition } from "../informations";
@@ -7,6 +7,7 @@ import { sha } from "../regles";
 import { normaliser } from "../texte";
 import { enLettres, forme, presenter } from "../valeurs";
 import { MODELE, VERSION_MODELE } from "./modele";
+import type { Signature } from "./signature";
 
 /**
  * Prépare le projet de statuts : remplit les cases du modèle avec ce que le dossier contient.
@@ -51,7 +52,7 @@ export type ProjetStatuts = {
   /** Empreinte du texte provisoire : c'est lui qu'on valide, la ville et la date viennent ensuite. */
   aValider: string;
   validation: ValidationStatuts;
-  signature: { ville: string; date: string };
+  signature: Signature;
 };
 
 const CORRECTION = "À corriger : ";
@@ -314,18 +315,28 @@ export function preparerStatuts(dossier: Dossier, evaluation: EvaluationDossier)
   const validation = validationStatuts(dossier.informations);
   const valide = validation?.empreinte ?? null;
   const version: ProjetStatuts["version"] = !valide ? "provisoire" : valide === aValider && pret ? "definitif" : "perimee";
-  const signature = { ville: repondue("signature_ville")?.valeur ?? "", date: repondue("signature_date")?.valeur ?? "" };
-  const jour = enDate(signature.date);
-  valeurs.signature_ville = signature.ville || A_LA_MAIN;
+  const [ville, date] = [repondue("signature_ville")?.valeur ?? "", repondue("signature_date")?.valeur ?? ""];
+  const jour = enDate(date);
+  valeurs.signature_ville = ville || A_LA_MAIN;
   valeurs.signature_date = jour ? dateLongue(jour) : A_LA_MAIN;
   const paragraphes = version === "definitif" ? rediger(valeurs, new Set([...options, "definitif"])) : projet;
+  const empreinte = sha(JSON.stringify([VERSION_MODELE, paragraphes]));
+  const envoi = dossier.informations.find((information) => information.code === "signature_envoi" && estUtilisable(information));
+  const signes = evaluation.attentes.some(({ code, statut }) => code === "statuts_signes" && statut === "trouvee");
+  const signature: Signature = {
+    ville,
+    date,
+    etat: signes ? "signee" : !envoi ? "a_envoyer" : version === "definitif" && envoi.valeur === empreinte ? "envoyee" : "a_renvoyer",
+    lieu: envoi ? (repondue("signature_lieu")?.valeur ?? null) : null,
+    envoyeeLe: envoi?.updated_at ?? null,
+  };
   const societe = (denomination ?? "SASU").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80);
   return {
     cases,
     manquantes,
     blocages,
     paragraphes,
-    empreinte: sha(JSON.stringify([VERSION_MODELE, paragraphes])),
+    empreinte,
     nomFichier: `${version === "definitif" ? "Statuts à signer" : "Projet de statuts"} - ${societe}.docx`,
     pret,
     version,
@@ -358,4 +369,21 @@ function rediger(valeurs: Record<string, string | null | undefined>, options: Re
     });
     return [{ genre, fragments }];
   });
+}
+
+export const SIGNATURE_ATTENDUE = "Statuts envoyés, signature attendue";
+
+/** Une fois les statuts envoyés à la signature, l'équipe n'a plus rien à faire sur eux : elle attend, ou passe au reste de l'étape. */
+export function suivreSignature(dossier: Dossier, evaluation: EvaluationDossier, suivi: Suivi): Suivi {
+  if (suivi.action !== "avancer" || suivi.etape !== "Signatures") return suivi;
+  // Le texte n'est recomposé que si un envoi a été noté.
+  if (!dossier.informations.some(({ code }) => code === "signature_envoi")) return suivi;
+  if (preparerStatuts(dossier, evaluation).signature.etat !== "envoyee") return suivi;
+  const codes = formalite(dossier.formality_type)!.etapes.find(({ label }) => label === suivi.etape)!.attentes;
+  const reste = evaluation.attentes.find(
+    ({ code, statut }) => code !== "statuts_signes" && codes.includes(code) && !["trouvee", "sans_objet", "a_determiner"].includes(statut)
+  );
+  return reste
+    ? { ...suivi, libelle: `À préparer : ${reste.label.toLowerCase()}` }
+    : { ...suivi, attendu: "client", priorite: 5, action: "attendre_client", libelle: SIGNATURE_ATTENDUE, nombre: 1 };
 }

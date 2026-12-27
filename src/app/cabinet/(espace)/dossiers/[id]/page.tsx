@@ -13,6 +13,7 @@ import { nomDossier } from "@/lib/adresses";
 import { requireCabinetMember } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
 import { etapeActuelle, suivreElements } from "@/lib/engine/demandes";
+import { SIGNATURE_ATTENDUE } from "@/lib/engine/statuts/preparer";
 import { formaliteLabel } from "@/lib/engine/formalites";
 import { formatDate, insecable, jourRelatif, pluriel, prenomDe } from "@/lib/format";
 import { situation } from "../../../situation";
@@ -40,6 +41,7 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
     : { data: null };
 
   const { ton, label, titre, detail } = situation(suivi);
+  const signature = suivi.libelle === SIGNATURE_ATTENDUE;
   const etape = etapeActuelle(dossier, evaluation);
   const rang = rangEtape(dossier.formality_type, etape.label);
   const lecture = evaluation.state.code === "lecture_en_cours";
@@ -82,7 +84,7 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
         </Link>
         <div key={ton} className="entre">
           <h1>{insecable(titre)}</h1>
-          <p>{detail}</p>
+          <p>{signature ? "Les statuts lui ont été envoyés pour signature." : detail}</p>
           {ton === "vous" ? (
             <Link href={`/cabinet/dossiers/${id}/repondre`} className="btn btna">
               Répondre maintenant
@@ -102,8 +104,10 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
                 <Icone nom={lecture ? "waveform" : ton === "client" ? "hourglass" : ton === "termine" ? "seal-check" : ton === "vous" ? "chat-centered-text" : "gear-six"} />
               </span>
               <div>
-                <h3>{lecture ? "Légalgo lit les documents" : ton === "client" ? `${client} répond à la demande` : label}</h3>
-                {ton === "client" ? (
+                <h3>{lecture ? "Légalgo lit les documents" : signature ? "Les statuts sont à la signature" : ton === "client" ? `${client} répond à la demande` : label}</h3>
+                {signature ? (
+                  <p>Légalgo attend la version signée, puis reprend la suite.</p>
+                ) : ton === "client" ? (
                   <p>
                     {chezClient.slice(0, 3).map(titreCourt).join(", ")}
                     {chezClient.length > 3 ? ` et ${pluriel(chezClient.length - 3, "autre", "autres")}` : ""}. Demande faite le {formatDate(demandeLe)}.

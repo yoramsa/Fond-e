@@ -9,7 +9,8 @@ import { APPORTS, formalite, PRESIDENT, REMUNERATION } from "../src/lib/engine/f
 import { lireReponse } from "../src/lib/engine/informations";
 import { enLettres, nombreEnLettres } from "../src/lib/engine/valeurs";
 import { normaliser, type TexteDocument } from "../src/lib/engine/texte";
-import { demanderCorrection, preparerStatuts, validationStatuts, type ProjetStatuts } from "../src/lib/engine/statuts/preparer";
+import { demanderCorrection, preparerStatuts, SIGNATURE_ATTENDUE, suivreSignature, validationStatuts, type ProjetStatuts } from "../src/lib/engine/statuts/preparer";
+import { signaturePossible } from "../src/lib/engine/statuts/signature";
 import { prochainPas } from "../src/lib/points";
 import { enTexte } from "./outils";
 
@@ -262,6 +263,37 @@ test("la validation vient de l'équipe ou du cabinet, jamais du client", () => {
   const correction = validationStatuts(reponse("cabinet", demanderCorrection(" Le mandat. ")));
   assert.equal(correction?.empreinte, null);
   assert.equal(correction?.remarque, "Le mandat.");
+});
+
+test("signature : à envoyer, en attente, à renvoyer si le texte change, puis signée", () => {
+  const complet = { ...CLIENT, ...EQUIPE, signature_ville: "Lyon", signature_date: "01/02/2027" };
+  const { projet } = monter(complet);
+  const valide = { ...complet, statuts_valides: projet.aValider };
+  const { projet: final } = monter(valide);
+  assert.equal(final.signature.etat, "a_envoyer");
+  const envoye = { ...valide, signature_lieu: "Yousign", signature_envoi: final.empreinte };
+  const depot = enTexte("ATTESTATION DE DÉPÔT DES FONDS\nLa banque atteste avoir reçu en dépôt la somme de 1 250 euros, capital de la société en formation Atelier Boréal.\nFait à Lyon, le 15 janvier 2027");
+  const pieces = { projet: enTexte(lignes(projet).join("\n")), depot };
+  const etat = (reponses: Record<string, string>, plus: Record<string, TexteDocument> = {}, nomination: "oui" | "non" = "non") => {
+    const charge = monter(reponses, nomination, { ...pieces, ...plus });
+    const suivi = suivreSignature(charge.dossier, charge.evaluation, charge.suivi);
+    return { signature: charge.projet.signature, suivi, pas: prochainPas({ ...charge, suivi } as unknown as Parameters<typeof prochainPas>[0]) };
+  };
+  assert.equal(etat(valide).suivi.attendu, "equipe");
+  const attente = etat(envoye);
+  assert.deepEqual([attente.signature.etat, attente.signature.lieu], ["envoyee", "Yousign"]);
+  assert.deepEqual([attente.suivi.attendu, attente.suivi.libelle, attente.pas.lien?.label], ["client", SIGNATURE_ATTENDUE, "Suivre la signature"]);
+  // Le texte ou la date change : deux versions circuleraient, l'équipe reprend la main.
+  const changes: Record<string, string>[] = [{ objet_social: "La vente de meubles" }, { signature_date: "02/02/2027" }];
+  for (const change of changes) {
+    const { signature, suivi } = etat({ ...envoye, ...change });
+    assert.deepEqual([signature.etat, suivi.attendu], ["a_renvoyer", "equipe"]);
+  }
+  assert.equal(etat({ ...envoye, signature_envoi: "Sans objet" }).signature.etat, "a_envoyer");
+  const signes = { ...enTexte(lignes(final).join("\n")), signatureElectronique: true };
+  assert.equal(etat(envoye, { signes }).signature.etat, "signee");
+  assert.equal(signaturePossible("Yousign", { ville: "", date: "" }), false);
+  assert.equal(signaturePossible("À la main, sur papier", { ville: "", date: "" }), true);
 });
 
 test("chaque question du modèle accepte la réponse proposée", () => {

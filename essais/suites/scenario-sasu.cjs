@@ -86,6 +86,15 @@ let courante;
     throw new Error("Parcours sans fin");
   };
 
+  /** Un PDF du texte, avec la marque que laisse une signature électronique. */
+  const navigateurPdf = async (texte) => {
+    const p = await (await b.newContext()).newPage();
+    await p.setContent(texte.split("\n").filter(Boolean).map((l) => `<p>${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`).join(""));
+    const pdf = await p.pdf({ format: "A4", margin: { top: "2cm", bottom: "2cm", left: "2cm", right: "2cm" } });
+    await p.context().close();
+    return Buffer.concat([pdf, Buffer.from("\n% /ByteRange [0 0 0 0]\n")]);
+  };
+
   // 1. Cabinet
   const cab = await page("cabinet", tel);
   await login(cab, "test.cabinet.epsilon", "/cabinet");
@@ -651,12 +660,25 @@ let courante;
   fs.writeFileSync(`${DIR}/statuts-a-signer-${M}.docx`, await signer.body());
   ok("définitif : le projet provisoire n'est plus donné", (await eq.context().request.get(BASE + adresseWord)).status() === 409);
   ok("définitif : fermé au cabinet", !/wordprocessingml/.test((await cab.context().request.get(BASE + adresseWord)).headers()["content-type"]));
+  // L'envoi se fait chez le prestataire ; Légalgo note, et n'annonce rien de plus.
+  const signature = eq.getByRole("region", { name: "Signature", exact: true });
+  ok("signature : dit clairement que rien ne part tout seul", (await signature.innerText()).includes("aucun prestataire n'est encore relié"), await signature.innerText());
+  await eq.getByLabel("Où faites-vous signer ?").selectOption("Yousign");
+  await vue(eq, "equipe signature a envoyer");
+  await eq.getByRole("button", { name: "Je les ai envoyés" }).click();
+  await eq.getByRole("heading", { name: "Les statuts sont à la signature" }).waitFor();
+  ok("signature : en attente, chez qui et depuis quand", /Yousign, envoi noté le \d\d\/\d\d\/\d{4}/.test(await signature.innerText()), await signature.innerText());
+  await vue(eq, "equipe signature en attente");
   // Une information change après la validation : le texte redevient provisoire de lui-même.
   await eq.getByText("Informations utilisées").click();
   await eq.getByRole("button", { name: /Modifier : Durée du mandat/ }).click();
   await eq.locator("#case-mandat_president").fill("4");
   await eq.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await eq.getByText("Le dossier a changé depuis la validation").waitFor();
+  ok("signature : l'envoi périmé est signalé", (await T(eq)).includes("Le texte a changé depuis l'envoi à la signature"));
+  await vue(eq, "equipe signature a renvoyer");
+  await eq.getByRole("button", { name: "C'est annulé" }).click();
+  await eq.getByText("Le texte a changé depuis l'envoi à la signature").waitFor({ state: "detached" });
   ok("définitif : perdu dès que le texte change", (await eq.getByRole("region", { name: "Projet de statuts" }).innerText()).includes("PROJET DE STATUTS"));
   await eq.getByLabel("L'expert-comptable a relu et validé ce texte").check();
   await definitif.click();
@@ -721,6 +743,25 @@ let courante;
   await eq.goto(D);
   t = await T(eq);
   ok("date : la question ne revient plus", !/naissance|contredisent/i.test(t), t);
+
+  // Du texte validé jusqu'aux statuts signés.
+  await eq.goto(D + "/statuts");
+  await eq.getByLabel("L'expert-comptable a relu et validé ce texte").check();
+  await definitif.click();
+  await eq.getByLabel("Où faites-vous signer ?").selectOption("Universign");
+  await eq.getByRole("button", { name: "Je les ai envoyés" }).click();
+  await eq.getByRole("heading", { name: "Les statuts sont à la signature" }).waitFor();
+  // Le fichier rendu par un prestataire : un PDF qui porte une signature électronique.
+  const pdf = await navigateurPdf(await feuille());
+  await eq.goto(D + "/documents");
+  await eq.locator("main input[type=file]").first().setInputFiles({ name: "statuts-signes.pdf", mimeType: "application/pdf", buffer: pdf });
+  await eq.locator("main").getByRole("link", { name: /statuts-signes/ }).first().waitFor({ timeout: 90000 });
+  await eq.goto(D);
+  await lu(eq);
+  await eq.goto(D + "/statuts");
+  t = await T(eq);
+  ok("signature : terminée quand le fichier signé est accepté", t.includes("Les statuts sont signés"), t.slice(0, 900));
+  await vue(eq, "equipe signature faite");
   // 8. Sécurité du lien
   const intrus = await page("intrus", tel);
   await intrus.goto(lien.slice(0, -1) + (lien.endsWith("0") ? "1" : "0"));

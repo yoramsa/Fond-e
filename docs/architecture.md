@@ -40,6 +40,9 @@ ESLint refuse tout import qui franchirait ces frontières.
   dossier (`statuts_valides`) ; dès que le texte change, elle ne correspond plus et les statuts redeviennent provisoires.
 - Le cabinet peut valider lui-même (`/cabinet/dossiers/[id]/statuts`) : l'équipe crée une demande qui porte l'information
   `statuts_valides`, et la base n'accepte sa réponse qu'à ce titre. Il répond par l'empreinte lue, ou « À corriger : … ».
+- Signature : aucun prestataire n'est relié. L'équipe note l'envoi (`signature_lieu`, `signature_envoi` = empreinte du texte envoyé) ;
+  un texte modifié ensuite est à renvoyer. « Signés » ne vient que d'un fichier signé, déposé et accepté. En attente, le dossier passe
+  chez le client (`suivreSignature`). Une signature électronique exige la ville et la date.
 - Comparer deux sources : garder une valeur corrige toutes les autres sources du même fait (`planifierCorrection`), pour ne jamais
   reposer la question : pièce en double, réponse reprise dans les statuts. Une réponse se remplace, une lecture se corrige (le fichier
   reste intact), un projet de Légalgo s'écarte et se refait. Une différence déjà acceptée le reste. Une valeur vraiment écrite se redemande.

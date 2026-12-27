@@ -1,3 +1,4 @@
+import { LIEUX_DE_SIGNATURE } from "./statuts/signature";
 import type { InformationDefinition } from "./informations";
 import type { ChampCle, PieceCode } from "./pieces";
 import { SOURCES, type RegleMeta } from "./regles/types";
@@ -524,6 +525,10 @@ const CREATION_SASU: FormaliteDefinition = {
     }),
     pourStatuts("signature_ville", "ville de signature", "Ville de signature", "texte"),
     pourStatuts("signature_date", "date de signature", "Date de signature", "date"),
+    pourStatuts("signature_lieu", "où ils sont signés", "Où faites-vous signer les statuts ?", "choix", { choix: LIEUX_DE_SIGNATURE }),
+    pourStatuts("signature_envoi", "envoi à la signature", "Texte envoyé à la signature", "texte", {
+      aide: "Empreinte du texte envoyé, notée par l'équipe. Si le texte change ensuite, il est à renvoyer.",
+    }),
   ],
 };
 

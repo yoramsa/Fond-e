@@ -1,0 +1,55 @@
+.signature {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0;
+  padding: 22px 24px 24px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--o2);
+}
+.signature h2 {
+  font-size: 23px;
+}
+.signature form {
+  display: grid;
+  gap: 16px;
+}
+.signature :global(.btn),
+.signature > :global(.lien) {
+  justify-self: start;
+}
+.etapes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+}
+.etapes li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--doux);
+}
+.etapes li[data-etat="faite"] {
+  color: #35692a;
+}
+.etapes li[data-etat="actuelle"] {
+  color: var(--texte);
+}
+.consigne {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 22px;
+  list-style: decimal;
+}
+.perime {
+  margin-bottom: 12px;
+}
+.perime button {
+  display: block;
+  margin-top: 6px;
+}

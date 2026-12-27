@@ -5,7 +5,7 @@ import type { DossierEvalue } from "@/lib/dossiers";
 import { compterDoutes, lienActif, suivreElements, type Action, type ElementSuivi } from "@/lib/engine/demandes";
 import { cibleChamp, type ComparaisonEvaluee, type ControleEvalue, type DocumentEvalue, type PieceEvaluee } from "@/lib/engine/evaluation";
 import { NE_SAIT_PAS } from "@/lib/engine/informations";
-import { validationStatuts } from "@/lib/engine/statuts/preparer";
+import { preparerStatuts, SIGNATURE_ATTENDUE, validationStatuts } from "@/lib/engine/statuts/preparer";
 import { champDefinition, type PieceCode } from "@/lib/engine/pieces";
 import { pluriel } from "@/lib/format";
 
@@ -276,6 +276,11 @@ export function prochainPas(charge: DossierEvalue): Pas {
       );
     }
     case "avancer": {
+      const autre = () =>
+        pas("pen-nib", suivi.libelle, "Tout ce qu'il fallait est là", "Ajoutez le document ici quand il est prêt.", {
+          href: vers("/documents"),
+          label: "Déposer le document",
+        });
       const validation = validationStatuts(dossier.informations);
       if (validation?.remarque && evaluation.attentes.some(({ code, statut }) => code === "statuts_signes" && statut !== "trouvee")) {
         return pas(
@@ -299,8 +304,16 @@ export function prochainPas(charge: DossierEvalue): Pas {
         );
       }
       if (suivi.etape === "Signatures" && evaluation.attentes.some(({ code, statut }) => code === "statuts_signes" && statut !== "trouvee")) {
+        const { etat } = preparerStatuts(dossier, evaluation).signature;
+        if (etat === "a_renvoyer") {
+          return pas("pen-nib", "Renvoyer les statuts à la signature", "Le texte a changé depuis l'envoi", "Annulez la signature en cours, puis envoyez le nouveau texte.", {
+            href: vers("/statuts"),
+            label: "Voir les statuts",
+          });
+        }
+        if (etat === "envoyee") return autre();
         return validation
-          ? pas("pen-nib", suivi.libelle, "Le texte est validé", "Téléchargez la version à signer, faites-la signer, puis déposez le fichier signé.", {
+          ? pas("pen-nib", suivi.libelle, "Le texte est validé", "Téléchargez la version à signer et envoyez-la chez le prestataire de signature, puis notez l'envoi.", {
               href: vers("/statuts"),
               label: "Faire signer les statuts",
             })
@@ -312,12 +325,15 @@ export function prochainPas(charge: DossierEvalue): Pas {
               { href: vers("/statuts"), label: "Préparer la version à signer" }
             );
       }
-      return pas("pen-nib", suivi.libelle, "Tout ce qu'il fallait est là", "Ajoutez le document ici quand il est prêt.", {
-        href: vers("/documents"),
-        label: "Déposer le document",
-      });
+      return autre();
     }
     case "attendre_client":
+      if (suivi.libelle === SIGNATURE_ATTENDUE) {
+        return pas("hourglass", "Attendre la signature des statuts", suivi.libelle, "Quand ils sont signés, déposez le fichier dans le dossier. Légalgo ne reçoit rien tout seul.", {
+          href: vers("/statuts"),
+          label: "Suivre la signature",
+        });
+      }
       return pas("hourglass", "Le client doit répondre", suivi.libelle, "Rien à faire pour vous. Aucun e-mail ne part d'ici : relancez-le vous-même si besoin.", {
         href: vers("/demandes"),
         label: "Relancer le client",

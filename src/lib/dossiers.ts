@@ -11,6 +11,7 @@ import {
   type Verification,
 } from "@/lib/engine/evaluation";
 import type { Information } from "@/lib/engine/informations";
+import { suivreSignature } from "@/lib/engine/statuts/preparer";
 import { MOTEUR } from "@/lib/engine/regles";
 
 /** Tout ce que le moteur doit connaître d'un dossier pour l'évaluer et dire quoi faire ensuite. */
@@ -48,7 +49,7 @@ export function evaluer(ligne: LigneDossier): { evaluation: EvaluationDossier; s
       analyse: Array.isArray(analyse) ? (analyse[0] ?? null) : analyse,
     }));
   const evaluation = evaluerDossier(ligne, documents, ligne.verifications, MOTEUR);
-  return { evaluation, suivi: suivre(ligne, evaluation) };
+  return { evaluation, suivi: suivreSignature(ligne, evaluation, suivre(ligne, evaluation)) };
 }
 
 export type DossierCharge = LigneDossier & {
