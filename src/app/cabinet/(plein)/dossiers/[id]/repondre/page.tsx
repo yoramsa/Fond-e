@@ -6,6 +6,7 @@ import { nomDossier } from "@/lib/adresses";
 import { requireCabinetMember } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
 import { afficherElements, etapeActuelle, suivreElements } from "@/lib/engine/demandes";
+import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { ReponsesCabinet } from "./reponses";
 
 export const metadata: Metadata = { title: "Répondre à Légalgo" };
@@ -30,7 +31,7 @@ export default async function RepondrePage({ params }: { params: Promise<{ id: s
       .sort((a, b) => b.created_at.localeCompare(a.created_at))[0]?.message ?? null;
   return (
     <>
-      <SuiviLecture actif={lecture} />
+      <SuiviLecture documentIds={documentsEnLecture(evaluation)} />
       <ReponsesCabinet
         cabinetId={cabinetId}
         dossierId={id}

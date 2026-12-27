@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { FileATraiter, type LigneATraiter } from "@/components/equipe/file";
 import { SuiviLecture } from "@/components/dossier/suivi-lecture";
 import { Filtres } from "@/components/espace/filtres";
@@ -11,6 +11,7 @@ import { requireEquipe } from "@/lib/auth/guards";
 import { chargerDossiers } from "@/lib/dossiers";
 import { ACTIONS, type Action } from "@/lib/engine/demandes";
 import { isUuid } from "@/lib/engine/documents";
+import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { anciennete, pluriel } from "@/lib/format";
 import { BLOQUANTES, prochainPas, travailFait } from "@/lib/points";
 import { compterFile, lireFile, PAR_PAGE, suiviAJour } from "@/lib/suivi";
@@ -43,7 +44,7 @@ export default async function ATraiterPage({ searchParams }: { searchParams: Pro
     source.filter((c) => c.attendu === "equipe" && garder(c.action)).reduce((somme, { nombre }) => somme + nombre, 0);
   const aTraiter = compter(comptes);
   const arretes = compter(comptes, (a) => BLOQUANTES.includes(a));
-  const enLecture = lignes.some(({ attendu }) => attendu === "legalgo");
+  const enLecture = [...charges.values()].flatMap(({ evaluation }) => documentsEnLecture(evaluation));
 
   const presentees: LigneATraiter[] = lignes.flatMap((ligne) => {
     const charge = charges.get(ligne.id);
@@ -68,7 +69,7 @@ export default async function ATraiterPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <SuiviLecture actif={enLecture} />
+      <SuiviLecture documentIds={enLecture} />
       <FileATraiter key={`${q}|${parametres.a}|${parametres.action}|${parametres.cabinet}|${bloques}|${page}`} lignes={presentees}>
         <div className={liste.tete}>
           <h1>{q ? pluriel(total, "dossier trouvé", "dossiers trouvés") : aTraiter === 0 ? "Rien à traiter" : pluriel(aTraiter, "dossier à traiter", "dossiers à traiter")}</h1>

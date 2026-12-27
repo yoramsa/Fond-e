@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { useRouter } from "next/navigation";
 import type { ResultatReponses } from "@/components/dossier/actions";
 import { useUploads, type Depot, type UploadItem } from "@/components/upload/use-uploads";

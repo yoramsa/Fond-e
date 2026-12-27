@@ -54,6 +54,16 @@ ESLint refuse tout import qui franchirait ces frontières.
 - `tests/actes.test.ts` vérifie que chaque document, une fois signé, est relu sans doute ni contradiction.
 - `tests/statuts.test.ts` vérifie que le moteur relit chaque projet sans doute ni contradiction.
 
+## Économiser le calcul du serveur
+
+Le temps de calcul Vercel est compté et partagé par tous les projets de l'équipe.
+
+- Liens internes : `@/components/ui/lien`, jamais `next/link` (refusé par ESLint). Une page n'est demandée qu'au clic. Mesuré en
+  local sur 27 pages : 31 appels au lieu de 147, deux fois moins de calcul.
+- Attendre une lecture : `SuiviLecture` interroge Supabase depuis le navigateur, avec les droits de la personne, et ne refait la page
+  que lorsqu'une lecture finit. Le client n'a pas de session : `SuiviPortail` refait sa page, de moins en moins souvent.
+- La lecture d'une photo ou d'un scan coûte 2 à 4 s de calcul, un PDF avec texte presque rien.
+
 ## Contrôles automatiques
 
 - `npm run build` compile puis pèse chaque fonction (`scripts/controler-poids.ts`). La compilation

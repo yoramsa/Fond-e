@@ -892,7 +892,7 @@ let courante;
   await cab.goto(BASE + "/cabinet");
   ok("cabinet : la création est annoncée à l'accueil", /La société .* est créée/.test(await T(cab)), await T(cab));
   await vue(cab, "cabinet accueil fin");
-  await cab.getByRole("region", { name: "Sociétés créées" }).getByRole("link", { name: "Voir les documents" }).first().click();
+  await cab.getByRole("region", { name: "Sociétés créées" }).locator(`a[href$="${id}"]`).filter({ hasText: "Voir les documents" }).click();
   await cab.waitForURL(suiviCab);
   for (const [bouton, attendu] of [["Télécharger le Kbis", "kbis.pdf"], ["Télécharger les statuts signés", "statuts-signes.pdf"]]) {
     const recu = await cab.request.get(BASE + (await cab.getByRole("link", { name: bouton }).getAttribute("href")));

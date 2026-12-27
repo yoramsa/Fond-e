@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { Icone } from "./icone";
 import { Logo } from "./logo";
 import type { NomIcone } from "./noms";

@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { Coche } from "@/components/ui/coche";
 import { Icone } from "@/components/ui/icone";
 import type { ElementAffiche } from "@/lib/engine/demandes";

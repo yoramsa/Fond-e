@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { titreCourt } from "@/components/demande/titres";
 import { Copier } from "@/components/equipe/copier";
 import { RAPPEL, RAPPEL_CABINET } from "@/components/equipe/messages";

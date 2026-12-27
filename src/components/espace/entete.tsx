@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/ui/logo";
 import styles from "./entete.module.css";

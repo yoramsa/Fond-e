@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { SuiviLecture } from "@/components/dossier/suivi-lecture";
 import { Filtres } from "@/components/espace/filtres";
 import liste from "@/components/espace/liste.module.css";
@@ -35,7 +35,7 @@ export default async function TraitementsPage({ searchParams }: { searchParams: 
 
   return (
     <div className={`${styles.page} ${styles.seule}`}>
-      <SuiviLecture actif={traitements.some(({ status, interrompue }) => status === "en_cours" && !interrompue)} />
+      <SuiviLecture documentIds={traitements.filter(({ status, interrompue }) => status === "en_cours" && !interrompue).map(({ document_id }) => document_id)} />
       <section className={styles.liste}>
         <h1>Lectures de documents</h1>
         <div className={styles.filtres}>

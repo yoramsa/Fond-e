@@ -33,7 +33,7 @@ export default async function DocumentPage({
 
   return (
     <>
-      <SuiviLecture actif={document.lecture === "en_cours"} />
+      <SuiviLecture documentIds={document.lecture === "en_cours" ? [docId] : []} />
       <ReprendreLectures documentIds={document.jamaisLu ? [docId] : []} />
       <Verification
         key={`${docId}|${document.analyse ? "lu" : "non"}|${question ? cleQuestion(question) : ""}`}

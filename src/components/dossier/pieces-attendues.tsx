@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { Icone } from "@/components/ui/icone";
 import { adresseDossier } from "@/lib/adresses";
 import { cibleCondition, type AttenteEvaluee, type EvaluationDossier, type StatutAttente } from "@/lib/engine/evaluation";

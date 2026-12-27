@@ -5,6 +5,7 @@ import { EnTeteDossier } from "@/components/equipe/en-tete";
 import { nomDossier } from "@/lib/adresses";
 import { requireEquipe } from "@/lib/auth/guards";
 import { lireDossier } from "@/lib/dossiers";
+import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { formaliteLabel } from "@/lib/engine/formalites";
 
 type Props = { children: React.ReactNode; params: Promise<{ id: string }> };
@@ -36,7 +37,7 @@ export default async function DossierLayout({ children, params }: Props) {
         responsable={dossier.responsable}
         membres={membres.data ?? []}
       />
-      <SuiviLecture actif={evaluation.state.code === "lecture_en_cours"} />
+      <SuiviLecture documentIds={documentsEnLecture(evaluation)} />
       <ReprendreLectures documentIds={evaluation.documents.filter(({ jamaisLu }) => jamaisLu).map((document) => document.id)} />
       {children}
     </>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { notFound } from "next/navigation";
 import { MessageFin } from "@/components/equipe/message-fin";
 import { Avatar } from "@/components/ui/avatar";

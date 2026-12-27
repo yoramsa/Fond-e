@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SuiviLecture } from "@/components/dossier/suivi-lecture";
+import { SuiviPortail } from "@/components/dossier/suivi-lecture";
 import { PageSimple } from "@/components/ui/page-simple";
 import { rangEtape } from "@/components/ui/etapes";
 import { evaluer } from "@/lib/dossiers";
@@ -54,7 +54,7 @@ export default async function PortailPage({ params }: { params: Promise<{ jeton:
   }
   return (
     <>
-      <SuiviLecture actif={lecture} />
+      <SuiviPortail actif={lecture} />
       <ParcoursClient
         jeton={jeton}
         prenom={dossier.client_full_name.trim().split(/\s+/)[0] ?? ""}

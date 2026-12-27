@@ -5,6 +5,7 @@ import { Deposer } from "@/components/equipe/deposer";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
 import { requireEquipe } from "@/lib/auth/guards";
 import { lireDossier } from "@/lib/dossiers";
+import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { formalite } from "@/lib/engine/formalites";
 import { estActe } from "@/lib/engine/statuts/actes";
 import { FICHES } from "@/lib/fiches-documents";
@@ -24,7 +25,7 @@ export default async function DeposerPage({ params }: { params: Promise<{ id: st
   const fiche = FICHES[code];
   return (
     <>
-      <SuiviLecture actif={evaluation.documents.some(({ lecture }) => lecture === "en_cours")} />
+      <SuiviLecture documentIds={documentsEnLecture(evaluation)} />
       <ReprendreLectures documentIds={evaluation.documents.filter(({ jamaisLu }) => jamaisLu).map((document) => document.id)} />
       <Deposer
         dossierId={id}

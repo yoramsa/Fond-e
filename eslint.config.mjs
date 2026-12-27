@@ -7,11 +7,12 @@ const config = [
   {
     // Frontière du moteur : l'importer ailleurs le recopierait dans une autre fonction.
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/lib/lecture/**", "src/app/api/lecture/**"],
+    ignores: ["src/lib/lecture/**", "src/app/api/lecture/**", "src/components/ui/lien.tsx"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
+          paths: [{ name: "next/link", message: "Utilisez @/components/ui/lien : il n'appelle pas le serveur d'avance." }],
           patterns: [
             {
               group: [

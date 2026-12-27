@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import fiche from "@/components/dossier/fiche.module.css";
 import { Filtres } from "@/components/espace/filtres";
 import { adresse, lirePage, Pagination } from "@/components/espace/pagination";

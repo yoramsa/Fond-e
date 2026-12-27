@@ -1,7 +1,7 @@
 "use client";
 
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { repondreAction } from "@/components/dossier/actions";

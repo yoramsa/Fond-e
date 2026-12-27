@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { notFound } from "next/navigation";
 import { Coherence } from "@/components/dossier/coherence";
 import { Documents } from "@/components/dossier/documents";

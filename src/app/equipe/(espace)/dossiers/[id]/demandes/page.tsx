@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import styles from "@/components/dossier/fiche.module.css";
 import { DemandesEnCours, type DemandeAffichee } from "@/components/equipe/demandes-en-cours";
 import { LienDuClient } from "@/components/equipe/lien-client";

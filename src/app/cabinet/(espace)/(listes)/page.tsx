@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { titreCourt } from "@/components/demande/titres";
 import { rangEtape } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";

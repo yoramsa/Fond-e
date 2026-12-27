@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { Icone } from "@/components/ui/icone";
 import styles from "./supervision.module.css";
 

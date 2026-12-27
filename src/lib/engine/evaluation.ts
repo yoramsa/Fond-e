@@ -561,6 +561,10 @@ export function evaluerDossier(
   };
 }
 
+/** Les documents dont on attend la fin de lecture. */
+export const documentsEnLecture = ({ documents }: Pick<EvaluationDossier, "documents">): string[] =>
+  documents.filter(({ lecture }) => lecture === "en_cours").map(({ id }) => id);
+
 /** Un contrôle a établi que la pièce ne convient pas : expirée, trop ancienne… */
 export function enEcart({ controles }: PieceEvaluee): boolean {
   return controles.some(({ statut, leve }) => statut === "ecart" && !leve);

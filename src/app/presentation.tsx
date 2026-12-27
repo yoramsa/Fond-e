@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { Icone } from "@/components/ui/icone";
 import { Logo } from "@/components/ui/logo";
 import { MiniRoute, Route } from "@/components/ui/route";

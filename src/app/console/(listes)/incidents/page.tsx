@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { Filtres } from "@/components/espace/filtres";
 import { adresse } from "@/components/espace/pagination";
 import { Chaine } from "@/components/supervision/chaine";

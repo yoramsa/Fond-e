@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { notFound } from "next/navigation";
 import fiche from "@/components/dossier/fiche.module.css";
 import { Icone } from "@/components/ui/icone";

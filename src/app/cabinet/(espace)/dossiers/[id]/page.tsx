@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { notFound } from "next/navigation";
 import { ReprendreLectures, SuiviLecture } from "@/components/dossier/suivi-lecture";
 import { titreCourt } from "@/components/demande/titres";
@@ -13,6 +13,7 @@ import { nomDossier } from "@/lib/adresses";
 import { requireCabinetMember } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
 import { etapeActuelle, suivreElements } from "@/lib/engine/demandes";
+import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { SIGNATURE_ATTENDUE } from "@/lib/engine/statuts/preparer";
 import { formaliteLabel } from "@/lib/engine/formalites";
 import { formatDate, insecable, jourRelatif, pluriel, prenomDe } from "@/lib/format";
@@ -74,7 +75,7 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
 
   return (
     <>
-      <SuiviLecture actif={lecture} />
+      <SuiviLecture documentIds={documentsEnLecture(evaluation)} />
       <ReprendreLectures documentIds={evaluation.documents.filter(({ jamaisLu }) => jamaisLu).map((d) => d.id)} />
       <section className={styles.tete}>
         <Link href="/cabinet/formalites" className={styles.retour}>

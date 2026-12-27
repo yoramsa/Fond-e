@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { Affecter } from "@/components/equipe/affecter";
 import { Inviter } from "@/components/equipe/inviter";
 import liste from "@/components/espace/liste.module.css";

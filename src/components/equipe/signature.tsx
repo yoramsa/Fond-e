@@ -1,7 +1,7 @@
 "use client";
 
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/lien";
 import { useState } from "react";
 import { Champ } from "@/components/demande/champ";
 import { renseignerAction } from "@/components/dossier/actions";
