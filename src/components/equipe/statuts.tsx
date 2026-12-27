@@ -8,11 +8,13 @@ import { Champ } from "@/components/demande/champ";
 import { renseignerAction, repondreAction, type DocumentActionResult } from "@/components/dossier/actions";
 import fiche from "@/components/dossier/fiche.module.css";
 import { useAction } from "@/components/dossier/use-action";
+import { Feuille } from "@/components/ui/feuille";
 import { Icone } from "@/components/ui/icone";
 import { depotMembre, useUploads } from "@/components/upload/use-uploads";
-import type { CaseStatuts, Paragraphe, ProjetStatuts } from "@/lib/engine/statuts/preparer";
+import type { CaseStatuts, ProjetStatuts } from "@/lib/engine/statuts/preparer";
 import { SANS_OBJET } from "@/lib/engine/informations";
-import { insecable, pluriel } from "@/lib/format";
+import { formatDate, insecable, pluriel } from "@/lib/format";
+import { demanderRelectureAction } from "./actions";
 import styles from "./statuts.module.css";
 
 type Props = {
@@ -22,6 +24,8 @@ type Props = {
   projet: ProjetStatuts;
   /** Des statuts déjà rangés dans le dossier. */
   existant: { id: string; nom: string } | null;
+  /** Le cabinet doit relire le texte et n'a pas encore répondu. */
+  chezCabinet: boolean;
 };
 
 const cleDe = ({ saisie }: CaseStatuts) => (saisie.genre === "information" ? saisie.code : saisie.cible);
@@ -162,40 +166,101 @@ function Connue({ dossierId, une }: { dossierId: string; une: CaseStatuts }) {
   );
 }
 
+/** Le cabinet relit et valide lui-même, dans son espace. */
+function DemanderRelecture({ dossierId, projet }: { dossierId: string; projet: ProjetStatuts }) {
+  const { run, pending, error } = useAction();
+  const [demande] = useState(() => crypto.randomUUID());
+  return (
+    <section className={styles.relecture}>
+      <h2>Faire valider par l&apos;expert-comptable</h2>
+      <p>Il relit ce texte dans son espace. S&apos;il l&apos;accepte, les statuts passent en définitif. Aucun e-mail ne part : prévenez-le.</p>
+      <button
+        type="button"
+        className="btn btn1"
+        disabled={pending}
+        aria-busy={pending}
+        onClick={() => void run(() => demanderRelectureAction(dossierId, demande, projet.aValider))}
+      >
+        Lui demander de valider
+        <Icone nom="arrow-right" />
+      </button>
+      {error ? <span className="erreur">{error}</span> : null}
+    </section>
+  );
+}
+
+function ChampsSignature({ ville, date, setVille, setDate }: Record<"ville" | "date", string> & Record<"setVille" | "setDate", (valeur: string) => void>) {
+  return (
+    <>
+      <div className={styles.question}>
+        <label className="etiquette" htmlFor="signature-ville">
+          Ville de signature
+        </label>
+        <Champ id="signature-ville" type="texte" valeur={ville} onChange={setVille} />
+      </div>
+      <div className={styles.question}>
+        <label className="etiquette" htmlFor="signature-date">
+          Date de signature
+        </label>
+        <Champ id="signature-date" type="date" valeur={date} onChange={setDate} decritPar="signature-aide" />
+        <p id="signature-aide">{insecable("Vous ne les connaissez pas encore ? Laissez vide : elles s'écriront à la main.")}</p>
+      </div>
+    </>
+  );
+}
+function useSignature({ signature }: ProjetStatuts) {
+  const [ville, setVille] = useState(signature.ville);
+  const [date, setDate] = useState(signature.date.split("/").reverse().join("-"));
+  return { champs: { ville, date, setVille, setDate }, reponses: { signature_ville: ville.trim() || SANS_OBJET, signature_date: date || SANS_OBJET } };
+}
+
+/** Version définitive : la ville et la date se complètent sans toucher au texte validé. */
+function VilleEtDate({ dossierId, projet }: { dossierId: string; projet: ProjetStatuts }) {
+  const { run, pending, error } = useAction();
+  const { champs, reponses } = useSignature(projet);
+  return (
+    <details className={fiche.groupe}>
+      <summary>
+        Ville et date de signature
+        <span>{projet.signature.ville || projet.signature.date ? "Remplies" : "À la main"}</span>
+        <Icone nom="caret-down" />
+      </summary>
+      <form
+        className={styles.formulaire}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(() => renseignerAction(dossierId, reponses));
+        }}
+      >
+        <ChampsSignature {...champs} />
+        {error ? <span className="erreur">{error}</span> : null}
+        <button type="submit" className="btn btn1 btnp" disabled={pending} aria-busy={pending}>
+          Enregistrer
+        </button>
+      </form>
+    </details>
+  );
+}
+
 /** Le passage en définitif : une personne confirme la validation de l'expert-comptable, la ville et la date restent facultatives. */
 function Valider({ dossierId, projet }: { dossierId: string; projet: ProjetStatuts }) {
   const { run, pending, error } = useAction();
-  const [ville, setVille] = useState(projet.signature.ville);
-  const [date, setDate] = useState(projet.signature.date.split("/").reverse().join("-"));
+  const { champs, reponses } = useSignature(projet);
   const [confirme, setConfirme] = useState(false);
   return (
     <form
       className={styles.formulaire}
       onSubmit={(event) => {
         event.preventDefault();
-        void run(() =>
-          renseignerAction(dossierId, { statuts_valides: projet.aValider, signature_ville: ville.trim() || SANS_OBJET, signature_date: date || SANS_OBJET })
-        ).then((ok) => {
+        void run(() => renseignerAction(dossierId, { statuts_valides: projet.aValider, ...reponses })).then((ok) => {
           if (ok) window.scrollTo(0, 0);
         });
       }}
     >
       <fieldset>
-        <legend className="serif">Passer en définitif</legend>
+        <legend className="serif">Il a déjà donné son accord ?</legend>
         <p className={styles.explication}>Les mentions « projet » et « provisoire » disparaissent. Le reste du texte ne change pas.</p>
-        <div className={styles.question}>
-          <label className="etiquette" htmlFor="signature-ville">
-            Ville de signature
-          </label>
-          <Champ id="signature-ville" type="texte" valeur={ville} onChange={setVille} />
-        </div>
-        <div className={styles.question}>
-          <label className="etiquette" htmlFor="signature-date">
-            Date de signature
-          </label>
-          <Champ id="signature-date" type="date" valeur={date} onChange={setDate} decritPar="signature-aide" />
-          <p id="signature-aide">{insecable("Vous ne les connaissez pas encore ? Laissez vide : elles s'écriront à la main.")}</p>
-        </div>
+        <ChampsSignature {...champs} />
         <label className={styles.confirmer}>
           <input type="checkbox" checked={confirme} onChange={(event) => setConfirme(event.target.checked)} />
           L&apos;expert-comptable a relu et validé ce texte
@@ -227,29 +292,8 @@ function RevenirAuProvisoire({ dossierId }: { dossierId: string }) {
   );
 }
 
-const BALISES = { titre: "h2", article: "h3", sous_titre: "h4" } as const;
-
-function Feuille({ paragraphes }: { paragraphes: readonly Paragraphe[] }) {
-  return paragraphes.map(({ genre, fragments }, i) => {
-    const Balise = genre in BALISES ? BALISES[genre as keyof typeof BALISES] : "p";
-    return (
-      <Balise key={i} className={styles[genre]}>
-        {fragments.map(({ texte, cas }, j) =>
-          cas ? (
-            <span key={j} className={styles[cas]}>
-              {texte}
-            </span>
-          ) : (
-            texte
-          )
-        )}
-      </Balise>
-    );
-  });
-}
-
 /** Légalgo remplit le modèle, une personne complète, relit, puis range le projet dans le dossier. */
-export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant }: Props) {
+export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant, chezCabinet }: Props) {
   const router = useRouter();
   const { items, sending, add, send } = useUploads();
   /** Le texte relu : une modification du dossier oblige à relire. */
@@ -258,7 +302,7 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant }: Pr
   const [error, setError] = useState<string | null>(null);
   const [fait, setFait] = useState(false);
   const base = `/equipe/dossiers/${dossierId}`;
-  const { cases, manquantes, blocages, paragraphes, empreinte, nomFichier, pret, version } = projet;
+  const { cases, manquantes, blocages, paragraphes, empreinte, nomFichier, pret, version, validation } = projet;
   const definitif = version === "definitif";
   const fichier = `${base}/statuts/fichier?${new URLSearchParams({ empreinte })}`;
   const occupe = prepare || sending;
@@ -324,7 +368,9 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant }: Pr
         {definitif ? (
           <p className={styles.definitif}>
             <Icone nom="seal-check" />
-            Version définitive, validée par l&apos;expert-comptable.
+            {validation?.par === "cabinet"
+              ? `Version définitive, validée par le cabinet le ${formatDate(validation.le)}.`
+              : "Version définitive, accord de l'expert-comptable confirmé par l'équipe."}
           </p>
         ) : (
           <p className={styles.provisoire}>
@@ -332,6 +378,14 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant }: Pr
             Modèle provisoire : un professionnel doit encore le valider.
           </p>
         )}
+        {validation?.remarque && !chezCabinet ? (
+          <p className={`avis ambre ${styles.blocage}`}>
+            <Icone nom="chat-centered-text" />
+            <span>
+              <b>Le cabinet demande une correction, le {formatDate(validation.le)} :</b> {validation.remarque}
+            </span>
+          </p>
+        ) : null}
         {version === "perimee" ? (
           <p className={`avis ambre ${styles.blocage}`}>
             <Icone nom="warning-circle" />
@@ -361,6 +415,12 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant }: Pr
               Téléchargez le fichier et faites-le signer, puis déposez la version signée dans les documents du dossier. Une correction faite dans Word
               n&apos;apparaît pas ici.
             </p>
+            <p className={styles.revenir}>
+              <Link href={`${base}/documents` as Route} className="lien">
+                Déposer les statuts signés
+              </Link>
+            </p>
+            <VilleEtDate dossierId={dossierId} projet={projet} />
             <RevenirAuProvisoire dossierId={dossierId} />
           </>
         ) : pret ? (
@@ -369,7 +429,19 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant }: Pr
             les documents du dossier.
           </p>
         ) : null}
-        {pret && !definitif && existant ? <Valider key={projet.aValider} dossierId={dossierId} projet={projet} /> : null}
+        {pret && !definitif && existant ? (
+          <>
+            {chezCabinet ? (
+              <p className={`avis ${styles.blocage}`} role="status">
+                <Icone nom="hourglass" />
+                Le cabinet doit relire ces statuts dans son espace. Aucun e-mail ne part : prévenez-le.
+              </p>
+            ) : (
+              <DemanderRelecture dossierId={dossierId} projet={projet} />
+            )}
+            <Valider key={projet.aValider} dossierId={dossierId} projet={projet} />
+          </>
+        ) : null}
         {pret && !definitif && !existant ? (
           <p className={styles.conseil}>Une fois le projet ajouté au dossier, vous pourrez le passer en définitif ici.</p>
         ) : null}
@@ -391,9 +463,7 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant }: Pr
       </main>
 
       <section className={styles.papier} aria-label={definitif ? "Statuts à signer" : "Projet de statuts"} tabIndex={0}>
-        <article>
-          <Feuille paragraphes={paragraphes} />
-        </article>
+        <Feuille paragraphes={paragraphes} />
       </section>
 
       {definitif ? (

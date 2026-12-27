@@ -5,6 +5,8 @@ import { requireEquipe, requirePlatformAdmin } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
 import { lienActif, proposerDemande, type Destinataire } from "@/lib/engine/demandes";
 import { isUuid } from "@/lib/engine/documents";
+import { formalite } from "@/lib/engine/formalites";
+import { preparerStatuts } from "@/lib/engine/statuts/preparer";
 
 /* Actions de l'équipe Légalgo et de l'administration. La base revérifie chaque droit. */
 
@@ -80,6 +82,25 @@ export async function creerDemandeAction(saisie: DemandeSaisie): Promise<Resulta
   if (lienActif(dossier)) return { success: true, cabinet, client: { lien: "inchange" } };
   const lien = await creerLienAction(dossier.id);
   return { success: true, cabinet, client: "jeton" in lien ? { lien: "nouveau", jeton: lien.jeton } : { lien: "echec" } };
+}
+
+/** Demande au cabinet de relire les statuts dans son espace. `empreinte` : le texte que l'équipe a sous les yeux. */
+export async function demanderRelectureAction(dossierId: string, demandeId: string, empreinte: string): Promise<DocumentActionResult> {
+  const { supabase } = await requireEquipe();
+  const charge = await chargerDossier(supabase, String(dossierId));
+  if (!charge || !isUuid(String(demandeId))) return { success: false, error: "Demande invalide." };
+  const projet = preparerStatuts(charge.dossier, charge.evaluation);
+  if (!projet.pret || projet.aValider !== empreinte) return { success: false, error: "Le dossier a changé entre-temps. Relisez les statuts." };
+  const regle = formalite(charge.dossier.formality_type)?.informations.find(({ code }) => code === "statuts_valides")?.id;
+  return enregistrer(
+    await supabase.rpc("creer_demande", {
+      p_id: demandeId,
+      p_dossier_id: dossierId,
+      p_destinataire: "cabinet",
+      p_message: "",
+      p_elements: [{ genre: "information", code: "statuts_valides", libelle: "Relire et valider les statuts", regle, provisoire: false }],
+    })
+  );
 }
 
 export async function annulerDemandeAction(id: string): Promise<DocumentActionResult> {

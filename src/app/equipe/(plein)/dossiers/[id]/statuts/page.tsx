@@ -4,7 +4,7 @@ import { StatutsPlein } from "@/components/equipe/statuts";
 import { nomDossier } from "@/lib/adresses";
 import { requireEquipe } from "@/lib/auth/guards";
 import { lireDossier } from "@/lib/dossiers";
-import { preparerStatuts } from "@/lib/engine/statuts/preparer";
+import { preparerStatuts, relectureDemandee } from "@/lib/engine/statuts/preparer";
 
 export const metadata: Metadata = { title: "Préparer les statuts" };
 
@@ -23,6 +23,7 @@ export default async function StatutsPage({ params }: { params: Promise<{ id: st
       nom={nomDossier(dossier)}
       projet={preparerStatuts(dossier, evaluation)}
       existant={existant ? { id: existant.id, nom: existant.nom } : null}
+      chezCabinet={relectureDemandee(dossier, evaluation)?.etat === "attendu"}
     />
   );
 }

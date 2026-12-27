@@ -81,7 +81,14 @@ export type ControleEvalue = {
 
 export type ComparaisonEvaluee = ControleEvalue & {
   /** `code` : l'information déclarée qui porte cette valeur, quand ce n'est pas un document. */
-  elements: { documentId: string | null; origine: string; valeur: string; code: string | null }[];
+  elements: {
+    documentId: string | null;
+    origine: string;
+    valeur: string;
+    code: string | null;
+    /** L'information lue dans le document, quand une seule porte cette valeur : elle peut être corrigée. */
+    champ: { piece: string; cle: ChampCle } | null;
+  }[];
 };
 
 export type PieceEvaluee = {
@@ -371,7 +378,7 @@ function comparer(
   documents: readonly DocumentEvalue[],
   reponses: Reponses
 ): ComparaisonEvaluee[] {
-  type Element = ValeurComparee & { documentId: string | null; origine: string; cle: string; code?: string };
+  type Element = ValeurComparee & { documentId: string | null; origine: string; cle: string; code?: string; champ?: { piece: string; cle: ChampCle } };
 
   return REGLES_COMPARAISON.flatMap((regle) => {
     const elements = regle.sources.flatMap((source): Element[] => {
@@ -398,7 +405,10 @@ function comparer(
             const valeur = valeurs.join(" ");
             if (forme(regle.type, valeur) === null) return [];
             return [
-              { piece, valeur, documentId: document.id, cle: `${document.id}/${evaluee.cle}`, origine: evaluee.label },
+              {
+                piece, valeur, documentId: document.id, cle: `${document.id}/${evaluee.cle}`, origine: evaluee.label,
+                champ: champs.length === 1 ? { piece: evaluee.cle, cle: champs[0]! } : undefined,
+              },
             ];
           })
       );
@@ -425,7 +435,7 @@ function comparer(
           cible,
           empreinte,
           leve: resultat.statut !== "conforme" && reponses.leve(null, cible, empreinte),
-          elements: [reference, autre].map(({ documentId, origine, valeur, code = null }) => ({ documentId, origine, valeur, code })),
+          elements: [reference, autre].map(({ documentId, origine, valeur, code = null, champ = null }) => ({ documentId, origine, valeur, code, champ })),
         },
       ];
     });

@@ -156,6 +156,7 @@ const rows = (p) => p.locator('[class*="docRow"]');
     ok("dossier d'un autre cabinet : 404", r.status() === 404 && !(await p.content()).includes("Camille Durantin"));
     await shot("404");
     ok("identifiant invalide : 404", (await p.goto(BASE + "/cabinet/dossiers/abc")).status() === 404);
+    ok("statuts d'un autre cabinet : 404", (await p.goto(BASE + "/cabinet/dossiers/" + dossierAlpha + "/statuts")).status() === 404);
     await p.goto(BASE + "/console");
     ok("console interdite", p.url().endsWith("/cabinet"));
     await p.goto(BASE + "/console/dossiers/" + url.split("/").pop());

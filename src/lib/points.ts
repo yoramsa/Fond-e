@@ -4,7 +4,8 @@ import { adresseDossier } from "@/lib/adresses";
 import type { DossierEvalue } from "@/lib/dossiers";
 import { compterDoutes, lienActif, suivreElements, type Action, type ElementSuivi } from "@/lib/engine/demandes";
 import { cibleChamp, type ComparaisonEvaluee, type ControleEvalue, type DocumentEvalue, type PieceEvaluee } from "@/lib/engine/evaluation";
-import { estUtilisable, NE_SAIT_PAS } from "@/lib/engine/informations";
+import { NE_SAIT_PAS } from "@/lib/engine/informations";
+import { validationStatuts } from "@/lib/engine/statuts/preparer";
 import { champDefinition, type PieceCode } from "@/lib/engine/pieces";
 import { REGLES_COMPARAISON } from "@/lib/engine/regles/comparaisons";
 import { pluriel } from "@/lib/format";
@@ -69,6 +70,12 @@ const AUTRE_TYPE = {
 } as const;
 export const motsDuChamp = (champ: Champ) => PAR_TYPE[champDefinition(champ.cle).type] ?? AUTRE_TYPE;
 
+/** Ces règles attendent la même valeur des deux côtés : l'une peut donc corriger l'autre. Une date « avant » ou « après » n'en fait pas partie. */
+const MEME_VALEUR: ReadonlySet<string> = new Set([
+  "CMP-SIEGE", "CMP-DENOMINATION", "CMP-CAPITAL", "CMP-ACTIONS", "CMP-PRESIDENT", "CMP-ASSOCIE", "CMP-NAISSANCE", "CMP-VERSEMENT",
+]);
+export const memeValeurAttendue = ({ regle }: ComparaisonEvaluee) => MEME_VALEUR.has(regle.id);
+
 type Mots = { action: string; constat: string; question: string; bouton: string; garder: string; reposer: string };
 const COMPARAISONS: Record<string, Partial<Mots>> = {
   "CMP-SIEGE": {
@@ -91,10 +98,11 @@ const COMPARAISONS: Record<string, Partial<Mots>> = {
     action: "Choisir le bon nombre d'actions", constat: "Deux nombres d'actions se contredisent", question: "Combien y a-t-il d'actions ?",
     garder: "Garder ce nombre", reposer: "Combien d'actions la société aura-t-elle ?",
   },
-  "CMP-PRESIDENT": { action: "Vérifier qui est le président", constat: "Deux noms de président se contredisent", question: "Est-ce la même personne ?", bouton: "Comparer les noms" },
-  "CMP-ASSOCIE": { action: "Vérifier qui est l'associé", constat: "Deux noms d'associé se contredisent", question: "Est-ce la même personne ?", bouton: "Comparer les noms" },
+  "CMP-PRESIDENT": { action: "Vérifier qui est le président", constat: "Deux noms de président se contredisent", question: "Quel est le bon nom du président ?", bouton: "Comparer les noms", garder: "Garder ce nom" },
+  "CMP-ASSOCIE": { action: "Vérifier qui est l'associé", constat: "Deux noms d'associé se contredisent", question: "Quel est le bon nom de l'associé ?", bouton: "Comparer les noms", garder: "Garder ce nom" },
   "CMP-CLIENT": { action: "Vérifier le nom du client", constat: "Le nom du client diffère", question: "Est-ce la même personne ?", bouton: "Comparer les noms" },
-  "CMP-NAISSANCE": { action: "Vérifier la date de naissance", constat: "Deux dates de naissance se contredisent", question: "Quelle est la bonne date de naissance ?", bouton: "Comparer les dates" },
+  "CMP-NAISSANCE": { action: "Vérifier la date de naissance", constat: "Deux dates de naissance se contredisent", question: "Quelle est la bonne date de naissance ?", bouton: "Comparer les dates", garder: "Garder cette date" },
+  "CMP-VERSEMENT": { question: "Quelle est la somme versée ?", bouton: "Comparer les montants", garder: "Garder ce montant" },
   "CMP-TITULAIRE": { action: "Vérifier le nom sur le justificatif", constat: "Le justificatif est au nom de quelqu'un d'autre", question: "Ce justificatif convient-il ?", bouton: "Comparer les noms" },
 };
 
@@ -104,16 +112,14 @@ export function motsDeComparaison({ regle, titre }: ComparaisonEvaluee): Mots {
     constat: "Deux informations ne concordent pas",
     question: `${titre} : que faut-il retenir ?`,
     bouton: "Comparer",
-    garder: "Garder cette réponse",
+    garder: "Garder cette valeur",
     reposer: "",
     ...COMPARAISONS[regle.id],
   };
 }
 
-/** Quand l'un des deux côtés est une réponse déclarée : l'information qui la porte, donc corrigeable. */
-export function reponseComparee({ regle, cible }: ComparaisonEvaluee): string | null {
-  // Deux réponses entre elles : aucune ne fait foi sur l'autre, chacune se corrige à part.
-  if (!cible.endsWith(":reponse") || cible.endsWith(":reponse:reponse")) return null;
+/** L'information déclarée du dossier qui porte la même valeur que ces documents. */
+export function informationComparee({ regle }: ComparaisonEvaluee): string | null {
   const source = REGLES_COMPARAISON.find(({ id }) => id === regle.id)?.sources.find(({ piece }) => piece === "reponse");
   return source && "code" in source ? source.code : null;
 }
@@ -282,7 +288,18 @@ export function prochainPas(charge: DossierEvalue): Pas {
         { constat: question ?? "Une question à trancher" }
       );
     }
-    case "avancer":
+    case "avancer": {
+      const validation = validationStatuts(dossier.informations);
+      if (validation?.remarque && evaluation.attentes.some(({ code, statut }) => code === "statuts_signes" && statut !== "trouvee")) {
+        return pas(
+          "chat-centered-text",
+          "Corriger les statuts",
+          "Le cabinet les a relus",
+          `Il demande : « ${validation.remarque.length > 160 ? `${validation.remarque.slice(0, 160)}…` : validation.remarque} »`,
+          { href: vers("/statuts"), label: "Voir les statuts" },
+          { constat: "Le cabinet demande une correction des statuts" }
+        );
+      }
       // La première étape est finie et aucun projet n'est là : c'est à Légalgo de le rédiger.
       if (evaluation.attentes.some(({ code, statut }) => code === "projet_statuts" && statut === "a_venir")) {
         return pas(
@@ -295,11 +312,10 @@ export function prochainPas(charge: DossierEvalue): Pas {
         );
       }
       if (suivi.etape === "Signatures" && evaluation.attentes.some(({ code, statut }) => code === "statuts_signes" && statut !== "trouvee")) {
-        const validation = dossier.informations.find(({ code }) => code === "statuts_valides");
-        return validation && estUtilisable(validation)
-          ? pas("pen-nib", suivi.libelle, "La version à signer est prête", "Faites-la signer, puis déposez ici le fichier signé.", {
-              href: vers("/documents"),
-              label: "Déposer les statuts signés",
+        return validation
+          ? pas("pen-nib", suivi.libelle, "Le texte est validé", "Téléchargez la version à signer, faites-la signer, puis déposez le fichier signé.", {
+              href: vers("/statuts"),
+              label: "Faire signer les statuts",
             })
           : pas(
               "pen-nib",
@@ -313,6 +329,7 @@ export function prochainPas(charge: DossierEvalue): Pas {
         href: vers("/documents"),
         label: "Déposer le document",
       });
+    }
     case "attendre_client":
       return pas("hourglass", "Le client doit répondre", suivi.libelle, "Rien à faire pour vous. Aucun e-mail ne part d'ici : relancez-le vous-même si besoin.", {
         href: vers("/demandes"),

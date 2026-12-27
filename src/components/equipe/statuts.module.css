@@ -34,6 +34,22 @@
   font-weight: 570;
   font-size: 15.5px;
 }
+.relecture {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin: 24px 0 8px;
+  padding: 22px 24px 24px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--o2);
+}
+.relecture h2 {
+  font-size: 23px;
+}
+.relecture p {
+  color: var(--doux);
+}
 .explication {
   clear: both;
   color: var(--doux);
@@ -113,67 +129,6 @@
   padding: 40px clamp(16px, 3vw, 44px);
   background: var(--creux);
 }
-.papier article {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 56px clamp(22px, 4.6vw, 64px) 70px;
-  background: var(--surface);
-  box-shadow: var(--o2);
-  font: 400 15.5px/1.62 var(--titre);
-}
-.papier article > * {
-  margin-bottom: 11px;
-}
-.papier article > .titre {
-  margin: 14px 0 18px;
-  font-size: 23px;
-  text-align: center;
-}
-.papier article > .centre {
-  text-align: center;
-}
-.papier article > .avertissement {
-  margin-bottom: 26px;
-  color: var(--ambre);
-  font: 500 14px/1.45 var(--courant);
-  text-align: center;
-}
-.papier article > .article {
-  margin: 30px 0 10px;
-  font: 640 15px/1.35 var(--courant);
-}
-.papier article > .sous_titre {
-  margin: 18px 0 8px;
-  font-weight: 640;
-}
-.papier article > .liste {
-  all: unset;
-  display: block;
-  position: relative;
-  margin-bottom: 6px;
-  padding-left: 20px;
-}
-.papier article > .liste::before {
-  content: "–";
-  position: absolute;
-  left: 2px;
-}
-.valeur {
-  background: var(--tendre);
-  border-radius: 4px;
-  padding: 0 3px;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-.manque {
-  background: var(--ambre-f);
-  color: var(--ambre);
-  border-radius: 4px;
-  padding: 0 5px;
-  font: 600 13.5px var(--courant);
-  white-space: nowrap;
-}
-
 .bas {
   position: sticky;
   bottom: 0;

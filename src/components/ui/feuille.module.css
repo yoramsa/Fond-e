@@ -1,0 +1,60 @@
+.feuille {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 56px clamp(22px, 4.6vw, 64px) 70px;
+  background: var(--surface);
+  box-shadow: var(--o2);
+  font: 400 15.5px/1.62 var(--titre);
+}
+.feuille > * {
+  margin-bottom: 11px;
+}
+.feuille > .titre {
+  margin: 14px 0 18px;
+  font-size: 23px;
+  text-align: center;
+}
+.feuille > .centre {
+  text-align: center;
+}
+.feuille > .avertissement {
+  margin-bottom: 26px;
+  color: var(--ambre);
+  font: 500 14px/1.45 var(--courant);
+  text-align: center;
+}
+.feuille > .article {
+  margin: 30px 0 10px;
+  font: 640 15px/1.35 var(--courant);
+}
+.feuille > .sous_titre {
+  margin: 18px 0 8px;
+  font-weight: 640;
+}
+.feuille > .liste {
+  all: unset;
+  display: block;
+  position: relative;
+  margin-bottom: 6px;
+  padding-left: 20px;
+}
+.feuille > .liste::before {
+  content: "–";
+  position: absolute;
+  left: 2px;
+}
+.valeur {
+  background: var(--tendre);
+  border-radius: 4px;
+  padding: 0 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.manque {
+  background: var(--ambre-f);
+  color: var(--ambre);
+  border-radius: 4px;
+  padding: 0 5px;
+  font: 600 13.5px var(--courant);
+  white-space: nowrap;
+}

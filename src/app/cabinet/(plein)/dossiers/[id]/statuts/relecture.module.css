@@ -1,0 +1,91 @@
+.page > main {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 26px 24px 50px;
+  animation: monter 0.4s var(--elan) both;
+}
+.retour {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  font-weight: 600;
+}
+.page h1 {
+  margin: 20px 0 14px;
+}
+.explication {
+  margin-bottom: 28px;
+  color: var(--doux);
+}
+.bas {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 16px 24px calc(16px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  box-shadow: 0 -1px 0 var(--trait);
+}
+.bas,
+.bas form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 26px;
+}
+.bas form {
+  width: min(772px, 100%);
+}
+.bas form > :first-child,
+.bas textarea,
+.bas > :global(.avis) {
+  flex-basis: 100%;
+}
+.bas > label {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  font-weight: 600;
+}
+.bas input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--foret);
+}
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 100dvh;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 40px 24px;
+  text-align: center;
+  animation: monter 0.4s var(--elan) both;
+}
+.message > svg {
+  width: 56px;
+  height: 56px;
+  color: #4c8a3a;
+}
+.message p {
+  margin-bottom: 10px;
+  color: var(--doux);
+}
+@media (max-width: 700px) {
+  .page > main {
+    padding: 8px 14px 30px;
+  }
+  .bas {
+    justify-content: space-between;
+    gap: 6px 14px;
+    padding: 10px 18px calc(12px + env(safe-area-inset-bottom));
+  }
+  .bas :global(.btn) {
+    width: 100%;
+  }
+}

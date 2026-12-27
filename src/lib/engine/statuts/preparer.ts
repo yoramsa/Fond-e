@@ -1,4 +1,4 @@
-import { compterDoutes, etapeActuelle, type DossierSuivi } from "../demandes";
+import { compterDoutes, etapeActuelle, suivreElements, type DossierSuivi, type ElementSuivi } from "../demandes";
 import { cibleCondition, type EvaluationDossier, type PieceEvaluee } from "../evaluation";
 import { APPORTS, CIVILITES, formalite, PRESIDENT, REMUNERATION } from "../formalites";
 import { estUtilisable, type Information, type InformationDefinition } from "../informations";
@@ -33,6 +33,9 @@ export type Paragraphe = {
   fragments: Fragment[];
 };
 
+/** Où en est la validation : l'empreinte du texte validé, ou la correction demandée par le cabinet. */
+type ValidationStatuts = { empreinte: string | null; remarque: string | null; par: "equipe" | "cabinet"; le: string } | null;
+
 export type ProjetStatuts = {
   cases: CaseStatuts[];
   manquantes: CaseStatuts[];
@@ -47,8 +50,23 @@ export type ProjetStatuts = {
   version: "provisoire" | "perimee" | "definitif";
   /** Empreinte du texte provisoire : c'est lui qu'on valide, la ville et la date viennent ensuite. */
   aValider: string;
+  validation: ValidationStatuts;
   signature: { ville: string; date: string };
 };
+
+const CORRECTION = "À corriger : ";
+export const demanderCorrection = (texte: string) => `${CORRECTION}${texte.trim()}`;
+
+export function validationStatuts(informations: readonly Information[]): ValidationStatuts {
+  const reponse = informations.find(({ code }) => code === "statuts_valides");
+  if (!reponse || !estUtilisable(reponse) || reponse.origine === "client") return null;
+  const remarque = reponse.valeur.startsWith(CORRECTION) ? reponse.valeur.slice(CORRECTION.length) : null;
+  return { empreinte: remarque === null ? reponse.valeur : null, remarque, par: reponse.origine, le: reponse.updated_at };
+}
+
+/** La relecture demandée au cabinet, tant que la demande existe. */
+export const relectureDemandee = (dossier: DossierSuivi, evaluation: EvaluationDossier): ElementSuivi | undefined =>
+  suivreElements(dossier, evaluation).find(({ code, destinataire }) => code === "statuts_valides" && destinataire === "cabinet");
 
 type Dossier = DossierSuivi & { client_full_name: string; informations: readonly Information[] };
 
@@ -287,9 +305,9 @@ export function preparerStatuts(dossier: Dossier, evaluation: EvaluationDossier)
   const aValider = sha(JSON.stringify([VERSION_MODELE, projet]));
 
   // La version à signer : le même texte, sans ses mentions provisoires.
-  const validation = dossier.informations.find(({ code }) => code === "statuts_valides");
-  const valide = validation?.origine === "equipe" && estUtilisable(validation) ? validation.valeur : null;
-  const version = !valide ? "provisoire" : valide === aValider && pret ? "definitif" : "perimee";
+  const validation = validationStatuts(dossier.informations);
+  const valide = validation?.empreinte ?? null;
+  const version: ProjetStatuts["version"] = !valide ? "provisoire" : valide === aValider && pret ? "definitif" : "perimee";
   const signature = { ville: repondue("signature_ville")?.valeur ?? "", date: repondue("signature_date")?.valeur ?? "" };
   const jour = enDate(signature.date);
   valeurs.signature_ville = signature.ville || A_LA_MAIN;
@@ -306,6 +324,7 @@ export function preparerStatuts(dossier: Dossier, evaluation: EvaluationDossier)
     pret,
     version,
     aValider,
+    validation,
     signature,
   };
 }

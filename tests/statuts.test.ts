@@ -8,7 +8,7 @@ import { APPORTS, formalite, PRESIDENT, REMUNERATION } from "../src/lib/engine/f
 import { lireReponse } from "../src/lib/engine/informations";
 import { enLettres, nombreEnLettres } from "../src/lib/engine/valeurs";
 import { normaliser, type TexteDocument } from "../src/lib/engine/texte";
-import { preparerStatuts, type ProjetStatuts } from "../src/lib/engine/statuts/preparer";
+import { demanderCorrection, preparerStatuts, validationStatuts, type ProjetStatuts } from "../src/lib/engine/statuts/preparer";
 import { prochainPas } from "../src/lib/points";
 import { enTexte } from "./outils";
 
@@ -202,7 +202,18 @@ test("capital déposé : l'équipe est menée vers la version à signer, puis ve
     return prochainPas(charge as unknown as Parameters<typeof prochainPas>[0]).lien?.label;
   };
   assert.equal(suite(complet), "Préparer la version à signer");
-  assert.equal(suite({ ...complet, statuts_valides: projet.aValider }), "Déposer les statuts signés");
+  assert.equal(suite({ ...complet, statuts_valides: projet.aValider }), "Faire signer les statuts");
+});
+
+test("la validation vient de l'équipe ou du cabinet, jamais du client", () => {
+  const reponse = (origine: "equipe" | "cabinet" | "client", valeur: string) => [{ code: "statuts_valides", valeur, origine, updated_at: "2027-01-20T10:00:00Z" }];
+  assert.equal(validationStatuts(reponse("client", "abc")), null);
+  assert.equal(validationStatuts(reponse("cabinet", "Sans objet")), null);
+  assert.deepEqual(validationStatuts(reponse("cabinet", "abc")), { empreinte: "abc", remarque: null, par: "cabinet", le: "2027-01-20T10:00:00Z" });
+  // Une correction demandée n'est jamais un accord.
+  const correction = validationStatuts(reponse("cabinet", demanderCorrection(" Le mandat. ")));
+  assert.equal(correction?.empreinte, null);
+  assert.equal(correction?.remarque, "Le mandat.");
 });
 
 test("chaque question du modèle accepte la réponse proposée", () => {

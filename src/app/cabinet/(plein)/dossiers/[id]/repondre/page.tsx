@@ -16,7 +16,11 @@ export default async function RepondrePage({ params }: { params: Promise<{ id: s
   const charge = await chargerDossier(supabase, id, cabinetId);
   if (!charge) notFound();
   const { dossier, evaluation } = charge;
-  const demandes = suivreElements(dossier, evaluation).filter(({ destinataire }) => destinataire === "cabinet");
+  const toutes = suivreElements(dossier, evaluation).filter(({ destinataire }) => destinataire === "cabinet");
+  // Les statuts se relisent en entier, sur leur page.
+  const demandes = toutes.filter(({ code }) => code !== "statuts_valides");
+  const reste = (liste: typeof toutes) => liste.some(({ etat }) => etat === "attendu");
+  if (reste(toutes) && !reste(demandes)) redirect(`/cabinet/dossiers/${id}/statuts`);
   if (demandes.length === 0) redirect(`/cabinet/dossiers/${id}`);
   const etape = etapeActuelle(dossier, evaluation);
   const lecture = evaluation.state.code === "lecture_en_cours";

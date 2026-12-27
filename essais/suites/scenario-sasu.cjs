@@ -296,6 +296,18 @@ let courante;
   ok("contradiction : adresse déclarée ≠ pièce", t.includes("Jaurès") && t.includes("Tilleuls") && t.includes("Les deux sont exactes"), t);
   await eq.waitForTimeout(1200);
   await vue(eq, "equipe comparaison");
+  const garder = (texte) => eq.locator("main section").filter({ hasText: texte }).getByRole("button", { name: "Garder cette adresse" });
+  await garder("Jaurès").click();
+  await eq.getByRole("region", { name: "Que corriger ?" }).waitFor();
+  t = await T(eq);
+  ok(
+    "contradiction : mal lu ou vraiment écrit, la différence est demandée",
+    t.includes("Légalgo a mal lu, corriger") && t.includes("Le redemander à Camille") && t.includes("vraiment écrit ainsi") && t.includes("Le fichier ne change pas"),
+    t,
+  );
+  await vue(eq, "equipe comparaison corriger");
+  await eq.getByRole("button", { name: "Revenir au choix" }).click();
+  ok("contradiction : rien n'est corrigé sans confirmation", (await garder("Tilleuls").count()) === 1);
   await eq.goto(D + "/informations");
   t = await T(eq);
   ok("« ne sait pas » remonte", t.includes("Incertain"), t);
@@ -376,12 +388,27 @@ let courante;
   ok("cabinet : plus rien à faire", /n'avez rien à faire/.test(await T(cab)) && !/À vous :/.test(await T(cab)), await T(cab));
 
   // 5. L'équipe tranche et redemande une fois
+  // Lecture corrigée depuis la comparaison, dans un sens puis dans l'autre : le fichier, lui, ne change pas.
+  const malLu = async (bonne) => {
+    await eq.goto(D);
+    await eq.locator("[aria-label=Maintenant] a.btn").click();
+    await eq.waitForURL(/comparaison/);
+    await garder(bonne).click();
+    await eq.getByRole("button", { name: "Légalgo a mal lu, corriger" }).click();
+    await eq.waitForURL((u) => !u.href.includes("cible=comparaison%3ACMP-SIEGE"));
+    await eq.goto(D);
+    t = await T(eq);
+    ok("mauvaise lecture remplacée par la bonne valeur : " + bonne, !/adresse du siège/i.test(await eq.locator("[aria-label=Maintenant]").innerText()), t);
+  };
+  await malLu("Jaurès");
   await eq.goto(D + "/informations");
   await eq.getByRole("button", { name: /Modifier : À quelle adresse/ }).click();
   const adr = eq.locator("#info-siege_adresse");
   await adr.fill("12 rue des Tilleuls, 69003 Lyon");
   await eq.getByRole("button", { name: "Enregistrer" }).click();
   await adr.waitFor({ state: "detached" });
+  await malLu("Tilleuls");
+  await eq.goto(D + "/informations");
   await eq.getByRole("button", { name: "C'est lu" }).click();
   await eq.getByRole("button", { name: "C'est lu" }).waitFor({ state: "detached" });
   await eq.getByRole("button", { name: /Modifier : Qu'apportez-vous/ }).click();
@@ -549,6 +576,47 @@ let courante;
   await vue(eq, "equipe apres statuts");
   await eq.goto(D + "/statuts");
   ok("statuts : ceux déjà rangés sont signalés", (await T(eq)).includes("Des statuts sont déjà dans le dossier"));
+  // La feuille est à côté de la zone principale.
+  const feuille = () => eq.locator("article").innerText();
+  // Le cabinet relit dans son espace : seulement quand l'équipe le lui demande.
+  await cab.goto(BASE + "/cabinet/dossiers/" + id + "/statuts");
+  ok("cabinet : pas de relecture tant qu'elle n'est pas demandée", !cab.url().endsWith("/statuts"), cab.url());
+  const demanderRelecture = async () => {
+    await eq.getByRole("button", { name: "Lui demander de valider" }).click();
+    await eq.getByText("Le cabinet doit relire ces statuts").waitFor();
+    await cab.goto(BASE + "/cabinet");
+    await cab.getByRole("link", { name: "Répondre maintenant" }).click();
+    await cab.getByRole("heading", { name: "Relisez les statuts" }).waitFor();
+  };
+  await demanderRelecture();
+  t = await T(cab);
+  ok("cabinet : lit le texte entier, sans aucun doute affiché", t.includes("ARTICLE 34") && !/Informations utilisées|contradiction|à compléter/i.test(t), t.slice(0, 800));
+  ok("cabinet : rien à valider sans avoir relu", await cab.getByRole("button", { name: "Valider les statuts" }).isDisabled());
+  await vue(cab, "cabinet statuts");
+  await cab.getByRole("button", { name: "Demander une correction" }).click();
+  await cab.getByLabel("Que faut-il corriger ?").fill("Le mandat doit durer cinq ans.");
+  await cab.getByRole("button", { name: "Envoyer à Légalgo" }).click();
+  await cab.getByRole("heading", { name: "Votre correction est envoyée" }).waitFor();
+  await eq.goto(D);
+  ok("correction du cabinet : en tête du dossier", (await eq.locator("[aria-label=Maintenant]").innerText()).includes("Le mandat doit durer cinq ans."), await T(eq));
+  await eq.goto(D + "/statuts");
+  ok("correction du cabinet : affichée avec les statuts, toujours provisoires", (await T(eq)).includes("Le cabinet demande une correction") && (await feuille()).includes("PROJET DE STATUTS"));
+  await vue(eq, "equipe statuts correction");
+  await demanderRelecture();
+  await cab.getByLabel("J'ai relu tout le texte").check();
+  await cab.getByRole("button", { name: "Valider les statuts" }).click();
+  await cab.getByRole("heading", { name: "Vous avez validé les statuts" }).waitFor();
+  await vue(cab, "cabinet statuts valides");
+  await eq.goto(D + "/statuts");
+  t = await T(eq);
+  ok("accord du cabinet : statuts définitifs", t.includes("Les statuts sont prêts à signer") && t.includes("validée par le cabinet le") && (await feuille()).includes("STATUTS CONSTITUTIFS") && !(await feuille()).includes("PROJET DE STATUTS"), t.slice(0, 900));
+  await eq.getByText("Ville et date de signature").click();
+  await eq.getByLabel("Ville de signature").fill("Annecy");
+  await eq.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await eq.getByText("à Annecy, le ……").or(eq.getByText("Annecy", { exact: true })).first().waitFor();
+  ok("ville ajoutée après l'accord : le texte reste validé", (await T(eq)).includes("Les statuts sont prêts à signer"));
+  await eq.getByRole("button", { name: "Revenir au projet provisoire" }).click();
+  await eq.getByRole("heading", { name: "Le projet de statuts est prêt, relisez-le" }).waitFor();
   const definitif = eq.getByRole("button", { name: "Passer en définitif" });
   ok("définitif : impossible sans la validation de l'expert-comptable", await definitif.isDisabled());
   await eq.getByLabel("Ville de signature").fill("Lyon");
@@ -577,6 +645,24 @@ let courante;
   await eq.getByRole("button", { name: "Revenir au projet provisoire" }).click();
   await eq.getByRole("heading", { name: "Le projet de statuts est prêt, relisez-le" }).waitFor();
   ok("définitif : retour au provisoire possible", (await definitif.count()) === 1);
+
+  // Un projet rédigé par Légalgo n'est pas mal lu : il est refait avec la bonne valeur, l'ancien est écarté.
+  await eq.goto(D + "/informations");
+  await eq.getByRole("button", { name: /Modifier : Quel montant souhaitez-vous/ }).click();
+  await eq.locator("#info-capital").fill("2000");
+  await eq.getByRole("button", { name: "Enregistrer" }).click();
+  await eq.locator("#info-capital").waitFor({ state: "detached" });
+  await eq.goto(D);
+  await eq.locator("[aria-label=Maintenant] a.btn").click();
+  await eq.waitForURL(/comparaison/);
+  await eq.locator("main section").filter({ hasText: /2.000/ }).getByRole("button", { name: "Garder ce montant" }).click();
+  t = await T(eq);
+  ok("projet de Légalgo : à refaire, jamais « mal lu »", t.includes("Les statuts sont à refaire") && !t.includes("mal lu"), t);
+  await eq.getByRole("button", { name: "Refaire les statuts" }).click();
+  await eq.getByRole("heading", { name: "Le projet de statuts est prêt, relisez-le" }).waitFor();
+  ok("projet refait avec la bonne valeur", /Au\scapital\sde\s2\s000\seuros/.test(await feuille()), (await feuille()).slice(0, 900));
+  await eq.goto(D + "/documents");
+  ok("ancien projet écarté, pas supprimé", (await T(eq)).includes("Écarté, il ne compte plus"), await T(eq));
   // 8. Sécurité du lien
   const intrus = await page("intrus", tel);
   await intrus.goto(lien.slice(0, -1) + (lien.endsWith("0") ? "1" : "0"));

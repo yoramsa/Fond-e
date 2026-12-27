@@ -1,13 +1,13 @@
 import type { Metadata, Route } from "next";
 import { notFound, redirect } from "next/navigation";
-import { ComparaisonPlein, type CoteAffiche } from "@/components/equipe/comparaison";
+import { ComparaisonPlein, type CoteAffiche, type Correction } from "@/components/equipe/comparaison";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
 import { requireEquipe } from "@/lib/auth/guards";
 import { lireDossier } from "@/lib/dossiers";
-import { cibleChamp } from "@/lib/engine/evaluation";
+import { cibleChamp, CIBLE_HORS_SUJET } from "@/lib/engine/evaluation";
 import { formalite } from "@/lib/engine/formalites";
 import { formatDate, prenomDe } from "@/lib/format";
-import { motsDeComparaison, pointsDuDossier, reponseComparee } from "@/lib/points";
+import { informationComparee, memeValeurAttendue, motsDeComparaison, pointsDuDossier } from "@/lib/points";
 
 export const metadata: Metadata = { title: "Comparer" };
 
@@ -30,12 +30,38 @@ export default async function ComparaisonPage({
   if (!comparaison) redirect(adresseDossier(id));
 
   const mots = motsDeComparaison(comparaison);
-  const code = reponseComparee(comparaison);
-  const reponse = code ? dossier.informations.find((information) => information.code === code) : undefined;
+  const declaree = informationComparee(comparaison);
+  const siConnue = dossier.informations.some((information) => information.code === declaree) ? declaree : null;
   const entreReponses = comparaison.elements.every((element) => element.code !== null);
+  const codeDeclare = entreReponses ? null : comparaison.elements.find((element) => element.code !== null)?.code;
+  const reponse = dossier.informations.find((information) => information.code === codeDeclare);
   const prenom = prenomDe(dossier.client_full_name);
 
-  const cotes = comparaison.elements.map((element): CoteAffiche => {
+  const aDemander = dossier.contact_autorise ? `à ${prenom}` : "au cabinet";
+  /** Ce qu'il faut corriger de ce côté quand l'autre est le bon. Rien si personne ne peut le faire sans deviner. */
+  const corrections = comparaison.elements.map((element): Correction | null => {
+    if (!memeValeurAttendue(comparaison)) return null;
+    if (element.code !== null) return { genre: "reponse", code: element.code };
+    const document = evaluation.documents.find((d) => d.id === element.documentId);
+    const piece = document?.pieces.find(({ cle }) => cle === element.champ?.piece);
+    if (!document || !piece || !element.champ) return null;
+    // Le texte vient de Légalgo : il n'a pas été mal lu, il est à refaire.
+    const deLegalgo =
+      piece.type === "statuts" &&
+      piece.champs.some(({ cle, valeur }) => cle === "projet" && valeur === "oui") &&
+      dossier.documents.find((d) => d.id === document.id)?.origine === "equipe";
+    if (deLegalgo) return { genre: "statuts", documentId: document.id, ecarter: CIBLE_HORS_SUJET, code: siConnue };
+    const question = `Pouvez-vous envoyer un autre document : ${piece.label.toLowerCase()} ? Celui que nous avons reçu indique « ${element.valeur.slice(0, 120)} ».`;
+    return {
+      genre: "lecture",
+      documentId: document.id,
+      cible: cibleChamp(element.champ.piece, element.champ.cle),
+      redemander: { href: adresseDossier(id, `/demande?${new URLSearchParams({ question })}`), label: `Le redemander ${aDemander}` },
+    };
+  });
+
+  const cotes = comparaison.elements.map((element, i): CoteAffiche => {
+    const correction = corrections[1 - i] ?? null;
     const document = evaluation.documents.find((d) => d.id === element.documentId);
     if (!document) {
       const declare = dossier.informations.find((information) => information.code === element.code);
@@ -46,7 +72,7 @@ export default async function ComparaisonPage({
         valeur: element.valeur,
         document: null,
         question: declare ? (formalite(dossier.formality_type)?.informations.find((i) => i.code === element.code)?.question ?? null) : null,
-        remplace: null,
+        correction,
       };
     }
     const trouve = document.pieces
@@ -63,7 +89,7 @@ export default async function ComparaisonPage({
         ouvrir: adresseDossier(id, `/documents/${document.id}${trouve ? `?${new URLSearchParams({ q: cibleChamp(trouve.piece, trouve.champ.cle) })}` : ""}`),
       },
       question: null,
-      remplace: code && reponse ? code : null,
+      correction,
     };
   });
 
@@ -94,7 +120,7 @@ export default async function ComparaisonPage({
       corriger={entreReponses ? adresseDossier(id, "/informations#informations") : null}
       demander={{
         href: adresseDossier(id, `/demande?${new URLSearchParams({ question: mots.reposer || mots.question })}`) as Route,
-        a: dossier.contact_autorise ? `à ${prenom}` : "au cabinet",
+        a: aDemander,
       }}
     />
   );
