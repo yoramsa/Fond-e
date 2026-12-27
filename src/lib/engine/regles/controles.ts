@@ -29,8 +29,8 @@ export type RegleControle = RegleMeta & {
 
 const CONFIANCE_PAGE_MIN = 75;
 export const CONFIANCE_VALEUR_MIN = 80;
-const MOIS_DOMICILE = 3;
-const PROLONGATION_CNI = { debut: "2014-01-01", fin: "2023-12-31", annees: 5 };
+export const MOIS_DOMICILE = 3;
+export const PROLONGATION_CNI = { debut: "2014-01-01", fin: "2023-12-31", annees: 5 };
 
 function dateFr(iso: string): string {
   return iso.split("-").reverse().join("/");

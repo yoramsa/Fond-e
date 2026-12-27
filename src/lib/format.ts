@@ -63,3 +63,6 @@ export const formatHeure = (iso: string, secondes = false): string =>
 export const pluriel = (n: number, un: string, plusieurs: string): string => `${n} ${n > 1 ? plusieurs : un}`;
 
 export const prenomDe = (nom: string): string => nom.trim().split(/\s+/)[0] ?? nom;
+
+/** « 732 829 320 ». */
+export const formatSiren = (siren: string): string => siren.replace(/\s/g, "").replace(/(\d{3})(?=\d)/g, "$1\u00a0");

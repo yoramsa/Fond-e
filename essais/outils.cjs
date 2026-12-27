@@ -15,6 +15,13 @@ function locale(nom) {
 const DIR = path.join(__dirname, "..", "test-results");
 fs.mkdirSync(DIR, { recursive: true });
 
+/** Un client semblable existe déjà : les suites emploient souvent le même nom pour des personnes différentes. */
+async function autrePersonne(p) {
+  const autre = p.getByRole("button", { name: "Non, c'est quelqu'un d'autre" });
+  await autre.or(p.locator("input[name=contact]").first()).first().waitFor();
+  if (await autre.isVisible()) await autre.click();
+}
+
 /** Le vrai parcours du cabinet : le client, le contact, les documents, puis « Confier à Légalgo ». */
 async function preparer(p, { nom, email = "client@exemple.fr", societe, contact, fichiers }) {
   await p.waitForSelector("#client_full_name");
@@ -22,6 +29,7 @@ async function preparer(p, { nom, email = "client@exemple.fr", societe, contact,
   await p.fill("#client_email", email);
   if (societe) await p.fill("#company_name", societe);
   await p.getByRole("button", { name: "Continuer" }).click();
+  await autrePersonne(p);
   await p.locator(`input[name=contact][value=${contact}]`).check();
   await p.getByRole("button", { name: "Continuer" }).click();
   await p.getByRole("heading", { name: "Déposez ce que vous avez déjà" }).waitFor();
@@ -36,6 +44,7 @@ async function sortir(p) {
 }
 
 module.exports = {
+  autrePersonne,
   preparer,
   sortir,
   BASE: locale("ESSAIS_APPLICATION"),

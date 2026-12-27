@@ -157,6 +157,8 @@ export async function nettoyer({ url, cle }, motDePasse) {
     sql("select md5(string_agg(md5(e::text), '' order by id)) from public.dossier_events e where event_type <> 'dossier_supprime'");
   const empreinte = journal();
   sql("delete from public.dossiers");
+  // Le répertoire des cabinets d'essai : fiches, liens, notes et échéances partent avec elles.
+  sql("delete from public.clients; delete from public.societes; delete from public.fiches_distinctes");
   if (journal() !== empreinte) throw new Error("Le journal d'audit a changé pendant le nettoyage.");
   const chemins = sql("select name from storage.objects where bucket_id = 'documents'").split("\n").filter(Boolean);
   if (chemins.length > 0) {
@@ -169,6 +171,8 @@ export async function nettoyer({ url, cle }, motDePasse) {
   const reste = sql(`select (select count(*) from public.dossiers) + (select count(*) from public.documents)
     + (select count(*) from public.demandes) + (select count(*) from public.informations)
     + (select count(*) from public.verifications) + (select count(*) from public.suivi_dossiers)
+    + (select count(*) from public.clients) + (select count(*) from public.societes) + (select count(*) from public.clients_societes)
+    + (select count(*) from public.notes_cabinet) + (select count(*) from public.echeances) + (select count(*) from public.fiches_distinctes)
     + (select count(*) from storage.objects)`);
   if (reste !== "0") throw new Error(`Nettoyage incomplet : ${reste} éléments restants.`);
   return { dossiers: avant, fichiers: chemins.length };

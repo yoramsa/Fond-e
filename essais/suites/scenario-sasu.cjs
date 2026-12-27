@@ -1,7 +1,7 @@
 // Scénario complet SASU : cabinet → équipe → client (sans compte) → équipe → cabinet → supervision.
 const { chromium, devices } = require("playwright");
 const fs = require("fs");
-const { BASE, pw, DIR, piece, mode: MODE, navigateur, dossierAlpha } = require("../outils.cjs");
+const { BASE, pw, DIR, piece, mode: MODE, navigateur, dossierAlpha, autrePersonne } = require("../outils.cjs");
 const F = piece,
   C = piece;
 const M = MODE || "ordinateur",
@@ -107,6 +107,7 @@ let courante;
   await cab.fill("#company_name", "Atelier Boréal");
   await vue(cab, "cabinet qui");
   await cab.getByRole("button", { name: "Continuer" }).click();
+  await autrePersonne(cab);
   await cab.waitForSelector("input[name=contact]");
   ok(
     "contact : question sans réponse par défaut, choix obligatoire",

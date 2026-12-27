@@ -46,14 +46,14 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Renouvelle la session et vérifie sa signature sur place, sans interroger le service d'identité.
+  // Ce n'est qu'un aiguillage : chaque page et chaque action revérifient la personne (`auth/guards.ts`).
+  const { data: session } = await supabase.auth.getClaims();
 
   const { pathname } = request.nextUrl;
   const isProtected = PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
-  if (isProtected && !user) {
+  if (isProtected && !session) {
     const url = request.nextUrl.clone();
     url.pathname = "/connexion";
     url.searchParams.set("next", pathname);

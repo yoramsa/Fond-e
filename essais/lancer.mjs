@@ -21,6 +21,10 @@ const VAGUES = [
     ["interface", "ordinateur"],
     ["interface", "iPhone"],
   ],
+  [
+    ["repertoire", "ordinateur"],
+    ["repertoire", "iPhone"],
+  ],
   [["securite"]],
   [["isolement"]],
   [["mot-de-passe", "iPhone"]],

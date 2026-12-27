@@ -1,5 +1,5 @@
 import { Attente } from "@/components/ui/attente";
-import styles from "./formalites/page.module.css";
+import styles from "@/components/cabinet/repertoire.module.css";
 
 export default function Chargement() {
   return (

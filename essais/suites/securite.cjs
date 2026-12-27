@@ -199,7 +199,7 @@ const T = [
   await p.getByRole("button", { name: "Confier à Légalgo" }).click();
   await p.waitForURL(/dossiers\/[0-9a-f-]{36}$/);
   await deplier();
-  await p.getByText("A-depot.natif.pdf").waitFor();
+  await p.getByRole("link", { name: /^A-depot.natif.pdf .*déposé/ }).waitFor();
   ok("demande perdue : document conservé", true);
   const ce = await b.newContext({ locale: "fr-FR" });
   const pe = await ce.newPage();
@@ -227,7 +227,7 @@ const T = [
   await p.getByRole("button", { name: "Confier à Légalgo" }).click();
   await p.waitForURL(/dossiers\/[0-9a-f-]{36}$/);
   await deplier();
-  await p.getByText("A-depot.natif.pdf").waitFor();
+  await p.getByRole("link", { name: /^A-depot.natif.pdf .*déposé/ }).waitFor();
   await p.waitForTimeout(1500);
   await p.unroute("**/api/lecture");
   let k = 0;
@@ -272,7 +272,7 @@ const T = [
   for (const x of ["/cabinet", "/cabinet/dossiers/nouveau", u]) await p.goto(x.startsWith("http") ? x : BASE + x);
   const [pop] = await Promise.all([
     ctx.waitForEvent("page"),
-    deplier().then(() => p.getByRole("link", { name: /^A-depot.natif.pdf/ }).click()),
+    deplier().then(() => p.getByRole("link", { name: /^A-depot.natif.pdf .*déposé/ }).click()),
   ]).catch(() => [null]);
   ok("ouverture du fichier dans un onglet", !!pop);
   const h = (await p.goto(BASE + "/cabinet")).headers();

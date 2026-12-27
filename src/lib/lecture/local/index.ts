@@ -5,6 +5,9 @@ import { lireDocx } from "./docx";
 import { avecOcr } from "./ocr";
 import { lirePdf } from "./pdf";
 
+/** À augmenter si la façon de lire un fichier change : les textes gardés avant sont alors relus. */
+export const LECTEUR = "local-1";
+
 type FormatFichier = "pdf" | "image" | "heic" | "docx" | "doc";
 
 /** Reconnaît le format au contenu du fichier, jamais à son extension. */

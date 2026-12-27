@@ -1,0 +1,210 @@
+/* Les listes du cabinet : formalités, clients, sociétés, documents. */
+.page {
+  width: min(1160px, 100% - 80px);
+  margin: 0 auto;
+  padding: 36px 0 60px;
+}
+.tete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+.barre {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.liste {
+  padding: 6px 30px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--o2);
+}
+.liste li + li {
+  border-top: 1px solid var(--trait);
+}
+.liste a:first-child {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) 150px minmax(0, 1.5fr) 92px 20px;
+  gap: 22px;
+  align-items: center;
+  min-height: 82px;
+}
+.fiches a:first-child {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1fr) 92px 20px;
+}
+.nom {
+  font-size: 18px;
+}
+.liste small {
+  display: block;
+  color: var(--doux);
+  font-size: 14.5px;
+}
+.etape small {
+  margin-top: 6px;
+  font-size: 14px;
+}
+.etat {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-weight: 600;
+}
+.etat small {
+  font-weight: 400;
+}
+.etat svg {
+  color: var(--mousse);
+}
+.vous .etat svg {
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--nuit);
+}
+.termine .etat {
+  color: var(--doux);
+}
+.date {
+  color: var(--doux);
+  font-size: 14.5px;
+  text-align: right;
+}
+.liste a > svg {
+  width: 18px;
+  height: 18px;
+  color: #6f8a7d;
+  transition: transform 0.2s var(--elan);
+}
+@media (hover: hover) {
+  .liste a:hover > svg {
+    transform: translateX(4px);
+  }
+}
+
+/* Une liste à l'intérieur d'une fiche : plus serrée, sans ombre. */
+.interne {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  border-top: 1px solid var(--trait);
+}
+.interne a:first-child {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 20px;
+  min-height: 74px;
+}
+
+/* Un document : son nom l'ouvre, le bouton l'enregistre. */
+.documents li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 14px;
+  align-items: center;
+}
+.documents a:first-child {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 0.8fr);
+}
+.interne.documents a:first-child {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.7fr);
+  min-height: 68px;
+}
+.documents .nom {
+  font-size: 16.5px;
+}
+.documents li > a:last-child {
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+.documents li > a:last-child svg {
+  width: 20px;
+  height: 20px;
+  color: var(--foret);
+}
+.badge {
+  font-weight: 600;
+  font-size: 15px;
+}
+.a_remplacer {
+  color: var(--ambre);
+}
+.lecture,
+.verification,
+.remplace,
+.ecarte {
+  color: var(--doux);
+  font-weight: 560;
+}
+@media (hover: hover) {
+  .documents li > a:last-child:hover {
+    background: var(--tendre);
+  }
+}
+
+@media (max-width: 1000px) {
+  .liste a:first-child,
+  .fiches a:first-child {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) 82px 20px;
+  }
+  .etape,
+  .large {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .page {
+    width: auto;
+    margin: 0 18px;
+    padding: 12px 0 40px;
+  }
+  .tete {
+    margin-bottom: 18px;
+  }
+  .tete > a {
+    width: 52px;
+    padding: 0;
+  }
+  .liste {
+    padding: 2px 18px;
+    border-radius: 18px;
+  }
+  .liste.interne {
+    padding: 0;
+    border-radius: 0;
+  }
+  .liste a:first-child,
+  .fiches a:first-child,
+  .interne a:first-child,
+  .documents a:first-child,
+  .interne.documents a:first-child {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    min-height: 0;
+    padding: 16px 0;
+  }
+  .documents a:first-child,
+  .interne.documents a:first-child {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .liste a:not(:last-child) > svg,
+  .liste a:only-child > svg {
+    display: none;
+  }
+  .etat,
+  .second {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    font-size: 15.5px;
+  }
+  .documents .second {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}

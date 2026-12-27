@@ -1,0 +1,69 @@
+import type { Metadata } from "next";
+import styles from "@/components/cabinet/repertoire.module.css";
+import { Filtres } from "@/components/espace/filtres";
+import { adresse, lirePage, Pagination } from "@/components/espace/pagination";
+import { Icone } from "@/components/ui/icone";
+import Link from "@/components/ui/lien";
+import { Vide } from "@/components/ui/vide";
+import { requireCabinetMember } from "@/lib/auth/guards";
+import { anciennete, pluriel } from "@/lib/format";
+import { lireClients } from "@/lib/repertoire";
+import { PAR_PAGE, rafraichirSuivi } from "@/lib/suivi";
+
+export const metadata: Metadata = { title: "Clients" };
+type Parametres = { q?: string; tri?: string; page?: string };
+
+export default async function ClientsPage({ searchParams }: { searchParams: Promise<Parametres> }) {
+  const personne = await requireCabinetMember();
+  const parametres = await searchParams;
+  const q = String(parametres.q ?? "").slice(0, 100);
+  const tri = parametres.tri === "activite" ? "activite" : undefined;
+  const page = lirePage(parametres.page);
+  await rafraichirSuivi(personne);
+  const { lignes, total } = await lireClients(personne, q, tri ?? "nom", page);
+  return (
+    <div className={styles.page}>
+      <div className={styles.tete}>
+        <h1>Vos clients</h1>
+        <Link href="/cabinet/clients/nouveau" className="btn btn2" aria-label="Ajouter un client">
+          <Icone nom="plus" />
+          <span className="ordi">Ajouter un client</span>
+        </Link>
+      </div>
+      {total === 0 && !q ? null : (
+        <div className={styles.barre}>
+          <Filtres valeur={q} placeholder="Nom, e-mail, téléphone" choix={[{ nom: "tri", label: "Nom, de A à Z", valeur: tri ?? "", options: [{ valeur: "activite", label: "Dernière activité" }] }]} />
+        </div>
+      )}
+      {lignes.length === 0 ? (
+        <Vide icone="users" titre={q ? "Aucun client trouvé" : "Votre répertoire se remplit tout seul"}>
+          <p>{q ? `Rien ne correspond à « ${q} ».` : "Chaque formalité confiée crée la fiche de son client. Vous pouvez aussi en ajouter une."}</p>
+        </Vide>
+      ) : (
+        <ul className={`${styles.liste} ${styles.fiches}`}>
+          {lignes.map(({ id, nature, nom, interlocuteur, email, telephone, societes, en_cours, terminees, activite }) => (
+            <li key={id}>
+              <Link href={`/cabinet/clients/${id}`}>
+                <span className={styles.nom}>
+                  <b>{nom}</b>
+                  <small className="coupe">{email ?? telephone ?? interlocuteur ?? (nature === "morale" ? "Personne morale" : "Coordonnées à compléter")}</small>
+                </span>
+                <span className={`coupe ${styles.large}`}>{societes ?? <span className="doux">Aucune société</span>}</span>
+                <span className={styles.second}>
+                  {en_cours > 0 ? <b>{pluriel(en_cours, "formalité en cours", "formalités en cours")}</b> : <span className="doux">Rien en cours</span>}
+                  {terminees > 0 ? <small>{pluriel(terminees, "terminée", "terminées")}</small> : null}
+                </span>
+                <span className={styles.date}>
+                  <span className="masque">Dernière activité : </span>
+                  {anciennete(activite)}
+                </span>
+                <Icone nom="caret-right" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Pagination page={page} total={total} parPage={PAR_PAGE} lien={(cible) => adresse("/cabinet/clients", { q, tri, page: cible > 1 ? String(cible) : undefined })} />
+    </div>
+  );
+}

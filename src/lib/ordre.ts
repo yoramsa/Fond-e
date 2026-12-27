@@ -8,6 +8,8 @@ import { createHmac } from "node:crypto";
 type Operation =
   | "reserver"
   | "terminer"
+  | "reprendre_texte"
+  | "garder_texte"
   | "suivi"
   | "portail_ouvrir"
   | "portail_visite"

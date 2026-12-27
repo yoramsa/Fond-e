@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Route as Adresse } from "next";
 import Link from "@/components/ui/lien";
 import { notFound } from "next/navigation";
 import { ReprendreLectures, SuiviLecture } from "@/components/dossier/suivi-lecture";
@@ -6,18 +6,21 @@ import { titreCourt } from "@/components/demande/titres";
 import { Avatar } from "@/components/ui/avatar";
 import { ETAPES, rangEtape } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";
-import type { NomIcone } from "@/components/ui/noms";
+import { Historique } from "@/components/cabinet/historique";
+import { Notes } from "@/components/cabinet/notes";
 import { Route } from "@/components/ui/route";
 import { DepotMembre } from "@/components/upload/upload-widget";
 import { nomDossier } from "@/lib/adresses";
 import { requireCabinetMember } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
+import { classerDocuments, ETATS_DOCUMENT } from "@/lib/engine/classement";
 import { etapeActuelle, suivreElements } from "@/lib/engine/demandes";
 import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { SIGNATURE_ATTENDUE } from "@/lib/engine/statuts/preparer";
 import { formaliteLabel } from "@/lib/engine/formalites";
-import { formatDate, insecable, jourRelatif, pluriel, prenomDe } from "@/lib/format";
+import { formatDate, insecable, pluriel } from "@/lib/format";
 import { livraison } from "@/lib/livraison";
+import { lireHistorique, lireNotes } from "@/lib/repertoire";
 import { situation } from "../../../situation";
 import { ContactClient } from "./contact";
 import styles from "./page.module.css";
@@ -25,15 +28,16 @@ import styles from "./page.module.css";
 export const metadata: Metadata = { title: "Suivi de la formalité" };
 
 const PAR = { cabinet: "par vous", equipe: "par Légalgo", client: "par votre client" } as const;
-const ICONE: Record<string, NomIcone> = { piece_identite: "identification-card", justificatif_domicile: "house-simple", justificatif_siege: "house-simple" };
 
 /**
  * Le cabinet suit et n'intervient que si on le lui demande. Les doutes et les
  * contradictions sont traités par l'équipe Légalgo et ne s'affichent pas ici.
  */
-export default async function SuiviPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function SuiviPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ avant?: string }> }) {
   const { id } = await params;
-  const { supabase, cabinetId } = await requireCabinetMember();
+  const { avant } = await searchParams;
+  const personne = await requireCabinetMember();
+  const { supabase, cabinetId } = personne;
   const charge = await chargerDossier(supabase, id, cabinetId);
   if (!charge) notFound();
   const { dossier, evaluation, suivi } = charge;
@@ -42,7 +46,7 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
     ? await supabase.from("equipe_legalgo").select("nom").eq("user_id", cabinet.interlocuteur).maybeSingle()
     : { data: null };
 
-  const { ton, label, titre, detail } = situation(suivi);
+  const { ton, label, titre, detail, motif } = situation(suivi);
   const remis = ton === "termine" ? livraison(evaluation) : null;
   const signature = suivi.libelle === SIGNATURE_ATTENDUE;
   const etape = etapeActuelle(dossier, evaluation);
@@ -59,19 +63,13 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
       .at(-1) ?? dossier.created_at;
   const formalite = formaliteLabel(dossier.formality_type);
 
-  // Seulement ce qui a eu lieu, à sa vraie date.
-  const recues = dossier.informations.filter(({ origine }) => origine === "client").map(({ updated_at }) => updated_at).sort().at(-1);
-  const faits: { icone: NomIcone; texte: string; date: string }[] = [
-    { icone: "folder" as const, texte: "Formalité confiée à Légalgo", date: dossier.created_at },
-    ...evaluation.documents
-      .filter(({ pieces, ecarte }) => pieces.length > 0 && !ecarte)
-      .map((document) => ({
-        icone: ICONE[document.pieces[0]!.type] ?? ("file-text" as const),
-        texte: `${document.pieces.map((piece) => piece.label).join(", ")} : document reçu et lu`,
-        date: dossier.documents.find((fichier) => fichier.id === document.id)!.created_at,
-      })),
-    ...(recues ? [{ icone: "chat-centered-text" as const, texte: `Réponses de ${prenomDe(client)} reçues`, date: recues }] : []),
-  ].sort((a, b) => a.date.localeCompare(b.date));
+  const cible = { genre: "dossier", id } as const;
+  const [historique, notes, { data: fiches }] = await Promise.all([
+    lireHistorique(personne, cible, avant),
+    lireNotes(personne, cible),
+    supabase.from("dossiers").select("client_id, societe:societes(id, denomination)").eq("id", id).maybeSingle<{ client_id: string | null; societe: { id: string; denomination: string } | null }>(),
+  ]);
+  const etats = classerDocuments(dossier.formality_type, evaluation);
 
   return (
     <>
@@ -137,7 +135,7 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
                   <p>Tout ce que Légalgo suit dans cette formalité est fait.</p>
                 ) : (
                   <p>
-                    Étape {rang} sur {ETAPES.length}, {etape.label.toLowerCase()}.
+                    Étape {rang} sur {ETAPES.length}, {etape.label.toLowerCase()}.{motif ? ` ${motif}.` : ""}
                   </p>
                 )}
               </div>
@@ -154,18 +152,7 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
               </ol>
             ) : null}
           </section>
-          <section>
-            <h2>Déjà fait</h2>
-            <ul className={styles.fait}>
-              {faits.map(({ icone, texte, date }, i) => (
-                <li key={i}>
-                  <Icone nom={icone} />
-                  <span>{texte}</span>
-                  <small>{jourRelatif(date)}</small>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <Historique {...historique} page={`/cabinet/dossiers/${id}` as Adresse} avance={Boolean(avant)} />
         </div>
 
         <aside className={styles.cote}>
@@ -194,7 +181,7 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
                         <b>{document.nom}</b>
                         <small>
                           {document.pieces.length > 0 ? `${document.pieces.map((p) => p.label).join(", ")}, ` : ""}
-                          déposé {PAR[fichier.origine]} le {formatDate(fichier.created_at)}
+                          déposé {PAR[fichier.origine]} le {formatDate(fichier.created_at)}. {ETATS_DOCUMENT[etats[document.id]!.etat]}
                         </small>
                       </a>
                       <a href={`/fichiers/${document.id}?telecharger`} aria-label={`Télécharger ${document.nom}`}>
@@ -214,12 +201,19 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
             </details>
           </section>
           <ContactClient dossierId={id} client={client} autorise={dossier.contact_autorise} />
+          <Notes cible={cible} notes={notes} />
           <section>
             <h3>Dossier</h3>
             <p className="doux">
               {dossier.ref}, confié le {formatDate(dossier.created_at)}
               <br />
-              {client}, {dossier.client_email}
+              {fiches?.client_id ? <Link href={`/cabinet/clients/${fiches.client_id}`} className="lien">{client}</Link> : client}, {dossier.client_email}
+              {fiches?.societe ? (
+                <>
+                  <br />
+                  <Link href={`/cabinet/societes/${fiches.societe.id}`} className="lien">{fiches.societe.denomination}</Link>
+                </>
+              ) : null}
             </p>
           </section>
         </aside>

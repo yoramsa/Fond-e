@@ -7,7 +7,9 @@ import { UploadZone } from "@/components/upload/upload-zone";
 import { depotMembre, useUploads, type UploadItem } from "@/components/upload/use-uploads";
 import choix from "@/components/ui/choix.module.css";
 import { Icone } from "@/components/ui/icone";
+import { chercherClientsAction, doublonsAction, type ClientTrouve } from "@/app/cabinet/actions";
 import { insecable, pluriel, prenomDe } from "@/lib/format";
+import type { DoublonClient, FicheClient } from "@/lib/repertoire";
 import { createDossierAction } from "./actions";
 import styles from "./form.module.css";
 
@@ -19,7 +21,16 @@ const CHAMPS = [
 type NomChamp = (typeof CHAMPS)[number]["nom"];
 
 /** Trois écrans, puis un seul envoi. Rien n'est créé avant « Confier à Légalgo ». */
-export function NouvelleFormalite({ cabinetId, formalites }: { cabinetId: string; formalites: { code: string; label: string }[] }) {
+export function NouvelleFormalite({
+  cabinetId,
+  formalites,
+  client,
+}: {
+  cabinetId: string;
+  formalites: { code: string; label: string }[];
+  /** Client dont la fiche a ouvert cette page. */
+  client: Pick<FicheClient, "id" | "nom" | "email"> | null;
+}) {
   const router = useRouter();
   const uploads = useUploads();
   /** Le même dossier si l'envoi est relancé : jamais de doublon. */
@@ -28,7 +39,13 @@ export function NouvelleFormalite({ cabinetId, formalites }: { cabinetId: string
   /** Sens du dernier déplacement ; aucun à l'arrivée sur la page. */
   const [sens, setSens] = useState<"avance" | "recule" | null>(null);
   const [formalite, setFormalite] = useState(formalites.length === 1 ? formalites[0]!.code : "");
-  const [valeurs, setValeurs] = useState<Record<NomChamp, string>>({ client_full_name: "", client_email: "", company_name: "" });
+  const [valeurs, setValeurs] = useState<Record<NomChamp, string>>({ client_full_name: client?.nom ?? "", client_email: client?.email ?? "", company_name: "" });
+  /** La fiche du client, quand il est déjà suivi. */
+  const [clientId, setClientId] = useState<string | null>(client?.id ?? null);
+  const [trouves, setTrouves] = useState<ClientTrouve[]>([]);
+  const [doublons, setDoublons] = useState<DoublonClient[]>([]);
+  const attente = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const recherche = useRef("");
   const [contact, setContact] = useState<"" | "oui" | "non">("");
   const [cree, setCree] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
@@ -45,6 +62,50 @@ export function NouvelleFormalite({ cabinetId, formalites }: { cabinetId: string
     setErreur(null);
     setSens(suivant < pas ? "recule" : "avance");
     setPas(suivant);
+  }
+
+  function saisir(nom: NomChamp, valeur: string) {
+    setValeurs((avant) => ({ ...avant, [nom]: valeur }));
+    setDoublons([]);
+    if (nom !== "client_full_name") return;
+    setClientId(null);
+    recherche.current = valeur;
+    clearTimeout(attente.current);
+    if (valeur.trim().length < 2) {
+      setTrouves([]);
+      return;
+    }
+    attente.current = setTimeout(() => {
+      void chercherClientsAction(valeur).then(
+        (liste) => {
+          if (recherche.current === valeur) setTrouves(liste);
+        },
+        () => setTrouves([])
+      );
+    }, 250);
+  }
+
+  function choisir({ id, nom, email }: ClientTrouve) {
+    recherche.current = nom;
+    clearTimeout(attente.current);
+    setTrouves([]);
+    setClientId(id);
+    setValeurs((avant) => ({ ...avant, client_full_name: nom, client_email: email ?? avant.client_email }));
+  }
+
+  /** Avant de continuer, une seule question s'il existe un client très semblable. Sans réponse du serveur, on avance : la fiche signalera le doublon. */
+  async function identifier() {
+    if (envoi) return;
+    recherche.current = "";
+    clearTimeout(attente.current);
+    setTrouves([]);
+    if (clientId) return aller(1);
+    setEnvoi(true);
+    const semblables = await doublonsAction(valeurs.client_full_name, valeurs.client_email).catch(() => []);
+    setEnvoi(false);
+    // Même nom et même e-mail : la base reprend elle-même cette fiche.
+    if (semblables.length === 0 || semblables.some(({ meme_nom, meme_email }) => meme_nom && meme_email)) aller(1);
+    else setDoublons(semblables);
   }
 
   async function deposer(item: UploadItem, dossierId: string) {
@@ -64,6 +125,7 @@ export function NouvelleFormalite({ cabinetId, formalites }: { cabinetId: string
         clientEmail: valeurs.client_email,
         companyName: valeurs.company_name,
         contact,
+        clientId,
       });
       if (!resultat.success) {
         setErreur(resultat.error);
@@ -122,6 +184,7 @@ export function NouvelleFormalite({ cabinetId, formalites }: { cabinetId: string
           onSubmit={(event) => {
             event.preventDefault();
             if (cree) router.push(`/cabinet/dossiers/${cree}`);
+            else if (pas === 0) void identifier();
             else if (pas < 2) aller(pas + 1);
             else void confier();
           }}
@@ -178,10 +241,60 @@ export function NouvelleFormalite({ cabinetId, formalites }: { cabinetId: string
                       maxLength={max}
                       autoComplete="off"
                       value={valeurs[nom]}
-                      onChange={(event) => setValeurs((avant) => ({ ...avant, [nom]: event.target.value }))}
+                      onChange={(event) => saisir(nom, event.target.value)}
                     />
+                    {nom === "client_full_name" && clientId ? <small className="doux">Client déjà dans votre répertoire</small> : null}
+                    {nom === "client_full_name" && trouves.length > 0 ? (
+                      <ul className={styles.trouves} aria-label="Clients de votre répertoire">
+                        {trouves.map((trouve) => (
+                          <li key={trouve.id}>
+                            <button type="button" onClick={() => choisir(trouve)}>
+                              <Icone nom="user" />
+                              <span>
+                                <b>{trouve.nom}</b>
+                                <small>{[trouve.email, trouve.societes].filter(Boolean).join(", ")}</small>
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </div>
                 ))}
+                {doublons.length > 0 ? (
+                  <div className={styles.question} role="group" aria-label="Est-ce la même personne ?">
+                    <h2>Est-ce la même personne ?</h2>
+                    {doublons.map(({ id, nom, email, societes }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          setClientId(id);
+                          setDoublons([]);
+                          aller(1);
+                        }}
+                      >
+                        <Icone nom="user" />
+                        <span>
+                          <b>Oui, c&apos;est {nom}</b>
+                          <small>{[email, societes].filter(Boolean).join(", ")}</small>
+                        </span>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDoublons([]);
+                        aller(1);
+                      }}
+                    >
+                      <Icone nom="user-plus" />
+                      <span>
+                        <b>Non, c&apos;est quelqu&apos;un d&apos;autre</b>
+                      </span>
+                    </button>
+                  </div>
+                ) : null}
               </div>
             </>
           ) : pas === 1 ? (
@@ -229,10 +342,12 @@ export function NouvelleFormalite({ cabinetId, formalites }: { cabinetId: string
           ) : null}
           <div className={styles.pied}>
             <span className="doux">{!cree && pas === 2 && uploads.items.length === 0 ? "Rien sous la main ? Confiez quand même." : ""}</span>
-            <button type="submit" className="btn btn1" disabled={envoi || (pas === 1 && contact === "")} aria-busy={envoi}>
-              {cree ? "Ouvrir le dossier" : pas < 2 ? "Continuer" : "Confier à Légalgo"}
-              <Icone nom="arrow-right" />
-            </button>
+            {doublons.length > 0 ? null : (
+              <button type="submit" className="btn btn1" disabled={envoi || (pas === 1 && contact === "")} aria-busy={envoi}>
+                {cree ? "Ouvrir le dossier" : pas < 2 ? "Continuer" : "Confier à Légalgo"}
+                <Icone nom="arrow-right" />
+              </button>
+            )}
           </div>
         </form>
       </main>

@@ -65,6 +65,8 @@ export type AttenteDefinition = RegleMeta & {
 type EtapeDefinition = { label: string; attentes: readonly string[] };
 
 export type FormaliteDefinition = {
+  /** Forme de la société que cette formalité crée. */
+  forme?: string;
   code: string;
   label: string;
   etapes: readonly EtapeDefinition[];
@@ -152,6 +154,7 @@ const personne = (code: string, qui: string): InformationDefinition[] => [
 const CREATION_SASU: FormaliteDefinition = {
   code: "creation_sasu",
   label: "Création de SASU",
+  forme: "SASU",
   etapes: [
     { label: "Ouverture et collecte", attentes: ["identite", "siege", "president_societe"] },
     { label: "Audit et rédaction", attentes: ["projet_statuts"] },

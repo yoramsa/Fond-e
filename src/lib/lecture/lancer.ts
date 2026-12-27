@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -16,7 +17,7 @@ import { signerOrdre } from "@/lib/ordre";
 import { portail } from "@/lib/portail";
 import { LectureError } from "./erreurs";
 import { lireParIa } from "./ia/lire";
-import { extraireTexte } from "./local";
+import { extraireTexte, LECTEUR } from "./local";
 
 /** `jeton` : lecture demandée par le client, pour un document qu'il vient de déposer. */
 export type Contexte =
@@ -122,14 +123,40 @@ function avecDelai<T>(travail: Promise<T>): Promise<T> {
   return Promise.race([travail, delai]).finally(() => clearTimeout(minuteur));
 }
 
-async function executer(
+/**
+ * Un texte déjà reconnu sur une image n'est pas reconnu une seconde fois : type corrigé, règles
+ * modifiées, même fichier déposé deux fois. Le garder est un confort : un échec ne gêne pas la lecture.
+ */
+async function lireTexte(
   { supabase, userId, jeton }: Contexte,
+  documentId: string,
+  contenu: Buffer
+): Promise<{ texte: TexteDocument; repris: boolean }> {
+  const cle = {
+    document_id: documentId,
+    jeton,
+    empreinte: createHash("sha256").update(contenu).digest("hex"),
+    lecteur: LECTEUR,
+  };
+  const { data } = await supabase.rpc("reprendre_texte", signerOrdre("reprendre_texte", userId, cle));
+  if (data) return { texte: data as TexteDocument, repris: true };
+  const texte = await extraireTexte(contenu);
+  if (texte.pages.some(({ methode, lignes }) => methode === "ocr" && lignes.length > 0)) {
+    const { error } = await supabase.rpc("garder_texte", signerOrdre("garder_texte", userId, { ...cle, texte }));
+    if (error) console.error("[lecture] texte non gardé", error.code);
+  }
+  return { texte, repris: false };
+}
+
+async function executer(
+  contexte: Contexte,
   document: Document,
   attempt: number,
   moteur: string,
   type: PieceCode | null,
   mode: Mode
 ): Promise<void> {
+  const { supabase, userId, jeton } = contexte;
   const debut = Date.now();
   let analyse: Analyse | null = null;
   let technique: Record<string, unknown> = {};
@@ -140,8 +167,13 @@ async function executer(
       (async () => {
         const { data: blob, error } = await supabase.storage.from("documents").download(document.storage_path);
         if (error || !blob) throw new Error(`Téléchargement : ${error?.message ?? "fichier vide"}`);
-        const texte = await extraireTexte(Buffer.from(await blob.arrayBuffer()));
-        if (mode === "ia") ({ analyse, technique } = await lireParIa(texte));
+        const { texte, repris } = await lireTexte(contexte, document.id, Buffer.from(await blob.arrayBuffer()));
+        if (repris) technique = { texte_repris: true };
+        if (mode === "ia") {
+          const reponse = await lireParIa(texte);
+          analyse = reponse.analyse;
+          technique = { ...technique, ...reponse.technique };
+        }
         else analyse = analyser(texte, moteur, type);
       })()
     );

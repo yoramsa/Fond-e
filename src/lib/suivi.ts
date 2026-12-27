@@ -2,12 +2,15 @@ import "server-only";
 import { cache } from "react";
 import { evaluer, EVALUATION_SELECT, type LigneDossier } from "@/lib/dossiers";
 import type { Action, Attendu } from "@/lib/engine/demandes";
+import { classerDocuments, identiteSociete } from "@/lib/engine/classement";
+import { aRevoirLe } from "@/lib/engine/revision";
 import { EMPREINTE_REGLES } from "@/lib/engine/regles";
 import { signerOrdre } from "@/lib/ordre";
+import { contient, motsDe } from "@/lib/recherche";
 import { requireEquipe, type Personne } from "@/lib/auth/guards";
 
 /** À augmenter si le calcul de la prochaine action change. */
-const VERSION = `${EMPREINTE_REGLES}.1`;
+const VERSION = `${EMPREINTE_REGLES}.2`;
 const LOT = 25;
 const LOTS_MAX = 12;
 
@@ -30,20 +33,22 @@ export type LigneFile = {
   etape: string;
   depuis: string;
   demandes_cabinet: number;
+  activite: string;
+  sans_reponse: boolean;
 };
 
 /**
- * Recalcule le résumé des seuls dossiers où quelque chose a changé, avant d'afficher une liste.
+ * Recalcule le résumé des seuls dossiers où un fait a changé, ou dont une date vient d'arriver, avant d'afficher une liste.
  * L'état affiché vient donc toujours du moteur et des faits, même avec des centaines de dossiers.
  * Rend le nombre de dossiers restant à recalculer au prochain affichage.
  */
 export async function rafraichirSuivi({ supabase, user }: Personne): Promise<number> {
-  const jour = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const aujourdhui = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const { data: perimes, count, error } = await supabase
     .from("suivi_dossiers")
     .select("dossier_id, revision", { count: "exact" })
     // Une lecture interrompue ne laisse aucune trace : on repasse aussi sur les lectures en cours.
-    .or(`perime.eq.true,version.neq.${VERSION},jour.neq.${jour},action.eq.lire`)
+    .or(`perime.eq.true,version.neq.${VERSION},jour.is.null,jour.lte.${aujourdhui},action.eq.lire`)
     .order("priorite")
     .limit(LOT * LOTS_MAX);
   if (error) throw new Error(`Lecture du suivi impossible : ${error.message}`);
@@ -57,14 +62,19 @@ export async function rafraichirSuivi({ supabase, user }: Personne): Promise<num
         .in("id", lot.map(({ dossier_id }) => dossier_id))
         .overrideTypes<(LigneDossier & { id: string })[], { merge: false }>();
       if (erreurLecture) throw new Error(`Lecture des dossiers impossible : ${erreurLecture.message}`);
-      const lignes = data.map((ligne) => ({
-        dossier_id: ligne.id,
-        // Lue avant les faits : si l'un d'eux change entre-temps, le résumé reste périmé.
-        revision: lot.find(({ dossier_id }) => dossier_id === ligne.id)!.revision,
-        version: VERSION,
-        jour,
-        ...evaluer(ligne).suivi,
-      }));
+      const lignes = data.map((ligne) => {
+        const { evaluation, suivi } = evaluer(ligne);
+        return {
+          dossier_id: ligne.id,
+          // Lue avant les faits : si l'un d'eux change entre-temps, le résumé reste périmé.
+          revision: lot.find(({ dossier_id }) => dossier_id === ligne.id)!.revision,
+          version: VERSION,
+          jour: aRevoirLe(ligne, evaluation, aujourdhui),
+          ...suivi,
+          identite: identiteSociete(ligne, evaluation),
+          pieces: classerDocuments(ligne.formality_type, evaluation),
+        };
+      });
       const { error: erreurEcriture } = await supabase.rpc("enregistrer_suivi", signerOrdre("suivi", user.id, { lignes }));
       if (erreurEcriture) throw new Error(`Enregistrement du suivi impossible : ${erreurEcriture.message}`);
     })
@@ -84,20 +94,37 @@ export type Filtres = {
   recherche?: string;
   /** Le cabinet a lui-même quelque chose à fournir, ou au contraire rien. */
   aVous?: boolean;
+  /** Le client ou le cabinet a la main depuis une semaine ou plus. */
+  sansReponse?: boolean;
+  etape?: string;
+  /** Une fiche du répertoire du cabinet. */
+  client?: string;
+  societe?: string;
   page: number;
 };
+
+/** Ordres d'affichage. Le premier critère d'abord. */
+const TRIS = {
+  priorite: [["priorite", true], ["depuis", true]],
+  cabinet: [["demandes_cabinet", false], ["created_at", false]],
+  activite: [["activite", false]],
+  anciennes: [["created_at", true]],
+  attente: [["depuis", true]],
+  nom: [["nom", true]],
+} as const satisfies Record<string, readonly (readonly [string, boolean])[]>;
+export type Tri = keyof typeof TRIS;
 
 /** Une page de la file. L'équipe voit tous les cabinets ; un cabinet, ses seuls dossiers. */
 export async function lireFile(
   { supabase }: Personne,
-  { attendu, action, cabinet, responsable, recherche, aVous, page }: Filtres,
-  tri: "priorite" | "cabinet"
+  { attendu, action, cabinet, responsable, recherche, aVous, sansReponse, etape, client, societe, page }: Filtres,
+  tri: Tri
 ): Promise<{ lignes: LigneFile[]; total: number }> {
   let requete = supabase
     .from("file_de_travail")
     .select(
       `id, cabinet_id, ref, formality_type, client_full_name, company_name, created_at, responsable, responsable_nom,
-       cabinet, attendu, priorite, action, libelle, nombre, etape, depuis, demandes_cabinet`,
+       cabinet, attendu, priorite, action, libelle, nombre, etape, depuis, demandes_cabinet, activite, sans_reponse`,
       { count: "exact" }
     );
   if (attendu) requete = requete.in("attendu", typeof attendu === "string" ? [attendu] : attendu);
@@ -105,14 +132,12 @@ export async function lireFile(
   if (aVous !== undefined) requete = aVous ? requete.gt("demandes_cabinet", 0) : requete.eq("demandes_cabinet", 0);
   if (cabinet) requete = requete.eq("cabinet_id", cabinet);
   if (responsable) requete = requete.eq("responsable", responsable);
-  // Chaque mot doit être présent, dans n'importe quel ordre.
-  for (const mot of (recherche ?? "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6)) {
-    requete = requete.ilike("recherche", `%${mot.replace(/[%_\\]/g, "\\$&")}%`);
-  }
-  requete =
-    tri === "priorite"
-      ? requete.order("priorite").order("depuis")
-      : requete.order("demandes_cabinet", { ascending: false }).order("created_at", { ascending: false });
+  if (sansReponse) requete = requete.eq("sans_reponse", true);
+  if (etape) requete = requete.eq("etape", etape);
+  if (client) requete = requete.eq("client_id", client);
+  if (societe) requete = requete.eq("societe_id", societe);
+  for (const mot of motsDe(recherche)) requete = requete.ilike("mots", contient(mot));
+  for (const [colonne, ascending] of TRIS[tri]) requete = requete.order(colonne, { ascending });
   const debut = (page - 1) * PAR_PAGE;
   const { data, count, error } = await requete
     .order("id")
@@ -134,4 +159,13 @@ export async function compterFile(
   });
   if (error) throw new Error(`Comptage de la file impossible : ${error.message}`);
   return data as Compte[];
+}
+
+export type CompteCabinet = Record<"toutes" | "vous" | "legalgo" | "client" | "termine" | "sans_reponse" | "echeances", number>;
+
+/** Tous les nombres d'un cabinet, en une lecture, avec les filtres de la liste. */
+export async function compterFormalites({ supabase }: Personne, { recherche, etape }: Pick<Filtres, "recherche" | "etape"> = {}): Promise<CompteCabinet> {
+  const { data, error } = await supabase.rpc("compter_formalites", { p_mots: motsDe(recherche), p_etape: etape ?? null }).single<CompteCabinet>();
+  if (error) throw new Error(`Comptage des formalités impossible : ${error.message}`);
+  return data;
 }

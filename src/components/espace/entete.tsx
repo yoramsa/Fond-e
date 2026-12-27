@@ -1,11 +1,19 @@
 "use client";
 
+import type { Route } from "next";
 import Link from "@/components/ui/lien";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/ui/logo";
 import styles from "./entete.module.css";
 
-/** En-tête de l'espace d'un cabinet : deux pages, son compte, et rien d'autre. */
+const PAGES: { href: Route; label: string; aussi?: string }[] = [
+  { href: "/cabinet/formalites", label: "Formalités", aussi: "/cabinet/dossiers" },
+  { href: "/cabinet/clients", label: "Clients" },
+  { href: "/cabinet/societes", label: "Sociétés" },
+  { href: "/cabinet/documents", label: "Documents" },
+];
+
+/** En-tête de l'espace d'un cabinet. Sur un téléphone, le logo mène à l'accueil et les pages passent dessous. */
 export function Entete({ compte, children }: { compte: React.ReactNode; children: React.ReactNode }) {
   const chemin = usePathname();
   return (
@@ -15,13 +23,14 @@ export function Entete({ compte, children }: { compte: React.ReactNode; children
           <Logo />
         </Link>
         <nav aria-label="Principal">
-          <Link href="/cabinet" aria-current={chemin === "/cabinet" ? "page" : undefined}>
+          <Link href="/cabinet" className="ordi" aria-current={chemin === "/cabinet" ? "page" : undefined}>
             Accueil
           </Link>
-          <Link href="/cabinet/formalites" aria-current={chemin === "/cabinet" ? undefined : "page"}>
-            <span className="ordi">Mes formalités</span>
-            <span className="tel">Formalités</span>
-          </Link>
+          {PAGES.map(({ href, label, aussi }) => (
+            <Link key={href} href={href} aria-current={chemin.startsWith(href) || (aussi && chemin.startsWith(aussi)) ? "page" : undefined}>
+              {label}
+            </Link>
+          ))}
         </nav>
         {compte}
       </header>

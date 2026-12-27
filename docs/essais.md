@@ -26,7 +26,7 @@ Les captures et les journaux d'exécution sont dans `test-results/`, hors du dé
 
 ## Nettoyage
 
-`essais/base.mjs` supprime dossiers et fichiers, puis vérifie qu'il n'en reste aucun et que le journal
+`essais/base.mjs` supprime dossiers, fichiers et fiches du répertoire, puis vérifie qu'il n'en reste aucun et que le journal
 d'audit n'a pas changé. C'est fait après un succès, un échec ou une interruption, et de nouveau au
 début du passage suivant, au cas où la machine se serait arrêtée brutalement.
 
@@ -40,6 +40,7 @@ début du passage suivant, au cas où la machine se serait arrêtée brutalement
 | `securite` | Route de lecture, droits, stockage, politique de contenu |
 | `isolement` | Cloisonnement entre cabinets, lectures simultanées |
 | `journal` | Journal impossible à fabriquer, modifier ou contourner |
+| `repertoire` | Clients, sociétés, doublons, notes, échéances, documents, historique, et ce qu'un autre ne voit pas |
 | `roles` | Ce que chaque rôle ne peut pas faire |
 | `mot-de-passe` | Lien de réinitialisation : une seule fois, limité dans le temps, pour un seul compte |
 

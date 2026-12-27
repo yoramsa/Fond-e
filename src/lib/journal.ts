@@ -57,6 +57,13 @@ export const OPERATIONS: Record<string, Mots> = {
   equipe_acces_retabli: { titre: "Accès rétabli pour un membre", icone: "user-plus", pourquoi: "L'administration compose l'équipe.", suite: "L'accès aux dossiers est rouvert aussitôt." },
   invitation_creee: { titre: "Invitation créée", icone: "envelope-simple", pourquoi: "Aucun compte ne s'ouvre sans invitation.", suite: "Le lien sert une fois, dans les 14 jours." },
   invitation_revoquee: { titre: "Invitation annulée", icone: "prohibit", pourquoi: "L'invitation n'avait plus lieu d'être.", suite: "Son lien ne fonctionne plus." },
+  client_cree: { titre: "Fiche client créée", icone: "user-plus", pourquoi: "Le cabinet tient son répertoire.", suite: "La fiche peut recevoir des formalités." },
+  client_modifie: { titre: "Fiche client modifiée", icone: "pencil-simple", pourquoi: "Le cabinet a corrigé ou complété une fiche.", suite: "Les dossiers déjà ouverts ne changent pas." },
+  clients_reunis: { titre: "Deux fiches client réunies", icone: "users", pourquoi: "Le cabinet a confirmé qu'il s'agissait du même client.", suite: "Formalités et notes sont sur la fiche gardée." },
+  societe_creee: { titre: "Fiche société créée", icone: "buildings", pourquoi: "Le cabinet tient son répertoire.", suite: "La fiche peut recevoir des formalités." },
+  societe_modifiee: { titre: "Fiche société modifiée", icone: "pencil-simple", pourquoi: "Le cabinet a corrigé ou complété une fiche.", suite: "Les dossiers déjà ouverts ne changent pas." },
+  societes_reunies: { titre: "Deux fiches société réunies", icone: "buildings", pourquoi: "Le cabinet a confirmé qu'il s'agissait de la même société.", suite: "Formalités et notes sont sur la fiche gardée." },
+  fiche_supprimee: { titre: "Fiche supprimée", icone: "trash", pourquoi: "Le cabinet a retiré une fiche sans formalité.", suite: "Seule cette trace demeure." },
   dossier_supprime: { titre: "Dossier supprimé", icone: "trash", pourquoi: "Le dossier a été retiré.", suite: "Seule cette trace demeure." },
 };
 

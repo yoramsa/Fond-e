@@ -25,6 +25,25 @@ puis lit après avoir répondu. Si la demande se perd, la fiche la refait à l'o
 
 ESLint refuse tout import qui franchirait ces frontières.
 
+## Répertoire du cabinet
+
+Un client et une société sont des fiches du cabinet ; une formalité y est rattachée. Un client peut
+avoir plusieurs sociétés, une société plusieurs clients.
+
+- **Rattachement.** À l'ouverture d'un dossier, la base reprend la fiche choisie, ou celle dont le nom
+  et l'e-mail sont exactement les mêmes, sinon elle en crée une. Tout autre rapprochement est une
+  question posée au cabinet. Deux fiches ne sont réunies que s'il répond oui ; un non est retenu.
+- **Accès.** Fiches, notes et échéances ne sont lisibles que par le cabinet, ni par l'équipe Légalgo ni
+  par l'administration. Clients et sociétés s'écrivent par des fonctions de la base, avec contrôle de
+  version : deux modifications simultanées ne s'écrasent pas.
+- **Documents.** La bibliothèque est une vue des fichiers des dossiers, sans copie. Type et état sont
+  calculés par `src/lib/engine/classement.ts` et enregistrés avec le suivi.
+- **Historique.** `historique_cabinet` lit le journal et n'en rend qu'une liste fermée de faits, sans
+  erreur technique ni note interne. `src/lib/historique.ts` les écrit en français et réunit les faits
+  semblables. Le journal complet reste réservé à la supervision.
+- **Échéances.** Saisies par le cabinet. Aucune n'est déduite d'une règle de droit.
+- **Sans réponse.** Une formalité qui attend le client ou le cabinet depuis sept jours.
+
 ## Préparer les statuts
 
 - `src/lib/engine/statuts/modele.ts` : le texte fourni par l'équipe, avec ses cases. **Provisoire** tant qu'un
@@ -63,6 +82,11 @@ Le temps de calcul Vercel est compté et partagé par tous les projets de l'équ
 - Attendre une lecture : `SuiviLecture` interroge Supabase depuis le navigateur, avec les droits de la personne, et ne refait la page
   que lorsqu'une lecture finit. Le client n'a pas de session : `SuiviPortail` refait sa page, de moins en moins souvent.
 - La lecture d'une photo ou d'un scan coûte 2 à 4 s de calcul, un PDF avec texte presque rien.
+- Un texte reconnu sur une image est gardé (`interne.textes_lus`) : type corrigé, règles modifiées ou même fichier déposé deux
+  fois dans un cabinet, l'OCR n'est pas refait. Mesuré : 2,9 s puis 0,02 s. Changer `LECTEUR` si la façon de lire change.
+- Le résumé d'un dossier n'est recalculé que si un fait change, ou au jour où une date peut le changer (`aRevoirLe`).
+- `src/proxy.ts` vérifie la session sur place ; les pages et les actions, elles, revérifient la personne auprès de Supabase.
+- Ordre de grandeur en local : 20 à 45 ms de calcul par page, avec 1 000 dossiers.
 
 ## Contrôles automatiques
 

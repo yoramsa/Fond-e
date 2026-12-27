@@ -20,6 +20,8 @@ export async function createDossierAction(input: {
   companyName: string;
   /** Légalgo peut-il contacter le client ? « oui » ou « non », jamais supposé. */
   contact: string;
+  /** Fiche choisie dans le répertoire. Sans elle, la base retrouve ou crée la fiche. */
+  clientId: string | null;
 }): Promise<CreateDossierResult> {
   const { supabase, user, cabinetId } = await requireCabinetMember();
 
@@ -28,7 +30,7 @@ export async function createDossierAction(input: {
   const clientEmail = String(input.clientEmail).trim().slice(0, 254);
   const companyName = String(input.companyName).trim().slice(0, 200);
 
-  if (!isUuid(input.dossierId)) {
+  if (!isUuid(input.dossierId) || (input.clientId !== null && !isUuid(String(input.clientId)))) {
     return { success: false, error: "Demande invalide. Rechargez la page." };
   }
   if (!formalityType || !clientFullName || !clientEmail) {
@@ -54,6 +56,7 @@ export async function createDossierAction(input: {
     company_name: companyName || null,
     contact_autorise: input.contact === "oui",
     created_by: user.id,
+    ...(input.clientId ? { client_id: input.clientId } : {}),
   });
 
   if (error?.code === UNIQUE_VIOLATION) {
@@ -65,6 +68,7 @@ export async function createDossierAction(input: {
       .maybeSingle();
     if (existing) return { success: true };
   }
+  if (error?.code === "LG404") return { success: false, error: "La fiche de ce client n'existe plus. Revenez en arrière et choisissez-le de nouveau." };
   if (error) {
     console.error("[dossiers] création échouée", error);
     return { success: false, error: "Impossible de créer le dossier pour le moment. Réessayez." };

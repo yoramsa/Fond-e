@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { classerDocuments, identiteSociete } from "../src/lib/engine/classement";
+import { raconterHistorique } from "../src/lib/historique";
+import { contient, motsDe } from "../src/lib/recherche";
+import type { LigneHistorique } from "../src/lib/repertoire";
+import { CLIENT, monter } from "./dossier-type";
+import { enTexte } from "./outils";
+
+const KBIS = enTexte("Greffe du Tribunal de commerce de Lyon\nExtrait Kbis\nEXTRAIT D'IMMATRICULATION PRINCIPALE AU REGISTRE DU COMMERCE ET DES SOCIÉTÉS\nImmatriculation au RCS, numéro : 732 829 320 R.C.S. Lyon\nDénomination ou raison sociale : ATELIER BORÉAL\nForme juridique : Société par actions simplifiée unipersonnelle\nCapital social : 2 500 €\nAdresse du siège : 14 avenue Jean Jaurès 69007 Lyon");
+const PERIMEE = enTexte("RÉPUBLIQUE FRANÇAISE\nCARTE NATIONALE D'IDENTITÉ\nNom : FABREGUETTES\nPrénoms : Marius\nNationalité : FRA\nDate de naissance : 02 03 1979\nLieu de naissance : NANTES\nDate d'expiration : 01 03 2021");
+
+test("un document sans doute est vérifié, un document écarté n'a plus de type", () => {
+  const { dossier, evaluation } = monter(CLIENT);
+  const classes = classerDocuments(dossier.formality_type, evaluation);
+  assert.equal(classes.cni?.etat, "valide");
+  assert.equal(classes.cni?.type, "piece_identite");
+  const ecarte = { ...evaluation, documents: evaluation.documents.map((d) => (d.id === "cni" ? { ...d, ecarte: true } : d)) };
+  assert.deepEqual([classerDocuments(dossier.formality_type, ecarte).cni?.etat, classerDocuments(dossier.formality_type, ecarte).cni?.type], ["ecarte", null]);
+});
+
+test("une pièce expirée est à remplacer, puis remplacée quand la bonne est là", () => {
+  const { dossier, evaluation } = monter(CLIENT, "non", { ancienne: PERIMEE });
+  const classes = classerDocuments(dossier.formality_type, evaluation);
+  assert.equal(classes.ancienne?.etat, "remplace");
+  assert.equal(classes.ancienne?.exemplaires, 2);
+  const seule = monter(CLIENT, "non", { cni: PERIMEE });
+  assert.equal(classerDocuments(dossier.formality_type, seule.evaluation).cni?.etat, "a_remplacer");
+});
+
+test("l'identité de la société dit d'où vient chaque information, sans rien inventer", () => {
+  const avant = monter(CLIENT);
+  const declaree = identiteSociete(avant.dossier, avant.evaluation);
+  assert.equal(declaree.siren, undefined);
+  assert.equal(declaree.president, undefined);
+  assert.deepEqual(declaree.siege, { valeur: "14 avenue Jean Jaurès 69007 Lyon", source: "Relevé par Légalgo" });
+  const apres = monter(CLIENT, "non", { kbis: KBIS });
+  const etablie = identiteSociete(apres.dossier, apres.evaluation);
+  if (apres.evaluation.attentes.find(({ code }) => code === "kbis")?.documentId) {
+    assert.deepEqual(etablie.siren, { valeur: "732829320", source: "Kbis" });
+    assert.equal(etablie.capital?.source, "Kbis");
+  } else assert.fail("Le Kbis d'essai doit être accepté.");
+});
+
+test("une réponse incertaine n'entre pas dans l'identité", () => {
+  const { dossier, evaluation } = monter({ ...CLIENT, capital: "Ne sait pas" });
+  assert.equal(identiteSociete(dossier, evaluation).capital, undefined);
+});
+
+test("la recherche ignore accents et majuscules, et prend les signes tels quels", () => {
+  assert.deepEqual(motsDe("  Hélène  D’ARC "), ["helene", "d'arc"]);
+  assert.equal(contient("50%_a"), "%50\\%\\_a%");
+});
+
+const fait = (id: string, plus: Partial<LigneHistorique>): LigneHistorique => ({
+  id, dossier_id: "d1", le: "2027-01-20T10:00:00Z", role: "client", auteur: null, type: "document_depose", nom: "Boréal",
+  document_id: null, document: null, destinataire: null, elements: null, informations: null, ...plus,
+});
+
+test("l'historique réunit les faits semblables du même jour sans en perdre", () => {
+  const lignes = [
+    fait("4", { le: "2027-01-21T08:00:00Z", document_id: "x", document: "x.pdf" }),
+    fait("3", { le: "2027-01-20T10:05:00Z", document_id: "b", document: "b.pdf" }),
+    fait("2", { document_id: "a", document: "a.pdf" }),
+    fait("1", { le: "2027-01-20T09:00:00Z", role: "cabinet", type: "dossier_cree", auteur: "Anne Roux" }),
+  ];
+  const faits = raconterHistorique(lignes);
+  assert.deepEqual(faits.map(({ texte }) => texte), ["Un document déposé", "2 documents déposés", "La formalité a été confiée à Légalgo"]);
+  assert.deepEqual([faits[1]!.de, faits[1]!.a], ["2027-01-20T10:00:00Z", "2027-01-20T10:05:00Z"]);
+  assert.deepEqual(faits[1]!.documents.map(({ nom }) => nom), ["b.pdf", "a.pdf"]);
+  assert.equal(faits[2]!.auteur, "Anne Roux");
+});
+
+test("une réponse du client montre les questions, jamais les codes du moteur", () => {
+  const [client, equipe] = raconterHistorique([
+    fait("2", { type: "reponses_recues", informations: ["capital", "denomination"] }),
+    fait("1", { type: "reponses_recues", role: "equipe", informations: ["objet_social", "signature_ville"] }),
+  ]);
+  assert.equal(client!.texte, "Votre client a donné 2 réponses");
+  assert.equal(client!.details.length, 2);
+  assert.ok(client!.details.every((detail) => !/^[a-z_]+$/.test(detail)));
+  assert.deepEqual(equipe!.details, []);
+});

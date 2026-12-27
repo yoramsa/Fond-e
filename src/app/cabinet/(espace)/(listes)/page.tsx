@@ -1,3 +1,5 @@
+import type { Route } from "next";
+import { adresse } from "@/components/espace/pagination";
 import Link from "@/components/ui/lien";
 import { titreCourt } from "@/components/demande/titres";
 import { rangEtape } from "@/components/ui/etapes";
@@ -8,7 +10,7 @@ import { requireCabinetMember } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
 import { afficherElements, suivreElements } from "@/lib/engine/demandes";
 import { depuis, insecable, pluriel } from "@/lib/format";
-import { lireFile, rafraichirSuivi, type LigneFile } from "@/lib/suivi";
+import { compterFormalites, lireFile, rafraichirSuivi, type LigneFile } from "@/lib/suivi";
 import styles from "./page.module.css";
 
 const MONTRES = 5;
@@ -21,10 +23,7 @@ function Groupe({ titre, lignes, total, detail, suite }: { titre: string; lignes
   if (total === 0) return null;
   return (
     <section>
-      <h2>
-        {titre}
-        <span>{total}</span>
-      </h2>
+      <h2>{titre}</h2>
       <ul>
         {lignes.slice(0, MONTRES).map((ligne) => (
           <li key={ligne.id}>
@@ -54,11 +53,12 @@ export default async function CabinetPage() {
   await rafraichirSuivi(personne);
   const lire = (filtres: Partial<Parameters<typeof lireFile>[1]>) =>
     lireFile(personne, { cabinet: personne.cabinetId, page: 1, ...filtres }, "cabinet");
-  const [vous, legalgo, client, termine] = await Promise.all([
+  const [vous, legalgo, client, termine, compte] = await Promise.all([
     lire({ aVous: true }),
     lire({ aVous: false, attendu: ["equipe", "legalgo", "cabinet"] }),
     lire({ aVous: false, attendu: "client" }),
     lire({ aVous: false, attendu: "personne" }),
+    compterFormalites(personne),
   ]);
   const creees = termine.lignes.filter((ligne) => recent(ligne.depuis)).slice(0, MONTREES);
   const premier = vous.lignes[0];
@@ -71,6 +71,16 @@ export default async function CabinetPage() {
     : [];
   const question = elements.find(({ type, choix }) => type === "choix" && choix) ?? elements[0];
   const aucun = vous.total + legalgo.total + client.total + termine.total === 0;
+
+  const liste = (etat: string) => adresse("/cabinet/formalites", { etat });
+  const reperes: { label: string; nombre: number; href: Route; alerte?: true }[] = [
+    { label: "en cours", nombre: compte.toutes - compte.termine, href: liste("encours") },
+    { label: "chez Légalgo", nombre: compte.legalgo, href: liste("legalgo") },
+    { label: compte.client > 1 ? "chez vos clients" : "chez votre client", nombre: compte.client, href: liste("client") },
+    { label: "sans réponse depuis 7 jours", nombre: compte.sans_reponse, href: liste("attente"), alerte: true },
+    { label: compte.echeances > 1 ? "échéances sous 30 jours" : "échéance sous 30 jours", nombre: compte.echeances, href: adresse("/cabinet/societes", { tri: "echeance" }), alerte: true },
+    { label: compte.termine > 1 ? "terminées" : "terminée", nombre: compte.termine, href: liste("termine") },
+  ];
 
   const confier = (
     <Link href="/cabinet/dossiers/nouveau" className={`btn ${premier ? "btn2" : "btn1"}`}>
@@ -179,16 +189,22 @@ export default async function CabinetPage() {
         </section>
       ) : null}
 
+      {aucun ? null : (
+        <nav className={styles.reperes} aria-label="Vos formalités en nombres">
+          {reperes.map(({ label, nombre, href, alerte }) => (
+            <Link key={label} href={href} className={nombre === 0 ? styles.zero : alerte ? styles.alerte : undefined}>
+              <b>{nombre}</b>
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
+
       <div className={styles.groupes}>
         <Groupe titre="À vous aussi" suite="vous" lignes={vous.lignes.slice(1)} total={Math.max(0, vous.total - 1)} detail={({ demandes_cabinet }) => pluriel(demandes_cabinet, "élément attendu", "éléments attendus")} />
         <Groupe titre="Légalgo s'en occupe" suite="legalgo" lignes={legalgo.lignes} total={legalgo.total} detail={({ etape }) => etape} />
         <Groupe titre="On attend votre client" suite="client" lignes={client.lignes} total={client.total} detail={(ligne) => depuis(ligne.depuis)} />
       </div>
-      {termine.total > 0 ? (
-        <Link href={{ pathname: "/cabinet/formalites", query: { etat: "termine" } }} className="lien">
-          {termine.total === 1 ? "Voir la formalité terminée" : `Voir les ${termine.total} formalités terminées`}
-        </Link>
-      ) : null}
       {aucun ? null : <div className={styles.bas}>{confier}</div>}
     </div>
   );

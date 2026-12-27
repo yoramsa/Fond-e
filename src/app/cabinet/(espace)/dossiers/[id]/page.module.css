@@ -48,7 +48,7 @@
 .corps h2 {
   margin-bottom: 18px;
 }
-.corps section + section h2 {
+.corps > div > section + section {
   margin-top: 44px;
 }
 .moment {
@@ -107,22 +107,6 @@
   color: var(--texte);
   font-weight: 680;
   font-size: 14px;
-}
-.fait li {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  padding: 13px 0;
-  border-top: 1px solid var(--trait);
-}
-.fait svg {
-  color: var(--mousse);
-}
-.fait small {
-  margin-left: auto;
-  flex: none;
-  color: var(--doux);
-  font-size: 14.5px;
 }
 .cote > section {
   padding: 20px 0;
