@@ -519,6 +519,11 @@ const CREATION_SASU: FormaliteDefinition = {
     pourStatuts("actes_accomplis", "actes déjà accomplis", "Actes déjà accomplis pour la société en formation", "texte_long", {
       aide: "Date, acte et montant, un par ligne. S'il n'y en a aucun, écrivez « Néant ».",
     }),
+    pourStatuts("statuts_valides", "validation du texte", "Texte validé par l'expert-comptable", "texte", {
+      aide: "Empreinte du texte validé. Si le dossier change ensuite, les statuts redeviennent provisoires.",
+    }),
+    pourStatuts("signature_ville", "ville de signature", "Ville de signature", "texte"),
+    pourStatuts("signature_date", "date de signature", "Date de signature", "date"),
   ],
 };
 

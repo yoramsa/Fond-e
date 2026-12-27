@@ -554,6 +554,33 @@
       "code": "e3b0c44298fc1c14"
     }
   ],
+  "DEM-SASU-STATUTS-VALIDES": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Passage des statuts en définitif",
+      "empreinte": "982a1f2afacd4e36",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-SIGNATURE-VILLE": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Passage des statuts en définitif",
+      "empreinte": "58c40803e992de79",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "DEM-SASU-SIGNATURE-DATE": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Passage des statuts en définitif",
+      "empreinte": "29d5679466b3b2ed",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
   "REC-STATUTS": [
     {
       "version": 1,

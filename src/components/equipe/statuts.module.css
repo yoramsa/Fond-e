@@ -26,6 +26,34 @@
   font-weight: 570;
   font-size: 15.5px;
 }
+.definitif {
+  display: flex;
+  gap: 9px;
+  margin-bottom: 18px;
+  color: #35692a;
+  font-weight: 570;
+  font-size: 15.5px;
+}
+.explication {
+  clear: both;
+  color: var(--doux);
+}
+.confirmer {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  font-weight: 600;
+}
+.confirmer input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--foret);
+}
+.revenir {
+  margin-bottom: 24px;
+}
 .blocage {
   margin-bottom: 12px;
 }

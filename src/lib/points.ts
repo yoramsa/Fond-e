@@ -4,7 +4,7 @@ import { adresseDossier } from "@/lib/adresses";
 import type { DossierEvalue } from "@/lib/dossiers";
 import { compterDoutes, lienActif, suivreElements, type Action, type ElementSuivi } from "@/lib/engine/demandes";
 import { cibleChamp, type ComparaisonEvaluee, type ControleEvalue, type DocumentEvalue, type PieceEvaluee } from "@/lib/engine/evaluation";
-import { NE_SAIT_PAS } from "@/lib/engine/informations";
+import { estUtilisable, NE_SAIT_PAS } from "@/lib/engine/informations";
 import { champDefinition, type PieceCode } from "@/lib/engine/pieces";
 import { REGLES_COMPARAISON } from "@/lib/engine/regles/comparaisons";
 import { pluriel } from "@/lib/format";
@@ -293,6 +293,21 @@ export function prochainPas(charge: DossierEvalue): Pas {
           { href: vers("/statuts"), label: "Préparer les statuts" },
           { constat: "Le projet de statuts est à préparer" }
         );
+      }
+      if (suivi.etape === "Signatures" && evaluation.attentes.some(({ code, statut }) => code === "statuts_signes" && statut !== "trouvee")) {
+        const validation = dossier.informations.find(({ code }) => code === "statuts_valides");
+        return validation && estUtilisable(validation)
+          ? pas("pen-nib", suivi.libelle, "La version à signer est prête", "Faites-la signer, puis déposez ici le fichier signé.", {
+              href: vers("/documents"),
+              label: "Déposer les statuts signés",
+            })
+          : pas(
+              "pen-nib",
+              suivi.libelle,
+              "Le capital est déposé",
+              "Quand l'expert-comptable a validé le texte, passez les statuts en définitif et téléchargez-les pour les faire signer.",
+              { href: vers("/statuts"), label: "Préparer la version à signer" }
+            );
       }
       return pas("pen-nib", suivi.libelle, "Tout ce qu'il fallait est là", "Ajoutez le document ici quand il est prêt.", {
         href: vers("/documents"),

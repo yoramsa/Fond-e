@@ -11,6 +11,7 @@ import { useAction } from "@/components/dossier/use-action";
 import { Icone } from "@/components/ui/icone";
 import { depotMembre, useUploads } from "@/components/upload/use-uploads";
 import type { CaseStatuts, Paragraphe, ProjetStatuts } from "@/lib/engine/statuts/preparer";
+import { SANS_OBJET } from "@/lib/engine/informations";
 import { insecable, pluriel } from "@/lib/format";
 import styles from "./statuts.module.css";
 
@@ -161,6 +162,71 @@ function Connue({ dossierId, une }: { dossierId: string; une: CaseStatuts }) {
   );
 }
 
+/** Le passage en définitif : une personne confirme la validation de l'expert-comptable, la ville et la date restent facultatives. */
+function Valider({ dossierId, projet }: { dossierId: string; projet: ProjetStatuts }) {
+  const { run, pending, error } = useAction();
+  const [ville, setVille] = useState(projet.signature.ville);
+  const [date, setDate] = useState(projet.signature.date.split("/").reverse().join("-"));
+  const [confirme, setConfirme] = useState(false);
+  return (
+    <form
+      className={styles.formulaire}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void run(() =>
+          renseignerAction(dossierId, { statuts_valides: projet.aValider, signature_ville: ville.trim() || SANS_OBJET, signature_date: date || SANS_OBJET })
+        ).then((ok) => {
+          if (ok) window.scrollTo(0, 0);
+        });
+      }}
+    >
+      <fieldset>
+        <legend className="serif">Passer en définitif</legend>
+        <p className={styles.explication}>Les mentions « projet » et « provisoire » disparaissent. Le reste du texte ne change pas.</p>
+        <div className={styles.question}>
+          <label className="etiquette" htmlFor="signature-ville">
+            Ville de signature
+          </label>
+          <Champ id="signature-ville" type="texte" valeur={ville} onChange={setVille} />
+        </div>
+        <div className={styles.question}>
+          <label className="etiquette" htmlFor="signature-date">
+            Date de signature
+          </label>
+          <Champ id="signature-date" type="date" valeur={date} onChange={setDate} decritPar="signature-aide" />
+          <p id="signature-aide">{insecable("Vous ne les connaissez pas encore ? Laissez vide : elles s'écriront à la main.")}</p>
+        </div>
+        <label className={styles.confirmer}>
+          <input type="checkbox" checked={confirme} onChange={(event) => setConfirme(event.target.checked)} />
+          L&apos;expert-comptable a relu et validé ce texte
+        </label>
+      </fieldset>
+      {error ? (
+        <p role="alert" className="avis rouge">
+          <Icone nom="warning-circle" />
+          {error}
+        </p>
+      ) : null}
+      <button type="submit" className="btn btn1" disabled={!confirme || pending} aria-busy={pending}>
+        Passer en définitif
+        <Icone nom="seal-check" />
+      </button>
+    </form>
+  );
+}
+
+function RevenirAuProvisoire({ dossierId }: { dossierId: string }) {
+  const { run, pending, error } = useAction();
+  return (
+    <p className={styles.revenir}>
+      <button type="button" className="lien" disabled={pending} onClick={() => void run(() => renseignerAction(dossierId, { statuts_valides: SANS_OBJET }))}>
+        Revenir au projet provisoire
+      </button>
+      {error ? <span className="erreur">{error}</span> : null}
+    </p>
+  );
+}
+
 const BALISES = { titre: "h2", article: "h3", sous_titre: "h4" } as const;
 
 function Feuille({ paragraphes }: { paragraphes: readonly Paragraphe[] }) {
@@ -192,7 +258,8 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant }: Pr
   const [error, setError] = useState<string | null>(null);
   const [fait, setFait] = useState(false);
   const base = `/equipe/dossiers/${dossierId}`;
-  const { cases, manquantes, blocages, paragraphes, empreinte, nomFichier, pret } = projet;
+  const { cases, manquantes, blocages, paragraphes, empreinte, nomFichier, pret, version } = projet;
+  const definitif = version === "definitif";
   const fichier = `${base}/statuts/fichier?${new URLSearchParams({ empreinte })}`;
   const occupe = prepare || sending;
   const echec = error ?? items.at(-1)?.error ?? null;
@@ -246,16 +313,31 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant }: Pr
           {nom}
         </Link>
         <h1>
-          {pret
+          {definitif
+            ? "Les statuts sont prêts à signer"
+            : pret
             ? "Le projet de statuts est prêt, relisez-le"
             : manquantes.length > 0
               ? `Il manque ${pluriel(manquantes.length, "information", "informations")} pour les statuts`
               : "Les statuts ne peuvent pas encore être préparés"}
         </h1>
-        <p className={styles.provisoire}>
-          <Icone nom="seal-question" />
-          Modèle provisoire : un professionnel doit encore le valider.
-        </p>
+        {definitif ? (
+          <p className={styles.definitif}>
+            <Icone nom="seal-check" />
+            Version définitive, validée par l&apos;expert-comptable.
+          </p>
+        ) : (
+          <p className={styles.provisoire}>
+            <Icone nom="seal-question" />
+            Modèle provisoire : un professionnel doit encore le valider.
+          </p>
+        )}
+        {version === "perimee" ? (
+          <p className={`avis ambre ${styles.blocage}`}>
+            <Icone nom="warning-circle" />
+            Le dossier a changé depuis la validation. Les statuts sont redevenus provisoires, à relire et à valider de nouveau.
+          </p>
+        ) : null}
         {blocages.map(({ texte, suite, label }) => (
           <p key={texte} className={`avis ambre ${styles.blocage}`}>
             <Icone nom="warning-circle" />
@@ -264,7 +346,7 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant }: Pr
             </span>
           </p>
         ))}
-        {existant ? (
+        {existant && !definitif ? (
           <p className={`avis ${styles.blocage}`}>
             <Icone nom="info" />
             <span>
@@ -273,11 +355,23 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant }: Pr
             </span>
           </p>
         ) : null}
-        {pret ? (
+        {definitif ? (
+          <>
+            <p className={styles.conseil}>
+              Téléchargez le fichier et faites-le signer, puis déposez la version signée dans les documents du dossier. Une correction faite dans Word
+              n&apos;apparaît pas ici.
+            </p>
+            <RevenirAuProvisoire dossierId={dossierId} />
+          </>
+        ) : pret ? (
           <p className={styles.conseil}>
             Légalgo a rempli le modèle avec le dossier, sans ajouter de clause. Une phrase à changer ? Téléchargez-le, corrigez-le dans Word, puis déposez-le dans
             les documents du dossier.
           </p>
+        ) : null}
+        {pret && !definitif && existant ? <Valider key={projet.aValider} dossierId={dossierId} projet={projet} /> : null}
+        {pret && !definitif && !existant ? (
+          <p className={styles.conseil}>Une fois le projet ajouté au dossier, vous pourrez le passer en définitif ici.</p>
         ) : null}
         {manquantes.length > 0 ? <Manquantes key={manquantes.map(cleDe).join()} dossierId={dossierId} cases={manquantes} /> : null}
         <details className={fiche.groupe}>
@@ -296,13 +390,20 @@ export function StatutsPlein({ dossierId, cabinetId, nom, projet, existant }: Pr
         </details>
       </main>
 
-      <section className={styles.papier} aria-label="Projet de statuts" tabIndex={0}>
+      <section className={styles.papier} aria-label={definitif ? "Statuts à signer" : "Projet de statuts"} tabIndex={0}>
         <article>
           <Feuille paragraphes={paragraphes} />
         </article>
       </section>
 
-      {pret ? (
+      {definitif ? (
+        <footer className={styles.bas}>
+          <a href={fichier} className="btn btn1" download>
+            <Icone nom="download-simple" />
+            Télécharger pour signer
+          </a>
+        </footer>
+      ) : pret ? (
         <footer className={styles.bas}>
           {echec ? (
             <p role="alert" className="avis rouge">

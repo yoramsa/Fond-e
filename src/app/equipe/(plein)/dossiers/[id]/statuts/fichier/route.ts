@@ -18,11 +18,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!projet.pret || new URL(request.url).searchParams.get("empreinte") !== projet.empreinte) {
     return refus("Le dossier a changé depuis votre lecture. Relisez le projet mis à jour.", 409);
   }
-  const fichier = await ecrireWord(projet.paragraphes);
+  const fichier = await ecrireWord(projet);
   return new Response(fichier, {
     headers: {
       "Content-Type": fichier.type,
-      "Content-Disposition": `attachment; filename="projet-de-statuts.docx"; filename*=UTF-8''${encodeURIComponent(projet.nomFichier)}`,
+      "Content-Disposition": `attachment; filename="statuts.docx"; filename*=UTF-8''${encodeURIComponent(projet.nomFichier)}`,
       "Cache-Control": "no-store",
     },
   });

@@ -69,6 +69,11 @@ export function PiecesAttendues({
                       {repondre && dossierId ? (
                         <OuiNon question={question} reponse={reponse} cible={{ dossierId, documentId: null, cible: cibleCondition(code) }} />
                       ) : null}
+                      {code === "statuts_signes" && dossierId && statut !== "trouvee" ? (
+                        <Link href={adresseDossier(dossierId, "/statuts")} className="lien">
+                          Préparer la version à signer
+                        </Link>
+                      ) : null}
                       {code === "projet_statuts" && dossierId ? (
                         <Link href={adresseDossier(dossierId, "/statuts")} className="lien">
                           {statut === "a_venir" ? "Préparer les statuts" : "Préparer une autre version"}

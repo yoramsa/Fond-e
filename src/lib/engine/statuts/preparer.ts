@@ -43,12 +43,20 @@ export type ProjetStatuts = {
   empreinte: string;
   nomFichier: string;
   pret: boolean;
+  /** `definitif` : une personne a confirmé que l'expert-comptable a validé ce texte exact. `perimee` : le texte a changé depuis. */
+  version: "provisoire" | "perimee" | "definitif";
+  /** Empreinte du texte provisoire : c'est lui qu'on valide, la ville et la date viennent ensuite. */
+  aValider: string;
+  signature: { ville: string; date: string };
 };
 
 type Dossier = DossierSuivi & { client_full_name: string; informations: readonly Information[] };
 
 const ORIGINE = { client: "Réponse du client", cabinet: "Réponse du cabinet", equipe: "Renseigné par l'équipe" } as const;
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+/** La place laissée pour écrire à la main. */
+const A_LA_MAIN = "……………………";
 
 /** Garde ensemble un nombre et ce qu'il compte. */
 const lie = (texte: string) => texte.replace(/(?<=\d) (?=\d)|(?<=\d) (?=€)/g, "\u00a0");
@@ -274,15 +282,31 @@ export function preparerStatuts(dossier: Dossier, evaluation: EvaluationDossier)
   if (annees === 0) informations("La durée du mandat du président doit être d'au moins un an.");
 
   const manquantes = cases.filter(({ connue }) => connue === null);
-  const paragraphes = rediger(valeurs, options);
+  const pret = blocages.length === 0 && manquantes.length === 0;
+  const projet = rediger(valeurs, new Set([...options, "provisoire"]));
+  const aValider = sha(JSON.stringify([VERSION_MODELE, projet]));
+
+  // La version à signer : le même texte, sans ses mentions provisoires.
+  const validation = dossier.informations.find(({ code }) => code === "statuts_valides");
+  const valide = validation?.origine === "equipe" && estUtilisable(validation) ? validation.valeur : null;
+  const version = !valide ? "provisoire" : valide === aValider && pret ? "definitif" : "perimee";
+  const signature = { ville: repondue("signature_ville")?.valeur ?? "", date: repondue("signature_date")?.valeur ?? "" };
+  const jour = enDate(signature.date);
+  valeurs.signature_ville = signature.ville || A_LA_MAIN;
+  valeurs.signature_date = jour ? dateLongue(jour) : A_LA_MAIN;
+  const paragraphes = version === "definitif" ? rediger(valeurs, new Set([...options, "definitif"])) : projet;
+  const societe = (denomination ?? "SASU").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80);
   return {
     cases,
     manquantes,
     blocages,
     paragraphes,
     empreinte: sha(JSON.stringify([VERSION_MODELE, paragraphes])),
-    nomFichier: `Projet de statuts - ${(denomination ?? "SASU").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80)}.docx`,
-    pret: blocages.length === 0 && manquantes.length === 0,
+    nomFichier: `${version === "definitif" ? "Statuts à signer" : "Projet de statuts"} - ${societe}.docx`,
+    pret,
+    version,
+    aValider,
+    signature,
   };
 }
 

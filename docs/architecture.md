@@ -36,6 +36,8 @@ ESLint refuse tout import qui franchirait ces frontières.
   au client ni au cabinet.
 - L'écran montre le texte, la personne le relit, puis `statuts/fichier` donne le Word de ce texte exact (empreinte) et
   le navigateur le dépose par le chemin habituel : lecture, contrôles et journal sont ceux de tout document.
+- Version à signer : l'équipe confirme la validation de l'expert-comptable. L'empreinte du texte validé est une information du
+  dossier (`statuts_valides`) ; dès que le texte change, elle ne correspond plus et les statuts redeviennent provisoires.
 - `tests/statuts.test.ts` vérifie que le moteur relit chaque projet sans doute ni contradiction.
 
 ## Contrôles automatiques

@@ -1,7 +1,7 @@
 import "server-only";
 import JSZip from "jszip";
 import { mimeType } from "@/lib/engine/documents";
-import type { Paragraphe } from "@/lib/engine/statuts/preparer";
+import type { Paragraphe, ProjetStatuts } from "@/lib/engine/statuts/preparer";
 
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -31,7 +31,7 @@ const numerotation = `${XML}<w:numbering ${W}><w:abstractNum w:abstractNumId="0"
 
 const champ = (code: string) =>
   `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${code} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
-const pied = `${XML}<w:ftr ${W}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t xml:space="preserve">Projet provisoire, page </w:t></w:r>${champ("PAGE")}<w:r><w:t xml:space="preserve"> sur </w:t></w:r>${champ("NUMPAGES")}</w:p></w:ftr>`;
+const pied = (mention: string) => `${XML}<w:ftr ${W}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t xml:space="preserve">${mention} </w:t></w:r>${champ("PAGE")}<w:r><w:t xml:space="preserve"> sur </w:t></w:r>${champ("NUMPAGES")}</w:p></w:ftr>`;
 
 function paragraphe({ genre, fragments }: Paragraphe): string {
   const texte = fragments.map((fragment) => fragment.texte).join("");
@@ -41,8 +41,8 @@ function paragraphe({ genre, fragments }: Paragraphe): string {
   return `<w:p><w:pPr><w:pStyle w:val="${STYLES[genre][0]}"/>${saut}${place}</w:pPr><w:r><w:t xml:space="preserve">${texteXml(texte)}</w:t></w:r></w:p>`;
 }
 
-/** Le projet de statuts dans un fichier Word modifiable, mot pour mot ce que l'écran a montré. */
-export async function ecrireWord(paragraphes: readonly Paragraphe[]): Promise<Blob> {
+/** Les statuts dans un fichier Word modifiable, mot pour mot ce que l'écran a montré. */
+export async function ecrireWord({ paragraphes, version }: Pick<ProjetStatuts, "paragraphes" | "version">): Promise<Blob> {
   const type = (partie: string, genre: string) =>
     `<Override PartName="/word/${partie}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${genre}+xml"/>`;
   const lien = (id: number, genre: string, cible: string) => `<Relationship Id="rId${id}" Type="${RELATIONS}/${genre}" Target="${cible}"/>`;
@@ -58,7 +58,7 @@ export async function ecrireWord(paragraphes: readonly Paragraphe[]): Promise<Bl
   ajouter("word/_rels/document.xml.rels", relations(lien(1, "styles", "styles.xml") + lien(2, "numbering", "numbering.xml") + lien(3, "footer", "footer1.xml")));
   ajouter("word/styles.xml", styles);
   ajouter("word/numbering.xml", numerotation);
-  ajouter("word/footer1.xml", pied);
+  ajouter("word/footer1.xml", pied(version === "definitif" ? "Page" : "Projet provisoire, page"));
   ajouter(
     "word/document.xml",
     `${XML}<w:document ${W} xmlns:r="${RELATIONS}"><w:body>${paragraphes.map(paragraphe).join("")}<w:sectPr><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1304" w:right="1304" w:bottom="1304" w:left="1304" w:header="680" w:footer="680" w:gutter="0"/></w:sectPr></w:body></w:document>`

@@ -9,6 +9,7 @@ import { lireReponse } from "../src/lib/engine/informations";
 import { enLettres, nombreEnLettres } from "../src/lib/engine/valeurs";
 import { normaliser, type TexteDocument } from "../src/lib/engine/texte";
 import { preparerStatuts, type ProjetStatuts } from "../src/lib/engine/statuts/preparer";
+import { prochainPas } from "../src/lib/points";
 import { enTexte } from "./outils";
 
 const MAINTENANT = new Date("2027-01-20T10:00:00Z");
@@ -159,6 +160,49 @@ test("statuts existants : « présidée par le président » n'est pas un nom, �
   });
   const champs = evaluation.documents.find(({ id }) => id === "statuts")!.pieces[0]!.champs.map(({ cle }) => cle);
   assert.ok(!champs.some((cle) => cle.startsWith("president")), champs.join(", "));
+});
+
+test("version à signer : seulement pour le texte validé, sans mention provisoire, et relue par le moteur", () => {
+  const complet = { ...CLIENT, ...EQUIPE };
+  const { projet } = monter(complet);
+  assert.equal(projet.version, "provisoire");
+  const valide = { ...complet, statuts_valides: projet.aValider };
+  const { projet: sansDate } = monter(valide);
+  assert.equal(sansDate.version, "definitif");
+  assert.match(lignes(sansDate).join("\n"), /à ……………………, le ……………………$/m);
+  const { projet: final } = monter({ ...valide, signature_ville: "Lyon", signature_date: "01/02/2027" });
+  assert.equal(final.version, "definitif");
+  assert.notEqual(final.empreinte, projet.empreinte);
+  assert.equal(final.nomFichier, "Statuts à signer - Atelier Boréal.docx");
+  const texte = lignes(final);
+  assert.match(texte.join("\n"), /à Lyon, le 1er février 2027$/m);
+  assert.doesNotMatch(texte.join("\n"), /provisoire|projet de statuts|à remplir/i);
+  // Hors de ces mentions, pas un mot ne change.
+  const corps = (l: string[]) => l.filter((x) => !/^(PROJET DE STATUTS|Document provisoire|Fait en autant)/.test(x));
+  assert.deepEqual(corps(texte), corps(lignes(projet)));
+  const { evaluation } = monter(valide, "non", { final: enTexte(texte.join("\n")) });
+  const piece = evaluation.documents.find(({ id }) => id === "final")!.pieces[0]!;
+  assert.equal(piece.type, "statuts");
+  assert.equal(piece.champs.find(({ cle }) => cle === "projet")?.valeur ?? null, null);
+  assert.equal(piece.champs.find(({ cle }) => cle === "date_document")?.valeur, "01/02/2027");
+  // Une information modifiée après la validation : tout redevient provisoire.
+  const { projet: change } = monter({ ...valide, objet_social: "La vente de meubles" });
+  assert.equal(change.version, "perimee");
+  assert.match(lignes(change)[0]!, /PROJET DE STATUTS/);
+});
+
+test("capital déposé : l'équipe est menée vers la version à signer, puis vers le dépôt des statuts signés", () => {
+  const complet = { ...CLIENT, ...EQUIPE };
+  const { projet } = monter(complet);
+  const depot = enTexte("ATTESTATION DE DÉPÔT DES FONDS\nLa banque atteste avoir reçu en dépôt la somme de 1 250 euros, capital de la société en formation Atelier Boréal.\nFait à Lyon, le 15 janvier 2027");
+  const pieces = { projet: enTexte(lignes(projet).join("\n")), depot };
+  const suite = (reponses: Record<string, string>) => {
+    const charge = monter(reponses, "non", pieces);
+    assert.equal(charge.suivi.etape, "Signatures");
+    return prochainPas(charge as unknown as Parameters<typeof prochainPas>[0]).lien?.label;
+  };
+  assert.equal(suite(complet), "Préparer la version à signer");
+  assert.equal(suite({ ...complet, statuts_valides: projet.aValider }), "Déposer les statuts signés");
 });
 
 test("chaque question du modèle accepte la réponse proposée", () => {
