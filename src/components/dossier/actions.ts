@@ -2,6 +2,7 @@
 
 import { portee, requireEquipe, requireIntervenant, type Personne } from "@/lib/auth/guards";
 import { buildStoragePath, isAllowedFile, isUuid } from "@/lib/engine/documents";
+import { AnalyseSchema, typeRefuse } from "@/lib/engine/analyse";
 import { CIBLE_HORS_SUJET, lireCible } from "@/lib/engine/evaluation";
 import { formalite } from "@/lib/engine/formalites";
 import { lireReponses } from "@/lib/engine/demandes";
@@ -215,6 +216,13 @@ export async function setDocumentTypeAction(
   const { supabase } = await requireEquipe();
   if (!isUuid(documentId) || (type !== null && !isPieceCode(type))) {
     return { success: false, error: "Demande invalide." };
+  }
+  const { data: lecture } = await supabase.from("document_analyses").select("result").eq("document_id", documentId).maybeSingle();
+  if (typeRefuse(AnalyseSchema.safeParse(lecture?.result).data ?? null, type)) {
+    return {
+      success: false,
+      error: "C'est le texte de l'annonce, pas la preuve de sa parution. Déposez l'attestation remise par le journal.",
+    };
   }
 
   const { data: document, error } = await supabase

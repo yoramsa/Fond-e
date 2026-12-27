@@ -81,6 +81,15 @@ export function lectureIncertaine({ origine, pieces }: Analyse): boolean {
   return origine === "locale" && (pieces.length === 0 || pieces.some(({ certitude }) => certitude === "moyenne"));
 }
 
+/** Le texte envoyé au journal ne peut pas servir de preuve de parution, même si une personne le choisit. */
+export function typeRefuse(analyse: Analyse | null, type: string | null): boolean {
+  return (
+    type === "attestation_annonce_legale" &&
+    analyse !== null &&
+    analyse.pieces.some((piece) => piece.type === "texte_annonce_legale" && piece.certitude === "elevee")
+  );
+}
+
 const ARTICLES_SUIVIS = 10;
 const LIGNES_TITRE = 14;
 /** Au-delà, un bloc de texte est une phrase, pas un titre. */
@@ -157,7 +166,8 @@ function decouper(pages: readonly PageLue[]): PageLue[][] {
     }
     const [meilleure] = noter([page]);
     const ouverture =
-      meilleure && meilleure.score >= SEUIL_POSSIBLE && (meilleure.titre || meilleure.regle.piece === "piece_identite")
+      // L'avis suit souvent sa propre attestation : seul, il se reconnaît sur l'ensemble du fichier.
+      meilleure && meilleure.regle.piece !== "texte_annonce_legale" && meilleure.score >= SEUIL_POSSIBLE && (meilleure.titre || meilleure.regle.piece === "piece_identite")
         ? meilleure.regle.piece
         : null;
     const courant = segments.at(-1);

@@ -314,7 +314,7 @@ export const REGLES_EXTRACTION: readonly RegleExtraction[] = [
   regle(
     "DATE-ACTE",
     (Object.keys(PIECES) as PieceCode[]).filter(
-      (code) => !["justificatif_domicile", "piece_identite", "attestation_annonce_legale", "extrait_kbis"].includes(code)
+      (code) => !["justificatif_domicile", "piece_identite", "attestation_annonce_legale", "texte_annonce_legale", "extrait_kbis"].includes(code)
     ),
     "date_document",
     DATE_ACTE,

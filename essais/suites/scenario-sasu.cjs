@@ -859,6 +859,46 @@ let courante;
   await eq.goto(D);
   t = await T(eq);
   ok("après les signatures : l'annonce, sans fausse contradiction", t.includes("annonce légale") && !/contredisent/i.test(t), t);
+  // Le texte de l'annonce n'est pas la preuve de sa parution, même si une personne le choisit.
+  const fichierAnnonce = await navigateurPdf(acte);
+  await eq.goto(D + "/deposer/annonce_legale");
+  await deposer("texte-annonce.pdf", fichierAnnonce);
+  await eq.getByText("C'est le texte de l'annonce, pas la preuve de sa parution").waitFor({ timeout: 60000 });
+  await vue(eq, "equipe annonce texte refuse");
+  await eq.getByRole("link", { name: "Ouvrir le document" }).click();
+  await eq.waitForURL(/documents\/[0-9a-f-]{36}/);
+  await eq.waitForTimeout(500);
+  await eq.getByText("Ce fichier", { exact: true }).click();
+  await eq.getByRole("button", { name: /Changer|type/i }).first().click();
+  await eq.getByRole("button", { name: "Attestation de parution de l'annonce légale" }).click();
+  await eq.getByText("Déposez l'attestation remise par le journal").waitFor();
+  ok("texte de l'annonce : refusé comme attestation, même choisi à la main", true);
+  await vue(eq, "equipe annonce type");
+  await eq.goto(D + "/deposer/annonce_legale");
+  await deposer("attestation-parution.pdf", await navigateurPdf("LE COURRIER FICTIF, support habilité\nATTESTATION DE PARUTION\nL'annonce légale suivante paraîtra le 3 février 2027 dans le département du Rhône.\n" + acte));
+  await convient();
+  await eq.goto(D);
+  ok("avant le Kbis : aucun message de fin", !(await T(eq)).includes("Message pour le cabinet"));
+  const suiviCab = BASE + "/cabinet/dossiers/" + id;
+  await cab.goto(suiviCab);
+  ok("cabinet, avant le Kbis : aucune création annoncée", !/est créée/.test(await T(cab)));
+  await eq.goto(D + "/deposer/kbis");
+  await deposer("kbis.pdf", await navigateurPdf("Greffe du Tribunal de commerce de Lyon\nExtrait Kbis\nEXTRAIT D'IMMATRICULATION PRINCIPALE AU REGISTRE DU COMMERCE ET DES SOCIÉTÉS\nImmatriculation au RCS, numéro : 732 829 320 R.C.S. Lyon\nDénomination ou raison sociale : ATELIER BORÉAL\nForme juridique : Société par actions simplifiée unipersonnelle"));
+  await convient();
+  await eq.goto(D);
+  t = await T(eq);
+  ok("fin : le message pour le cabinet est prêt", t.includes("Message pour le cabinet") && /est créée et immatriculée sous le numéro 732\s829\s320/.test(t) && t.includes(suiviCab), t);
+  await vue(eq, "equipe fin");
+  await cab.goto(BASE + "/cabinet");
+  ok("cabinet : la création est annoncée à l'accueil", /La société .* est créée/.test(await T(cab)), await T(cab));
+  await vue(cab, "cabinet accueil fin");
+  await cab.getByRole("region", { name: "Sociétés créées" }).getByRole("link", { name: "Voir les documents" }).first().click();
+  await cab.waitForURL(suiviCab);
+  for (const [bouton, attendu] of [["Télécharger le Kbis", "kbis.pdf"], ["Télécharger les statuts signés", "statuts-signes.pdf"]]) {
+    const recu = await cab.request.get(BASE + (await cab.getByRole("link", { name: bouton }).getAttribute("href")));
+    ok("cabinet : " + bouton, recu.status() === 200 && (recu.headers()["content-disposition"] ?? "").includes(attendu), recu.headers()["content-disposition"]);
+  }
+  await vue(cab, "cabinet dossier fin");
   ok("acte : fermé au cabinet", !(await (await cab.goto(D + "/actes/procuration")).text()).includes("donne pouvoir") && !/wordprocessing/.test((await cab.request.get(D + "/actes/procuration/fichier")).headers()["content-type"] ?? ""));
   ok("acte : un document sans modèle n'a pas de page", (await eq.goto(D + "/actes/kbis")).status() === 404);
   // 8. Sécurité du lien

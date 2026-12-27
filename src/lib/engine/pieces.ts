@@ -121,6 +121,12 @@ export const PIECES = {
     champs: ["denomination", "capital", "siege", "president", "support", "date_document"],
     indispensables: ["denomination"],
   },
+  texte_annonce_legale: {
+    label: "Texte de l'annonce légale",
+    description: "Avis de constitution à envoyer au journal. Il ne prouve pas que l'annonce est parue.",
+    champs: [],
+    indispensables: [],
+  },
   acte_nomination: {
     label: "Acte de nomination du président",
     description: "Décision nommant le président, distincte des statuts.",

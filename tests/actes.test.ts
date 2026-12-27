@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { analyserTexte, typeRefuse } from "../src/lib/engine/analyse";
 import { codeValidation, formalite } from "../src/lib/engine/formalites";
 import { preparerActe, type CodeActe } from "../src/lib/engine/statuts/actes";
 import { MODELE } from "../src/lib/engine/statuts/modele";
@@ -71,7 +72,24 @@ for (const [nom, plus] of CAS) {
       assert.match(texte, /^Objet : La fabrication et la vente de meubles$/m);
       assert.match(texte, /sociétés de Lyon\.$/);
       const { evaluation } = apresSignature("annonce_legale", plus, nomination, { avis: enTexte(texte) });
-      assert.notEqual(evaluation.attentes.find(({ code }) => code === "annonce_legale")?.statut, "trouvee");
+      const statut = (e: typeof evaluation) => e.attentes.find(({ code }) => code === "annonce_legale")?.statut;
+      assert.notEqual(statut(evaluation), "trouvee");
+      // Provisoire ou définitif, il est reconnu pour ce qu'il est, sans question à trancher.
+      for (const version of [texte, texte.split("\n").slice(1).join("\n")]) {
+        const analyse = analyserTexte(enTexte(version), "essai");
+        assert.deepEqual(analyse.pieces.map(({ type, certitude }) => [type, certitude]), [["texte_annonce_legale", "elevee"]]);
+        assert.equal(typeRefuse(analyse, "attestation_annonce_legale"), true);
+        assert.equal(typeRefuse(analyse, "autorisation_activite"), false);
+        // Le même avis, dans l'attestation du journal, prouve la parution : sur une page ou sur deux.
+        const preuve = "LE COURRIER FICTIF, support habilité\nATTESTATION DE PARUTION\nL'annonce légale suivante paraîtra le 3 février 2027.";
+        const page = (contenu: string, numero: number) => enTexte(contenu).pages.map((p) => ({ ...p, numero }));
+        for (const pages of [page(`${preuve}\n${version}`, 1), [...page(preuve, 1), ...page(version, 2)]]) {
+          // Deux sièges dans l'avis, celui de la société et celui de sa présidente : une personne confirme.
+          const avis = { ...enTexte(version), pages };
+          assert.deepEqual(analyserTexte(avis, "essai").pieces.map(({ type }) => type), ["attestation_annonce_legale"]);
+          assert.equal(statut(apresSignature("annonce_legale", plus, nomination, { avis }).evaluation), plus === PRESIDENTE ? "a_verifier" : "trouvee");
+        }
+      }
     }
   });
 }

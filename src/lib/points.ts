@@ -354,7 +354,7 @@ export function prochainPas(charge: DossierEvalue): Pas {
         label: "Voir la demande",
       });
     case "termine":
-      return pas("seal-check", "Formalité terminée", "", "Il n'y a plus rien à faire sur ce dossier.", null);
+      return pas("seal-check", "Formalité terminée", "", "Il ne reste qu'à prévenir le cabinet, avec le message prêt ci-dessous. Aucun e-mail ne part d'ici.", null);
     case "lire":
     case "a_calculer":
       return pas("waveform", "Légalgo lit les documents", "Quelques secondes", "La page se met à jour toute seule.", null);

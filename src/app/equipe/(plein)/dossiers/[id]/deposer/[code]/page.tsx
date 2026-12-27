@@ -43,6 +43,10 @@ export default async function DeposerPage({ params }: { params: Promise<{ id: st
           lecture: document.lecture,
           reconnu: document.pieces.map(({ label }) => label).join(", "),
           attendu: document.pieces.some(({ type }) => accepte.includes(type)),
+          confusion:
+            code === "annonce_legale" && document.pieces.some(({ type }) => type === "texte_annonce_legale")
+              ? "C'est le texte de l'annonce, pas la preuve de sa parution. Envoyez-le au journal, puis déposez ici l'attestation qu'il vous remet."
+              : undefined,
           suite: points.find(({ documentId }) => documentId === document.id)?.href ?? adresseDossier(id, `/documents/${document.id}`),
         }))}
       />

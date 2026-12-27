@@ -34,6 +34,8 @@ const COURRIEL = texte(
   /^(?:de|from|expediteur) ?:[^\n]*@|^objet ?: |\b(?:ci-joint|piece jointe|je vous (?:envoie|transmets|adresse))\b/m,
   -45
 );
+/** Un avis de constitution donne l'objet de la société sur sa propre ligne : ce n'est pas un courriel. */
+const COURRIEL_SANS_OBJET = texte(COURRIEL.libelle, new RegExp(COURRIEL.motif.source.replace("^objet ?: |", ""), "m"), COURRIEL.poids);
 const CV = texte(
   "Curriculum vitae",
   /curriculum vitae|^(?:experiences?|parcours|competences)(?: professionnell?e?s?)?$/m,
@@ -51,7 +53,8 @@ function regle(
   nom: string,
   indices: Indice[],
   exemple: string,
-  version = 1
+  version = 1,
+  courriel = COURRIEL
 ): RegleReconnaissance {
   return {
     id: `REC-${id}`,
@@ -61,7 +64,7 @@ function regle(
     description: `Additionne les points des indices trouvés. À partir de ${SEUIL_CERTAIN} points le type est retenu, à partir de ${SEUIL_POSSIBLE} il est proposé et doit être confirmé.`,
     source: SOURCES.usage,
     validation: "a_valider",
-    indices: [...indices, EXPLICATIF, COURRIEL, CV],
+    indices: [...indices, EXPLICATIF, courriel, CV],
     exemple,
   };
 }
@@ -180,7 +183,24 @@ export const REGLES_RECONNAISSANCE: readonly RegleReconnaissance[] = [
       texte("Parution", /(?:paraitra|para[iî]t|parue?|publiee?|parution|publication)[^\n]{0,60}\b(?:19|20)\d\d\b/, 10),
       texte("Mentions de l'avis", /immatriculation (?:au|de la societe)|\brcs\b/, 5),
     ],
-    "ATTESTATION DE PARUTION\nL'annonce légale suivante paraîtra le 16 décembre 2026.\nAvis de constitution. Il a été constitué une SASU dénommée EXEMPLE. Immatriculation au RCS de Lyon."
+    "ATTESTATION DE PARUTION\nL'annonce légale suivante paraîtra le 16 décembre 2026.\nAvis de constitution. Il a été constitué une SASU dénommée EXEMPLE. Immatriculation au RCS de Lyon.",
+    2,
+    COURRIEL_SANS_OBJET
+  ),
+  regle(
+    "TEXTE-ANNONCE",
+    "texte_annonce_legale",
+    "texte de l'annonce légale, avant parution",
+    [
+      titre("Titre de l'avis", /^avis de constitution$/m, 45),
+      texte("Contenu de l'avis", /il a ete constitue/, 30),
+      texte("Mentions de l'avis", /immatricul[^\n]{0,40}(?:registre du commerce|rcs)/, 10),
+      // Un seul de ces mots suffit : le document vient peut-être du journal, une personne le regarde.
+      texte("Preuve ou date de parution", /\b(?:attestation|attest(?:e|ons)|certificat|certifi(?:e|ons)|paraitra|parution|publiee? (?:le|sur|dans)|(?:date|justificatif) de publication|support habilite|annonces? legales?)\b/, -75),
+    ],
+    "AVIS DE CONSTITUTION\nPar acte sous seing privé en date du 14 décembre 2026, il a été constitué une société dénommée EXEMPLE. La société sera immatriculée au Registre du commerce et des sociétés de Lyon.",
+    1,
+    COURRIEL_SANS_OBJET
   ),
   regle(
     "NOMINATION",

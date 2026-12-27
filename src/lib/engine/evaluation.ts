@@ -1,4 +1,4 @@
-import { AnalyseSchema, type Analyse, type ChampLu, type PieceLue } from "./analyse";
+import { AnalyseSchema, type Analyse, type ChampLu, type PieceLue, typeRefuse } from "./analyse";
 import { formalite, PRESIDENT, type AttenteDefinition, type Categorie, type Faits } from "./formalites";
 import { estUtilisable, type Information } from "./informations";
 import {
@@ -149,6 +149,8 @@ export type AttenteEvaluee = {
   /** À demander au client s'il manque ou ne convient pas. */
   duClient: boolean;
   regle: { id: string; version: number; provisoire: boolean };
+  /** Le document retenu, le plus récent s'il y en a plusieurs. */
+  documentId: string | null;
 };
 
 type DossierStateCode =
@@ -315,12 +317,13 @@ function evaluerDocument(
   const brut = document.analyse;
   const lisible = brut?.status === "terminee" ? AnalyseSchema.safeParse(brut.result) : undefined;
   const analyse = lisible?.success ? lisible.data : null;
-  const manuel = isPieceCode(document.manual_type) ? document.manual_type : null;
+  const refuse = typeRefuse(analyse, document.manual_type);
+  const manuel = isPieceCode(document.manual_type) && !refuse ? document.manual_type : null;
   const interrompue =
     brut?.status === "en_cours" && now.getTime() - Date.parse(brut.started_at) > LECTURE_INTERROMPUE_MS;
   const ancienne = lisible !== undefined && !lisible.success;
 
-  const lues = (analyse?.pieces ?? []).filter(({ type }) => !manuel || type === manuel);
+  const lues = (analyse?.pieces ?? []).filter(({ type }) => (refuse ? type !== document.manual_type : !manuel || type === manuel));
   const compte = new Map<PieceCode, number>();
   const pieces = lues.map((lue) => {
     const rang = (compte.get(lue.type) ?? 0) + 1;
@@ -453,7 +456,7 @@ function evaluerAttentes(
   documents: readonly DocumentEvalue[],
   reponses: Reponses
 ): { attentes: AttenteEvaluee[]; faits: Faits } {
-  const pieces = documents.filter(({ ecarte }) => !ecarte).flatMap((document) => document.pieces);
+  const pieces = documents.filter(({ ecarte }) => !ecarte).flatMap((document) => document.pieces.map((piece) => ({ ...piece, documentId: document.id })));
   const valeurDe: Faits["valeur"] = (type, champ) =>
     pieces
       .filter((piece) => piece.type === type)
@@ -522,6 +525,7 @@ function evaluerAttentes(
       ouverte: pretes,
       duClient,
       regle: { id: definition.id, version: definition.version, provisoire: definition.validation !== "validee" },
+      documentId: candidates.find((piece) => piece.aVerifier.length === 0)?.documentId ?? null,
     };
     evaluees.set(definition.code, evaluee);
     return evaluee;

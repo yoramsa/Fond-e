@@ -16,6 +16,7 @@ import { etapeActuelle, suivreElements } from "@/lib/engine/demandes";
 import { SIGNATURE_ATTENDUE } from "@/lib/engine/statuts/preparer";
 import { formaliteLabel } from "@/lib/engine/formalites";
 import { formatDate, insecable, jourRelatif, pluriel, prenomDe } from "@/lib/format";
+import { livraison } from "@/lib/livraison";
 import { situation } from "../../../situation";
 import { ContactClient } from "./contact";
 import styles from "./page.module.css";
@@ -41,6 +42,7 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
     : { data: null };
 
   const { ton, label, titre, detail } = situation(suivi);
+  const remis = ton === "termine" ? livraison(evaluation) : null;
   const signature = suivi.libelle === SIGNATURE_ATTENDUE;
   const etape = etapeActuelle(dossier, evaluation);
   const rang = rangEtape(dossier.formality_type, etape.label);
@@ -83,8 +85,24 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
           </span>
         </Link>
         <div key={ton} className="entre">
-          <h1>{insecable(titre)}</h1>
-          <p>{signature ? "Les statuts lui ont été envoyés pour signature." : detail}</p>
+          <h1>{insecable(remis ? `La société ${nomDossier(dossier)} est créée` : titre)}</h1>
+          <p>
+            {signature
+              ? "Les statuts lui ont été envoyés pour signature."
+              : remis
+                ? `${remis.siren ? `Elle est immatriculée sous le numéro ${remis.siren}. ` : ""}Vos documents sont prêts.`
+                : detail}
+          </p>
+          {remis ? (
+            <div className={styles.remis}>
+              {remis.fichiers.map(({ id: fichier, label }, i) => (
+                <a key={fichier} href={`/fichiers/${fichier}?telecharger`} className={`btn ${i === 0 ? "btna" : "btn2"}`}>
+                  <Icone nom="download-simple" />
+                  Télécharger {label}
+                </a>
+              ))}
+            </div>
+          ) : null}
           {ton === "vous" ? (
             <Link href={`/cabinet/dossiers/${id}/repondre`} className="btn btna">
               Répondre maintenant

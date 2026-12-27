@@ -26,6 +26,15 @@
 .tete div > a {
   margin-top: 26px;
 }
+.remis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 26px;
+}
+.tete .remis > a {
+  margin-top: 0;
+}
 .tete > :last-child {
   margin-top: 54px;
 }
@@ -201,6 +210,9 @@
     font-size: 17px;
   }
   .tete div > a {
+    width: 100%;
+  }
+  .remis .btn {
     width: 100%;
   }
   .tete > :last-child {

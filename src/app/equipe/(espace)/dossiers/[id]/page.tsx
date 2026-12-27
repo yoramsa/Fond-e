@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { MessageFin } from "@/components/equipe/message-fin";
 import { Avatar } from "@/components/ui/avatar";
 import { ETAPES, rangEtape } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";
 import { MiniRoute, Route } from "@/components/ui/route";
 import { Apercu } from "@/components/visionneuse/apercu";
-import { adresseDossier } from "@/lib/adresses";
+import { adresseDossier, nomDossier } from "@/lib/adresses";
 import { requireEquipe } from "@/lib/auth/guards";
 import { lireDossier } from "@/lib/dossiers";
 import { etapeActuelle } from "@/lib/engine/demandes";
 import { insecable, pluriel } from "@/lib/format";
+import { livraison } from "@/lib/livraison";
 import { attendus, pointsDuDossier, prochainPas, travailFait } from "@/lib/points";
 import styles from "./page.module.css";
 
@@ -32,6 +34,7 @@ export default async function VueDEnsemble({ params }: { params: Promise<{ id: s
     .flatMap(({ champs }) => champs)
     .find(({ valeur, doute }) => (pas.valeurs.length > 0 ? pas.valeurs.some((v) => v.valeur === valeur) : doute !== null))?.lu;
   const autre = pas.valeurs.find(({ valeur }) => valeur !== lu?.valeur);
+  const remis = suivi.action === "termine" ? livraison(evaluation) : null;
   const occupe = suivi.attendu === "legalgo";
 
   return (
@@ -81,6 +84,10 @@ export default async function VueDEnsemble({ params }: { params: Promise<{ id: s
           </div>
         ) : null}
       </section>
+
+      {remis ? (
+        <MessageFin societe={nomDossier(dossier)} siren={remis.siren} chemin={`/cabinet/dossiers/${id}`} auteur={equipe.nom} />
+      ) : null}
 
       <div className={styles.bas}>
         <section>

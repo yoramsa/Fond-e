@@ -1,0 +1,22 @@
+.message {
+  max-width: 720px;
+  margin-top: 44px;
+}
+.texte {
+  margin: 14px 0 18px;
+  padding: 22px 24px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--o2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+@media (max-width: 700px) {
+  .message {
+    margin-top: 30px;
+  }
+  .message button {
+    width: 100%;
+  }
+}

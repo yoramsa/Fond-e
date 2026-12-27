@@ -11,7 +11,7 @@ La colonne « Aujourd'hui dans Légalgo » décrit ce que fait la version actuel
 | 4. Finalisation et signatures | Légalgo | Statuts datés et signés, pouvoir | Statuts signés attendus après l'attestation de dépôt. **Pouvoir (procuration) demandé seulement si le cabinet dépose la formalité.** |
 | 5. Publicité et dépôt INPI | Légalgo | Annonce légale, Guichet unique, bénéficiaires effectifs | Attestation de parution attendue après la signature. Bénéficiaires effectifs : document séparé seulement si nécessaire. |
 | 6. Instruction du greffe | Greffe, Légalgo | Demandes de pièces, régularisation (objectif interne de 48 h) | Pas encore suivi. |
-| 7. Livraison et facturation | Légalgo | Kbis, justificatif des bénéficiaires effectifs, statuts enregistrés | Kbis attendu. **Les deux autres sont absents.** |
+| 7. Livraison et facturation | Légalgo | Kbis, justificatif des bénéficiaires effectifs, statuts enregistrés | Kbis attendu. À la fin, le cabinet télécharge le Kbis et les statuts signés, et l'équipe copie un message prêt à lui envoyer. **Bénéficiaires effectifs, statuts enregistrés et facturation : absents.** |
 
 ## Questions pour l'expert-comptable
 

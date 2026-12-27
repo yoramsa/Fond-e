@@ -809,6 +809,22 @@
       "motif": "Première version",
       "empreinte": "28c79b89c4f52dce",
       "code": "e3b0c44298fc1c14"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-27",
+      "motif": "Le texte de l'annonce légale est reconnu à part et ne sert plus de preuve de parution",
+      "empreinte": "be03df7338d5b266",
+      "code": "e3b0c44298fc1c14"
+    }
+  ],
+  "REC-TEXTE-ANNONCE": [
+    {
+      "version": 1,
+      "date": "2026-12-27",
+      "motif": "Le texte de l'annonce légale est reconnu à part et ne sert plus de preuve de parution",
+      "empreinte": "63c07f73eb35b22f",
+      "code": "e3b0c44298fc1c14"
     }
   ],
   "REC-NOMINATION": [

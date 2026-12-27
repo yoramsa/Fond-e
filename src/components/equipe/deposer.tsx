@@ -15,6 +15,8 @@ type Depose = Pick<DocumentEvalue, "id" | "nom" | "lecture"> & {
   reconnu: string;
   /** C'est bien le document demandé sur cette page. */
   attendu: boolean;
+  /** Ce que c'est, quand on le confond souvent avec le document demandé. */
+  confusion?: string;
   /** Où régler ce qui reste à vérifier. */
   suite: Route;
 };
@@ -36,7 +38,7 @@ type Props = {
 };
 
 /** Ce que Légalgo a fait d'un fichier déposé ici, tant que le document attendu n'est pas accepté. */
-function Resultat({ document: { nom, lecture, reconnu, attendu, suite } }: { document: Depose }) {
+function Resultat({ document: { nom, lecture, reconnu, attendu, confusion, suite } }: { document: Depose }) {
   if (lecture === "en_cours" || lecture === "a_lire") {
     return (
       <p className="avis" role="status">
@@ -47,7 +49,9 @@ function Resultat({ document: { nom, lecture, reconnu, attendu, suite } }: { doc
   }
   const constat = attendu
     ? "C'est le bon document. Il reste un point à vérifier."
-    : reconnu
+    : confusion
+      ? confusion
+      : reconnu
       ? `Légalgo a reconnu : ${reconnu}. Ce n'est pas le document demandé ici.`
       : "Légalgo n'a pas reconnu ce document.";
   return (

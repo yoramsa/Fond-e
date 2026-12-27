@@ -12,6 +12,10 @@ import { lireFile, rafraichirSuivi, type LigneFile } from "@/lib/suivi";
 import styles from "./page.module.css";
 
 const MONTRES = 5;
+/** Les sociétés créées depuis peu sont annoncées ici ; ensuite, elles restent dans les formalités terminées. */
+const MONTREES = 3;
+const JOURS_ANNONCE = 30;
+const recent = (iso: string) => Date.now() - Date.parse(iso) < JOURS_ANNONCE * 86_400_000;
 
 function Groupe({ titre, lignes, total, detail, suite }: { titre: string; lignes: readonly LigneFile[]; total: number; detail: (ligne: LigneFile) => string; suite: "legalgo" | "client" | "vous" }) {
   if (total === 0) return null;
@@ -56,6 +60,7 @@ export default async function CabinetPage() {
     lire({ aVous: false, attendu: "client" }),
     lire({ aVous: false, attendu: "personne" }),
   ]);
+  const creees = termine.lignes.filter((ligne) => recent(ligne.depuis)).slice(0, MONTREES);
   const premier = vous.lignes[0];
   const charge = premier ? await chargerDossier(personne.supabase, premier.id, personne.cabinetId) : null;
   const elements = charge
@@ -151,6 +156,26 @@ export default async function CabinetPage() {
               </div>
             </div>
           ) : null}
+        </section>
+      ) : null}
+
+      {creees.length > 0 ? (
+        <section aria-label="Sociétés créées">
+          <ul className={styles.creees}>
+            {creees.map((ligne) => (
+              <li key={ligne.id}>
+                <Icone nom="seal-check" />
+                <div>
+                  <h2>La société {nomDossier(ligne)} est créée</h2>
+                  <p>Le Kbis et les statuts signés sont à télécharger.</p>
+                </div>
+                <Link href={`/cabinet/dossiers/${ligne.id}`} className="btn btn1">
+                  Voir les documents
+                  <Icone nom="arrow-right" />
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 
