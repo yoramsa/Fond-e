@@ -754,6 +754,10 @@ let courante;
   // Le fichier rendu par un prestataire : un PDF qui porte une signature électronique.
   const pdf = await navigateurPdf(await feuille());
   await eq.goto(D + "/documents");
+  ok(
+    "documents : l'ajout de fichier est au-dessus de la liste",
+    await eq.evaluate(() => document.querySelector("main input[type=file]").parentElement.getBoundingClientRect().top < document.querySelector("#documents").getBoundingClientRect().top),
+  );
   await eq.locator("main input[type=file]").first().setInputFiles({ name: "statuts-signes.pdf", mimeType: "application/pdf", buffer: pdf });
   await eq.locator("main").getByRole("link", { name: /statuts-signes/ }).first().waitFor({ timeout: 90000 });
   await eq.goto(D);

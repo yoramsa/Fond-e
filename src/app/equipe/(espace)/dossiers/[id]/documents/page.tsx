@@ -15,11 +15,11 @@ export default async function DocumentsPage({ params }: { params: Promise<{ id: 
   const { dossier, evaluation } = charge;
   return (
     <div className={styles.page}>
+      <DepotMembre cabinetId={dossier.cabinet_id} dossierId={id} />
       <section className={styles.section} id="documents">
         <h2>{evaluation.documents.length === 0 ? "Documents" : pluriel(evaluation.documents.length, "document", "documents")}</h2>
         <Documents dossier={dossier} documents={evaluation.documents} edition />
       </section>
-      <DepotMembre cabinetId={dossier.cabinet_id} dossierId={id} />
       <Coherence comparaisons={evaluation.comparaisons} dossierId={id} />
     </div>
   );

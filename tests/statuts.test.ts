@@ -265,6 +265,25 @@ test("la validation vient de l'équipe ou du cabinet, jamais du client", () => {
   assert.equal(correction?.remarque, "Le mandat.");
 });
 
+test("chaque document à obtenir dit qui le donne et quoi faire", () => {
+  const complet = { ...CLIENT, ...EQUIPE };
+  const { projet } = monter(complet);
+  const pieces: Record<string, TexteDocument> = { projet: enTexte(lignes(projet).join("\n")) };
+  const texte = (nomination: "oui" | "non") => {
+    const charge = monter(complet, nomination, pieces);
+    return prochainPas(charge as unknown as Parameters<typeof prochainPas>[0]).texte;
+  };
+  assert.match(texte("non"), /sa banque ou à un notaire/);
+  pieces.depot = enTexte("ATTESTATION DE DÉPÔT DES FONDS\nLa banque atteste avoir reçu en dépôt la somme de 1 250 euros, capital de la société en formation Atelier Boréal.\nFait à Lyon, le 15 janvier 2027");
+  const { projet: final } = monter({ ...complet, statuts_valides: projet.aValider, signature_ville: "Lyon", signature_date: "01/02/2027" });
+  pieces.signes = { ...enTexte(lignes(final).join("\n")), signatureElectronique: true };
+  assert.match(texte("non"), /support d'annonces légales/);
+  // Les statuts signés renvoient à un acte séparé : c'est lui qui manque.
+  const separe = monter({ ...complet, statuts_valides: monter(complet, "oui").projet.aValider }, "oui").projet;
+  pieces.signes = { ...enTexte(lignes(separe).join("\n")), signatureElectronique: true };
+  assert.match(texte("oui"), /Légalgo ne le rédige pas encore/);
+});
+
 test("signature : à envoyer, en attente, à renvoyer si le texte change, puis signée", () => {
   const complet = { ...CLIENT, ...EQUIPE, signature_ville: "Lyon", signature_date: "01/02/2027" };
   const { projet } = monter(complet);
