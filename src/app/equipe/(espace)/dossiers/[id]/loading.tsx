@@ -1,5 +1,10 @@
+import liste from "@/components/espace/liste.module.css";
 import { Attente } from "@/components/ui/attente";
 
 export default function Chargement() {
-  return <Attente />;
+  return (
+    <div className={liste.page}>
+      <Attente />
+    </div>
+  );
 }

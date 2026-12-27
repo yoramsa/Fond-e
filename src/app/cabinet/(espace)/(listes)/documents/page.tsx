@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { LignesDocuments } from "@/components/cabinet/lignes";
-import styles from "@/components/cabinet/repertoire.module.css";
 import { Filtres } from "@/components/espace/filtres";
 import liste from "@/components/espace/liste.module.css";
 import { adresse, lirePage, Pagination } from "@/components/espace/pagination";
@@ -40,12 +39,12 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const gardes = { q, type, etat, client, societe };
   const filtree = Boolean(q || type || etat || client || societe);
   return (
-    <div className={styles.page}>
-      <div className={styles.tete}>
+    <div className={liste.page}>
+      <div className={liste.tete}>
         <h1>Vos documents</h1>
       </div>
       {total === 0 && !filtree ? null : (
-        <div className={styles.barre}>
+        <div className={liste.barre}>
           <Filtres
             valeur={q}
             placeholder="Document, client, société"
@@ -56,12 +55,10 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
             ]}
           />
           {fiche ? (
-            <div>
-              <Link href={adresse("/cabinet/documents", { q, type, etat })} className={liste.puce} aria-label={`Ne plus limiter à ${fiche}`} style={{ width: "fit-content" }}>
+              <Link href={adresse("/cabinet/documents", { q, type, etat })} className={liste.puce} aria-label={`Ne plus limiter à ${fiche}`}>
                 {fiche}
                 <Icone nom="x" />
               </Link>
-            </div>
           ) : null}
         </div>
       )}

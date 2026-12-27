@@ -4,6 +4,7 @@ import { SuiviLecture } from "@/components/dossier/suivi-lecture";
 import { Filtres } from "@/components/espace/filtres";
 import liste from "@/components/espace/liste.module.css";
 import { adresse, lirePage, Pagination } from "@/components/espace/pagination";
+import { rangEtape } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";
 import { Vide } from "@/components/ui/vide";
 import { nomDossier } from "@/lib/adresses";
@@ -49,7 +50,7 @@ export default async function ATraiterPage({ searchParams }: { searchParams: Pro
   const presentees: LigneATraiter[] = lignes.flatMap((ligne) => {
     const charge = charges.get(ligne.id);
     if (!charge) return [];
-    const { icone, action: titre, raison, texte, lien, bloque, valeurs } = prochainPas(charge);
+    const { action: titre, raison, texte, lien, bloque, valeurs } = prochainPas(charge);
     return [
       {
         id: ligne.id,
@@ -59,7 +60,8 @@ export default async function ATraiterPage({ searchParams }: { searchParams: Pro
         age: anciennete(ligne.depuis),
         responsable: ligne.responsable_nom,
         occupe: ligne.attendu === "legalgo",
-        icone, titre, raison, texte, lien, bloque, valeurs,
+        rang: rangEtape(ligne.formality_type, ligne.etape),
+        titre, raison, texte, lien, bloque, valeurs,
         fait: travailFait(charge).map((fait) => fait.texte),
       },
     ];
@@ -73,12 +75,12 @@ export default async function ATraiterPage({ searchParams }: { searchParams: Pro
       <FileATraiter key={`${q}|${parametres.a}|${parametres.action}|${parametres.cabinet}|${bloques}|${page}`} lignes={presentees}>
         <div className={liste.tete}>
           <h1>{q ? pluriel(total, "dossier trouvé", "dossiers trouvés") : aTraiter === 0 ? "Rien à traiter" : pluriel(aTraiter, "dossier à traiter", "dossiers à traiter")}</h1>
-          <nav className={liste.segment} aria-label="Quels dossiers">
+          <nav className={liste.onglets} aria-label="Quels dossiers">
             <Link href={adresse("/equipe", { ...garder, a: undefined })} aria-current={moi ? undefined : "page"}>
               Toute l&apos;équipe
             </Link>
             <Link href={adresse("/equipe", { ...garder, a: "moi" })} aria-current={moi ? "page" : undefined}>
-              Les miens, {compter(miens)}
+              Les miens {compter(miens)}
             </Link>
           </nav>
         </div>
@@ -111,7 +113,7 @@ export default async function ATraiterPage({ searchParams }: { searchParams: Pro
               aria-current={bloques ? "true" : undefined}
             >
               <Icone nom="prohibit" />
-              Bloqués, {arretes}
+              Bloqués {arretes}
             </Link>
           ) : null}
         </div>

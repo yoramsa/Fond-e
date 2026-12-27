@@ -7,13 +7,12 @@
 .recherche,
 .choix,
 .filtres select {
-  height: 46px;
+  height: 48px;
   border: 0;
   border-radius: 12px;
   background-color: var(--surface);
-  box-shadow: inset 0 0 0 1.5px var(--trait);
+  box-shadow: inset 0 0 0 1px var(--trait-fort);
   color: var(--doux);
-  font-weight: 560;
   font-size: 16px;
   transition: box-shadow 0.15s;
 }
@@ -56,19 +55,20 @@
   max-width: 220px;
   padding: 0 38px 0 14px;
   background: var(--surface)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 256 256' fill='%234D635C'%3E%3Cpath d='M213.7 101.7l-80 80a8 8 0 0 1-11.4 0l-80-80a8 8 0 0 1 11.4-11.4L128 164.7l74.3-74.4a8 8 0 0 1 11.4 11.4Z'/%3E%3C/svg%3E")
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 256 256' fill='%234c5c54'%3E%3Cpath d='M213.7 101.7l-80 80a8 8 0 0 1-11.4 0l-80-80a8 8 0 0 1 11.4-11.4L128 164.7l74.3-74.4a8 8 0 0 1 11.4 11.4Z'/%3E%3C/svg%3E")
     no-repeat right 13px center;
   text-overflow: ellipsis;
 }
 .filtres .actif {
   color: var(--foret);
+  background-color: var(--tendre);
   box-shadow: inset 0 0 0 1.5px var(--foret);
 }
 .recherche:focus-within,
 .choix:focus-within,
 .filtres select:focus {
   outline: 0;
-  box-shadow: inset 0 0 0 2.5px var(--foret);
+  box-shadow: inset 0 0 0 2px var(--foret);
 }
 @media (max-width: 700px) {
   .filtres {

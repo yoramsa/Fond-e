@@ -11,7 +11,7 @@ export function Historique({ faits, suite, page, avance, nommer }: { faits: read
   const jours = new Map<string, ReturnType<typeof raconterHistorique>>();
   for (const fait of raconterHistorique(faits)) jours.set(jourRelatif(fait.a), [...(jours.get(jourRelatif(fait.a)) ?? []), fait]);
   return (
-    <section id="historique">
+    <section id="historique" data-bloc="historique">
       <h2>Historique</h2>
       {faits.length === 0 ? <p className="doux">Rien à signaler pour l&apos;instant.</p> : null}
       {[...jours].map(([jour, liste]) => (

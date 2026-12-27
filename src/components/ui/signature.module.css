@@ -1,0 +1,240 @@
+/* Les pièces qui font reconnaître Légalgo : le panneau d'action, les badges, les étiquettes, la chronologie. */
+
+/* Le panneau vert forêt porte une seule chose : ce qui attend la personne qui regarde. */
+.panneau {
+  --titres: #fff;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 34px 40px 36px 92px;
+  border-radius: 20px;
+  background: var(--foret);
+  color: #fff;
+  animation: monter 0.4s var(--elan) both;
+}
+/* Trois filets, comme la marge d'un registre. */
+.panneau::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 34px;
+  width: 27px;
+  background: linear-gradient(90deg, #c8ebad8c 1.5px, #0000 1.5px 12px, #c8ebad66 12px 13.5px, #0000 13.5px 25px, #c8ebad8c 25px 26.5px, #0000 26.5px);
+}
+.panneau::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  right: -190px;
+  bottom: -250px;
+  width: 520px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--foret-clair);
+}
+.panneau h2 {
+  font-size: 38px;
+  max-width: 19em;
+}
+.panneau h2::after {
+  content: "";
+  display: block;
+  width: 52px;
+  height: 4px;
+  margin-top: 16px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.panneau p {
+  max-width: 40em;
+  margin-top: 14px;
+  color: #e3ece4;
+  font-size: 17px;
+}
+.panneau .etiquette {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.gestes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  margin-top: 24px;
+}
+.panneau .gestes :global(.lien) {
+  color: #fff;
+  text-decoration-color: #ffffff80;
+}
+
+/* Rien à faire : le panneau s'efface, dans un ton sauge. */
+.calme {
+  --titres: var(--foret);
+  background: var(--sauge-f);
+  color: var(--texte);
+}
+.calme::before {
+  background: linear-gradient(90deg, #7da38780 1.5px, #0000 1.5px 12px, #7da38766 12px 13.5px, #0000 13.5px 25px, #7da38780 25px 26.5px, #0000 26.5px);
+}
+.calme::after {
+  background: #dfe8d2;
+}
+.calme h2 {
+  font-size: 32px;
+}
+.calme h2::after {
+  background: var(--sauge);
+}
+.calme p {
+  color: var(--doux);
+}
+.calme .etiquette {
+  color: var(--mousse);
+}
+.panneau.calme .gestes :global(.lien) {
+  color: var(--foret);
+  text-decoration-color: var(--trait-fort);
+}
+
+/* Titre à gauche, action à droite. */
+.large {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px 40px;
+}
+.large .gestes {
+  flex: none;
+  max-width: 45%;
+  justify-content: flex-end;
+  margin-top: 0;
+}
+
+.etiquette {
+  color: var(--mousse);
+  font: 680 12.5px/1.4 var(--courant);
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 3px 13px;
+  border-radius: 15px;
+  background: var(--sauge-f);
+  color: var(--texte);
+  font-size: 14.5px;
+  font-weight: 560;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.badge::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sauge);
+}
+.vous,
+.accepte {
+  background: var(--accent);
+  color: var(--nuit);
+}
+.vous::before {
+  background: var(--foret);
+}
+.legalgo::before,
+.accepte::before,
+.termine::before {
+  background: var(--ok);
+}
+.termine {
+  background: var(--tendre);
+}
+.client,
+.neutre {
+  background: var(--creux);
+}
+.neutre::before {
+  background: var(--trait-fort);
+}
+.alerte {
+  background: var(--ambre-f);
+  color: #5a3900;
+}
+.alerte::before {
+  background: #cf7b00;
+}
+.erreur {
+  background: var(--rouge-f);
+  color: #7d2a1f;
+}
+.erreur::before {
+  background: var(--rouge);
+}
+
+@media (max-width: 1000px) {
+  .panneau {
+    padding: 28px 28px 30px 70px;
+  }
+  .panneau::before {
+    left: 22px;
+  }
+  .panneau h2 {
+    font-size: 32px;
+  }
+  .calme h2 {
+    font-size: 28px;
+  }
+}
+@media (max-width: 860px) {
+  .large {
+    display: block;
+  }
+  .large .gestes {
+    max-width: none;
+    justify-content: flex-start;
+    margin-top: 22px;
+  }
+}
+@media (max-width: 700px) {
+  .panneau {
+    padding: 24px 20px 22px 40px;
+    border-radius: 18px;
+  }
+  .panneau::before {
+    left: 12px;
+    width: 14px;
+    background: linear-gradient(90deg, #c8ebad80 1px, #0000 1px 6px, #c8ebad66 6px 7px, #0000 7px 12px, #c8ebad80 12px 13px, #0000 13px);
+  }
+  .calme::before {
+    background: linear-gradient(90deg, #7da38780 1px, #0000 1px 6px, #7da38766 6px 7px, #0000 7px 12px, #7da38780 12px 13px, #0000 13px);
+  }
+  .panneau h2 {
+    font-size: 28px;
+  }
+  .calme h2 {
+    font-size: 25px;
+  }
+  .panneau h2::after {
+    width: 42px;
+    height: 3px;
+    margin-top: 12px;
+  }
+  .panneau p {
+    font-size: 16px;
+  }
+  .gestes {
+    margin-top: 20px;
+  }
+  .gestes > :global(.btn) {
+    width: 100%;
+  }
+}

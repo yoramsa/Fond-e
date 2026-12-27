@@ -99,7 +99,7 @@ async function ecrans() {
     const jeu = await p.evaluate(() => {
       window.scrollTo(0, document.documentElement.scrollHeight);
       const lignes = [...document.querySelectorAll('main a[href^="/cabinet/dossiers/"]')].filter((a) => !a.href.endsWith("/nouveau"));
-      const barre = [...document.querySelectorAll("main div")].find((e) => getComputedStyle(e).position === "fixed");
+      const barre = [...document.querySelectorAll("nav, main div")].find((e) => getComputedStyle(e).position === "fixed");
       return { bas: Math.max(...lignes.map((a) => a.getBoundingClientRect().bottom)), barre: barre.getBoundingClientRect().top };
     });
     ok("accueil : la barre fixe laisse voir la dernière formalité", jeu.bas <= jeu.barre, jeu);

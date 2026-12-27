@@ -1,0 +1,28 @@
+.onglets {
+  margin-block: 26px 24px;
+}
+.onglets small {
+  font-size: 13.5px;
+  font-weight: 560;
+  opacity: 0.75;
+}
+/* Un bloc réaffiché rejoue son entrée ; ceux qui restent ne bougent pas. */
+.contenu [data-bloc] {
+  animation: paraitre 0.25s ease-out;
+}
+.contenu[data-vue=""] [data-reserve],
+.contenu:not([data-vue=""]) [data-ensemble],
+.contenu[data-vue="informations"] [data-bloc]:not([data-bloc="informations"]),
+.contenu[data-vue="societes"] [data-bloc]:not([data-bloc="societes"]),
+.contenu[data-vue="clients"] [data-bloc]:not([data-bloc="clients"]),
+.contenu[data-vue="formalites"] [data-bloc]:not([data-bloc="formalites"]),
+.contenu[data-vue="demandes"] [data-bloc]:not([data-bloc="demandes"]),
+.contenu[data-vue="documents"] [data-bloc]:not([data-bloc="documents"]),
+.contenu[data-vue="historique"] [data-bloc]:not([data-bloc="historique"]) {
+  display: none;
+}
+@media (max-width: 700px) {
+  .onglets {
+    margin-block: 20px;
+  }
+}

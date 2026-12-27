@@ -5,10 +5,7 @@
   align-items: start;
 }
 .cabinets {
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: var(--o2);
-  padding: 4px 26px;
+  border-block: 1px solid var(--trait);
 }
 .cabinets li {
   display: grid;
@@ -23,6 +20,9 @@
 .cabinets b,
 .cabinets small {
   display: block;
+}
+.cabinets b {
+  font: 560 19px/1.25 var(--titre);
 }
 .cabinets small {
   color: var(--doux);
@@ -40,10 +40,12 @@
     gap: 40px;
   }
 }
-@media (max-width: 700px) {
-  .cabinets {
-    padding: 2px 18px;
+@media (max-width: 1100px) {
+  .interlocuteur select {
+    height: 44px;
   }
+}
+@media (max-width: 700px) {
   .cabinets li {
     padding: 14px 0;
     gap: 4px 12px;

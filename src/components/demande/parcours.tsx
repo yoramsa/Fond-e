@@ -227,8 +227,11 @@ export function Parcours({
             <div className={styles.haut}>
               <button type="button" className={styles.retour} onClick={retour}>
                 <Icone nom="arrow-left" />
-                Retour
+                <span className={styles.mot}>Retour</span>
               </button>
+              <b className={`coupe ${styles.titre}`} aria-hidden="true">
+                {titre}
+              </b>
               <span className={styles.compteur} role="status">
                 {enAttente ? (
                   <>
@@ -249,7 +252,7 @@ export function Parcours({
         ) : (
           <div className={styles.haut}>
             <span className={styles.logo}>
-              <Logo clair={vue.nom === "debut" && premiere} />
+              <Logo clair />
             </span>
             {quitter ? (
               <Link href={quitter} className="lien">
@@ -336,6 +339,7 @@ export function Parcours({
               <div className={styles.pied}>
                 <button type="submit" className="btn btn1">
                   Continuer
+                  <Icone nom="arrow-right" />
                 </button>
                 {element.facultatif ? (
                   <button
@@ -400,6 +404,11 @@ export function Parcours({
             </div>
           )}
         </div>
+        {element && restants.length > 0 ? (
+          <button type="button" className={`lien ${styles.pause}`} onClick={() => aller({ nom: "fin" })}>
+            Reprendre plus tard
+          </button>
+        ) : null}
       </main>
     </div>
   );

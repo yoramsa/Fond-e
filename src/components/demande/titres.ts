@@ -24,6 +24,13 @@ const COURTS: Record<string, string> = {
 export const titreCourt = ({ genre, code, libelle }: Pick<ElementAffiche, "genre" | "code" | "libelle">) =>
   COURTS[`${genre}:${code}`] ?? libelle;
 
+/** « Le capital, le siège de la société ». */
+export const enumerer = (elements: readonly Pick<ElementAffiche, "genre" | "code" | "libelle">[], suite = false): string =>
+  elements
+    .map(titreCourt)
+    .map((titre, i) => (i > 0 || suite ? titre.replace(/^(Le|La|Les|L') ?/, (article) => article.toLowerCase()) : titre))
+    .join(", ");
+
 const CHOIX: Record<string, NomIcone> = {
   "Au domicile du président": "house-simple",
   "Dans un local loué": "storefront",

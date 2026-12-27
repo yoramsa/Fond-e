@@ -62,7 +62,7 @@
 .liste li > svg {
   width: 24px;
   height: 24px;
-  color: #4c8a3a;
+  color: var(--ok);
 }
 .liste b,
 .liste small {

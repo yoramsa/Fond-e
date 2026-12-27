@@ -1,26 +1,42 @@
 .page {
-  padding: 34px 56px 50px;
-  max-width: 1400px;
+  padding: 24px var(--page) 50px;
 }
-.etape {
-  display: none;
+.route {
+  margin-top: 36px;
 }
 .maintenant {
-  margin-top: 40px;
+  --titres: #fff;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 430px;
-  border-radius: 26px;
+  border-radius: 20px;
   overflow: hidden;
   background: var(--foret);
   color: #fff;
-  box-shadow: var(--o3);
   animation: monter 0.45s var(--elan) both;
 }
 .simple {
   grid-template-columns: minmax(0, 1fr);
 }
 .texte {
-  padding: 42px 44px;
+  position: relative;
+  padding: 38px 44px 40px 92px;
+}
+/* Les trois filets des panneaux Légalgo. */
+.texte::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 34px;
+  width: 27px;
+  background: linear-gradient(90deg, #c8ebad8c 1.5px, #0000 1.5px 12px, #c8ebad66 12px 13.5px, #0000 13.5px 25px, #c8ebad8c 25px 26.5px, #0000 26.5px);
+}
+.texte h2::after {
+  content: "";
+  display: block;
+  width: 52px;
+  height: 4px;
+  margin-top: 16px;
+  border-radius: 2px;
+  background: var(--accent);
 }
 .texte h2 {
   font-size: 44px;
@@ -29,7 +45,7 @@
 .texte p {
   max-width: 34em;
   margin: 14px 0 28px;
-  color: #cddfd4;
+  color: var(--pale);
   font-size: 17.5px;
 }
 .lecture {
@@ -47,7 +63,7 @@
   position: relative;
   overflow: hidden;
   min-height: 250px;
-  background: #204b40;
+  background: #1a4a3e;
 }
 .feuille {
   position: absolute;
@@ -97,7 +113,7 @@
   border-top: 1px solid var(--trait);
 }
 .fait svg {
-  color: #4c8a3a;
+  color: var(--ok);
 }
 .fait a {
   margin-left: auto;
@@ -116,9 +132,6 @@
   font-size: 15px;
 }
 @media (max-width: 1100px) {
-  .page {
-    padding-inline: 32px;
-  }
   .maintenant:not(.simple) {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
@@ -131,7 +144,10 @@
     grid-template-columns: minmax(0, 1fr) 240px;
   }
   .texte {
-    padding: 32px 28px;
+    padding: 30px 28px 30px 76px;
+  }
+  .texte::before {
+    left: 26px;
   }
   .texte h2 {
     font-size: 33px;
@@ -145,18 +161,6 @@
     font-size: 17px;
   }
 }
-@media (max-width: 860px) {
-  .route {
-    display: none;
-  }
-  .etape {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    font-weight: 620;
-  }
-}
 @media (max-width: 700px) {
   .page {
     padding: 20px 18px 40px;
@@ -164,11 +168,13 @@
   .maintenant,
   .maintenant:not(.simple) {
     grid-template-columns: minmax(0, 1fr);
-    margin-top: 18px;
-    border-radius: 22px;
+    border-radius: 18px;
   }
   .texte {
-    padding: 24px 22px;
+    padding: 24px 20px 22px;
+  }
+  .texte::before {
+    display: none;
   }
   .texte h2 {
     font-size: 32px;

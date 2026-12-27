@@ -2,6 +2,7 @@
   padding-inline: max(24px, calc(50% - 610px));
 }
 .hero {
+  --titres: #fff;
   position: relative;
   min-height: 800px;
   overflow: hidden;
@@ -58,7 +59,7 @@
 }
 .accroche p {
   font-size: 21px;
-  color: #d9e7de;
+  color: var(--pale);
   margin: 28px 0 36px;
   max-width: 25em;
   animation: monter 0.6s var(--elan) 0.08s both;
@@ -112,7 +113,7 @@
 }
 .fAdresse span,
 .facture p span {
-  background: linear-gradient(#bde6a3, #bde6a3) 0 0 / 100% 100% no-repeat;
+  background: linear-gradient(#c8ebad, #c8ebad) 0 0 / 100% 100% no-repeat;
   padding: 2px 3px;
   border-radius: 3px;
   -webkit-box-decoration-break: clone;
@@ -169,7 +170,7 @@
   margin-top: -12px;
   width: 24px;
   height: 24px;
-  color: #4c8a3a;
+  color: var(--ok);
 }
 .r1 {
   left: 400px;
@@ -213,6 +214,7 @@
   box-shadow: var(--o2);
 }
 .service li:first-child {
+  --titres: #fff;
   background: var(--foret);
   color: #fff;
 }
@@ -230,7 +232,7 @@
   color: var(--doux);
 }
 .service li:first-child > p {
-  color: #cddfd4;
+  color: var(--pale);
 }
 .vueCabinet,
 .vueClient,
@@ -294,6 +296,13 @@
 }
 
 .chemin {
+  --titres: #fff;
+  --texte: #fff;
+  --doux: var(--pale);
+  --fond: var(--foret);
+  --trait: #ffffff3d;
+  --fait: var(--accent);
+  --fait-sur: var(--nuit);
   background: var(--foret);
   color: #fff;
   padding-block: 104px 96px;
@@ -332,7 +341,7 @@
   font-weight: 640;
 }
 .disponible li:first-child svg {
-  color: #4c8a3a;
+  color: var(--ok);
 }
 .disponible span {
   margin-left: auto;

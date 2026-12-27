@@ -310,9 +310,16 @@ export function Verification({
           {insecable(question.titre)}
         </h1>
         {question.valeur ? (
-          <p className={styles.valeur}>
-            <mark>{question.valeur}</mark>
-          </p>
+          <div className={styles.provenance}>
+            <p>
+              <Icone nom="file-text" />
+              {question.genre === "valeur" ? `Lu dans ce document, page ${question.page}` : "Ce que Légalgo en dit"}
+            </p>
+            <p className={styles.valeur}>
+              <mark>{question.valeur}</mark>
+            </p>
+            {question.genre === "valeur" && !question.repere ? <p>Passage non localisé : vérifiez sur la page.</p> : null}
+          </div>
         ) : null}
         {question.note ? <p className={styles.note}>{insecable(question.note)}</p> : null}
         {"cible" in question && (question.genre === "absente" || mode === "corriger") ? (
@@ -393,18 +400,20 @@ export function Verification({
           <span className="ordi">{document.titre}, </span>
           {document.societe}
         </p>
-        <span className={styles.fichier}>
-          <a href={document.url} target="_blank" rel="noreferrer">
-            Ouvrir le fichier
-          </a>
-        </span>
+        <a href={document.url} target="_blank" rel="noreferrer" className={styles.fichier}>
+          <Icone nom="arrow-square-out" />
+          <span className="ordi">Ouvrir le fichier</span>
+          <span className="masque tel">Ouvrir le fichier</span>
+        </a>
       </header>
       <div className={styles.visionneuse}>
         <Visionneuse url={document.url} nom={document.nom} page={passage?.page ?? 1} reperes={reperes} />
       </div>
       <main className={styles.panneau}>
         <div className={styles.points}>
-          <span role="status">{position && !document.enCours ? `Point ${position.rang} sur ${position.total}` : document.titre}</span>
+          <span role="status" className={position && !document.enCours ? styles.rang : undefined}>
+            {position && !document.enCours ? `Point ${position.rang} sur ${position.total}` : document.titre}
+          </span>
           {position && position.total > 1 ? (
             <nav aria-label="Points à régler">
               {[
@@ -555,6 +564,17 @@ export function Verification({
             </details>
           </div>
         )}
+
+        {question && question.genre !== "ecart" && !document.enCours && !document.ecarte ? (
+          <div className={styles.barre}>
+            <Link href={`${retour}/documents` as Route} className="btn btn2 btnp">
+              Retour
+            </Link>
+            <Link href={demande} className="btn btn2 btnp">
+              Demander une précision
+            </Link>
+          </div>
+        ) : null}
       </main>
     </div>
   );

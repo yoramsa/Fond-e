@@ -2,9 +2,9 @@ import Link from "@/components/ui/lien";
 import { notFound } from "next/navigation";
 import { MessageFin } from "@/components/equipe/message-fin";
 import { Avatar } from "@/components/ui/avatar";
-import { ETAPES, rangEtape } from "@/components/ui/etapes";
+import { rangEtape } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";
-import { MiniRoute, Route } from "@/components/ui/route";
+import { Route } from "@/components/ui/route";
 import { Apercu } from "@/components/visionneuse/apercu";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
 import { requireEquipe } from "@/lib/auth/guards";
@@ -39,14 +39,6 @@ export default async function VueDEnsemble({ params }: { params: Promise<{ id: s
 
   return (
     <div className={styles.page}>
-      <p className={styles.etape}>
-        Étape {rang} sur {ETAPES.length}, {ETAPES[rang - 1]?.toLowerCase()}
-        <MiniRoute rang={rang} terminee={etape.terminee} />
-      </p>
-      <div className={styles.route}>
-        <Route rang={rang} terminee={etape.terminee} />
-      </div>
-
       <section key={pas.cle} className={`${styles.maintenant} ${document ? "" : styles.simple}`} aria-label="Maintenant">
         <div className={styles.texte}>
           {occupe ? (
@@ -84,6 +76,10 @@ export default async function VueDEnsemble({ params }: { params: Promise<{ id: s
           </div>
         ) : null}
       </section>
+
+      <div className={styles.route}>
+        <Route rang={rang} terminee={etape.terminee} />
+      </div>
 
       {remis ? (
         <MessageFin societe={nomDossier(dossier)} siren={remis.siren} chemin={`/cabinet/dossiers/${id}`} auteur={equipe.nom} />

@@ -14,9 +14,12 @@ export function Notes({ cible, notes }: { cible: Cible; notes: readonly Note[] }
   const [ouvert, setOuvert] = useState(false);
   const [aSupprimer, setASupprimer] = useState<string | null>(null);
   return (
-    <section>
-      <h3>Notes du cabinet</h3>
-      <p className="doux petit">Visibles seulement par votre cabinet.</p>
+    <section data-ensemble className={styles.privees}>
+      <h2>Notes du cabinet</h2>
+      <p className="doux petit">
+        <Icone nom="lock-simple" />
+        Visibles seulement par votre cabinet.
+      </p>
       <ul className={styles.notes}>
         {notes.map(({ id, texte, created_at }) => (
           <li key={id}>

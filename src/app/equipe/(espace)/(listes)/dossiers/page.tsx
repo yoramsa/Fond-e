@@ -77,17 +77,18 @@ export default async function DossiersPage({ searchParams }: { searchParams: Pro
           <p>{q ? `Rien ne correspond à « ${q} ». Essayez un autre nom, ou la référence.` : "Les dossiers arrivent quand un cabinet confie une formalité."}</p>
         </Vide>
       ) : (
-        <ul className={styles.dossiers}>
+        <ul className={`${liste.lignes} ${styles.dossiers}`}>
           {lignes.map((ligne) => (
             <li key={ligne.id}>
               <Link href={adresseDossier(ligne.id)}>
-                <span className={styles.nom}>
+                <span className={liste.nom}>
                   <b>{nomDossier(ligne)}</b>
                   <small>
-                    {ligne.company_name ? ligne.client_full_name : ligne.cabinet}, {ligne.ref}
+                    {ligne.company_name ? `${ligne.client_full_name}, ` : null}
+                    {ligne.ref}
                   </small>
                 </span>
-                <span className={styles.cabinet}>{ligne.cabinet}</span>
+                <span className={`${liste.filet} ${styles.cabinet}`}>{ligne.cabinet}</span>
                 <span className={styles.etape}>
                   <MiniRoute rang={rangEtape(ligne.formality_type, ligne.etape)} terminee={ligne.action === "termine"} />
                   <small>{ligne.etape}</small>

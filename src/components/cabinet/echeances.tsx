@@ -23,8 +23,8 @@ export function Echeances({
   const { run, ensuite, pending, error } = useAction();
   const [ouvert, setOuvert] = useState(false);
   return (
-    <section>
-      <h3>Échéances</h3>
+    <section data-bloc="informations">
+      <h2>Échéances</h2>
       <ul className={`${styles.liens} ${styles.echeances}`}>
         {echeances.map(({ id, libelle, le, faite_le }) => (
           <li key={id} className={faite_le ? styles.faite : undefined}>

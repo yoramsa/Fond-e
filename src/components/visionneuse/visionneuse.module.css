@@ -3,7 +3,7 @@
   display: grid;
   grid-template-columns: 104px minmax(0, 1fr);
   min-height: 0;
-  background: #1d2d28;
+  background: var(--foret);
   color: #fff;
 }
 /* Une seule page : pas de colonne de vignettes. */
@@ -20,7 +20,7 @@
   align-content: start;
   overflow-y: auto;
   scrollbar-width: none;
-  background: #15221e;
+  background: var(--nuit);
 }
 .vignette {
   width: 76px;
@@ -59,7 +59,7 @@
   justify-items: center;
   gap: 10px;
   text-align: center;
-  color: #cddfd4;
+  color: var(--pale);
 }
 .message b {
   color: #fff;
@@ -77,8 +77,8 @@
   display: flex;
   align-items: center;
   padding: 6px;
-  border-radius: 18px;
-  background: #0d1814f2;
+  border-radius: 14px;
+  background: #0b2a22f5;
   box-shadow: 0 14px 34px #0008;
   font-weight: 600;
   font-size: 15px;

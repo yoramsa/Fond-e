@@ -40,7 +40,7 @@ export default async function TraitementsPage({ searchParams }: { searchParams: 
         <h1>Lectures de documents</h1>
         <div className={styles.filtres}>
           <Filtres valeur={recherche.q} placeholder="Dossier, fichier ou identifiant" date={recherche.jour} gardes={{ etat }} />
-          <nav className={liste.segment} aria-label="État">
+          <nav className={liste.onglets} aria-label="État">
             <Link href={adresse("/console/traitements", filtres)} aria-current={etat ? undefined : "page"}>
               Toutes
             </Link>

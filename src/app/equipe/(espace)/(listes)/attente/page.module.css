@@ -10,13 +10,10 @@
   letter-spacing: 0;
 }
 .relancer {
-  padding: 4px 26px;
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: var(--o2);
+  border-block: 1px solid var(--trait);
 }
 .temps {
-  padding: 0 26px;
+  border-block: 1px solid var(--trait);
 }
 .groupe li {
   display: grid;
@@ -39,6 +36,8 @@
 }
 .groupe b {
   display: block;
+  font: 560 19px/1.25 var(--titre);
+  overflow-wrap: anywhere;
 }
 .nom {
   padding: 6px 0;
@@ -67,12 +66,6 @@
   }
   .groupe h2 small {
     display: none;
-  }
-  .relancer {
-    padding: 2px 18px;
-  }
-  .temps {
-    padding: 0 2px;
   }
   .groupe li {
     grid-template-columns: minmax(0, 1fr) auto;

@@ -1,29 +1,8 @@
 .dossiers {
-  background: var(--surface);
-  border-radius: 20px;
-  box-shadow: var(--o2);
-  overflow: hidden;
-}
-.dossiers li + li {
   border-top: 1px solid var(--trait);
 }
-.dossiers a {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.3fr) 34px;
-  gap: 20px;
-  align-items: center;
-  min-height: 76px;
-  padding: 10px 26px;
-  transition: background-color 0.2s;
-}
-.nom b,
-.nom small,
-.etape small {
-  display: block;
-}
-.dossiers small {
-  color: var(--doux);
-  font-size: 14.5px;
+.dossiers > li > a:first-child {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.3fr) 36px;
 }
 .etape small {
   margin-top: 6px;
@@ -33,23 +12,15 @@
   color: var(--doux);
 }
 .agir {
-  font-weight: 600;
-}
-@media (hover: hover) {
-  .dossiers a:hover {
-    background: var(--fond);
-  }
+  font-weight: 620;
 }
 @media (max-width: 1000px) {
-  .dossiers a {
+  .dossiers > li > a:first-child {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 6px 14px;
-    padding: 15px 18px;
   }
   .cabinet,
-  .responsable {
-    display: none;
-  }
+  .responsable,
   .etape small {
     display: none;
   }

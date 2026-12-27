@@ -15,6 +15,7 @@ export function Filtres({
   gardes = {},
   choix = [],
   date,
+  page,
 }: {
   valeur: string;
   placeholder: string;
@@ -23,6 +24,8 @@ export function Filtres({
   choix?: readonly Choix[];
   /** Filtre par jour, « AAAA-MM-JJ » ou vide. */
   date?: string;
+  /** La liste à filtrer, si une fiche est ouverte à côté d'elle. */
+  page?: Route;
 }) {
   const router = useRouter();
   const chemin = usePathname();
@@ -34,7 +37,7 @@ export function Filtres({
     clearTimeout(attente.current);
     if (!form.current) return;
     const entrees = [...new FormData(form.current)].filter((entree): entree is [string, string] => typeof entree[1] === "string" && entree[1].trim() !== "");
-    lancer(() => router.replace(`${chemin}${entrees.length ? `?${new URLSearchParams(entrees)}` : ""}` as Route, { scroll: false }));
+    lancer(() => router.replace(`${page ?? chemin}${entrees.length ? `?${new URLSearchParams(entrees)}` : ""}` as Route, { scroll: false }));
   }
 
   return (

@@ -11,14 +11,11 @@ export function Compte({
   personne,
   accueil,
   nom,
-  vers,
   liens = [],
 }: {
   personne: Personne;
   accueil: Route;
   nom: string;
-  /** De quel côté le menu s'ouvre sur un grand écran. */
-  vers: "haut" | "bas";
   liens?: readonly { href: Route; label: string }[];
 }) {
   const espaces: { href: Route; label: string; ouvert: boolean }[] = [
@@ -27,7 +24,7 @@ export function Compte({
     { href: "/console", label: "Supervision", ouvert: personne.admin },
   ];
   return (
-    <details className={`${styles.compte} ${styles[vers]}`}>
+    <details className={styles.compte}>
       <summary aria-label={`Compte de ${nom}`}>
         <Avatar nom={nom} />
       </summary>

@@ -1,8 +1,7 @@
 /* Éléments communs aux listes de l'équipe, du cabinet et de la supervision. */
 .page {
+  padding: 40px var(--page) 64px;
   animation: monter 0.32s var(--elan) backwards;
-  padding: 38px 56px 60px;
-  max-width: 1400px;
 }
 .tete {
   display: flex;
@@ -10,97 +9,143 @@
   justify-content: space-between;
   align-items: center;
   gap: 16px 24px;
-  margin-bottom: 20px;
-}
-.tete h1 {
-  font-size: 42px;
+  margin-bottom: 22px;
 }
 .barre {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 16px;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
 }
-.segment {
-  display: inline-flex;
-  padding: 4px;
-  border-radius: 13px;
-  background: var(--creux);
+
+.barre > .onglets:not(:last-child) {
+  flex: 1 0 100%;
 }
-.segment a {
-  min-height: 38px;
-  display: grid;
-  place-items: center;
-  padding: 0 15px;
-  border-radius: 10px;
-  font-weight: 590;
-  font-size: 15px;
-  color: var(--doux);
-  white-space: nowrap;
-  transition:
-    background-color 0.2s,
-    color 0.2s;
-}
-.segment a[aria-current] {
-  background: var(--surface);
-  color: var(--texte);
-  box-shadow: var(--o1);
-}
+
+/* Filtres en pastilles : vert clair pour celui qui est posé. */
 .onglets {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
 }
-.onglets a {
+.onglets a,
+.onglets button,
+.puce {
   flex: none;
   min-height: 42px;
-  display: grid;
-  place-items: center;
-  padding: 0 15px;
-  border-radius: 11px;
-  font-weight: 590;
-  color: var(--doux);
-  transition:
-    background-color 0.2s,
-    color 0.2s;
-}
-.onglets a[aria-current] {
-  background: var(--foret);
-  color: #fff;
-}
-.puce {
-  height: 46px;
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 0 14px;
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1.5px var(--trait);
-  color: var(--doux);
-  font-weight: 560;
+  gap: 8px;
+  padding: 0 17px;
+  border-radius: 21px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--trait-fort);
+  color: var(--texte);
+  font-size: 15.5px;
+  font-weight: 540;
   white-space: nowrap;
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s;
+}
+.onglets [aria-current],
+.onglets [aria-pressed="true"],
+.puce[aria-current] {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--nuit);
+  font-weight: 660;
 }
 .puce svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
-.puce[aria-current] {
-  color: var(--rouge);
-  background: var(--rouge-f);
-  box-shadow: inset 0 0 0 1.5px #e3b3aa;
+
+/* Des lignes séparées par un filet. La ligne ouverte porte une barre forêt. */
+.lignes > li {
+  position: relative;
+  border-bottom: 1px solid var(--trait);
+}
+.lignes > li > a:first-child {
+  position: relative;
+  display: grid;
+  gap: 6px 22px;
+  align-items: center;
+  min-height: 78px;
+  padding: 12px 16px 12px 22px;
+  border-radius: 10px;
+  transition: background-color 0.2s;
+}
+.lignes > li > a:first-child::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  border-radius: 10px 0 0 10px;
+  background: var(--foret);
+  transform: scaleY(0);
+  transition: transform 0.28s var(--elan);
+}
+.lignes > li > a[aria-current="true"] {
+  background: var(--tendre);
+}
+.lignes > li > a[aria-current="true"]::before {
+  transform: none;
+}
+.lignes [aria-current="true"] [class*="badge"] {
+  background: var(--surface);
+}
+.lignes small {
+  display: block;
+  color: var(--doux);
+  font-size: 14.5px;
+}
+.lignes > li > a:first-child > svg:last-child {
+  justify-self: end;
+  width: 20px;
+  height: 20px;
+  color: var(--foret);
+  transition: transform 0.2s var(--elan);
+}
+.nom b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font: 560 19px/1.25 var(--titre);
+  letter-spacing: -0.012em;
+}
+/* Le filet vertical entre qui et quoi. */
+.filet {
+  padding-left: 22px;
+  border-left: 1px solid var(--trait-fort);
+}
+@media (hover: hover) {
+  .onglets a:hover:not([aria-current]),
+  .onglets button:hover:not([aria-pressed="true"]),
+  .puce:hover:not([aria-current]) {
+    background: var(--creux);
+  }
+  .lignes > li > a:first-child:hover:not([aria-current="true"]) {
+    background: var(--creux);
+  }
+  .lignes > li > a:first-child:hover > svg:last-child {
+    transform: translateX(4px);
+  }
 }
 .note {
+  margin-bottom: 14px;
   color: var(--doux);
   font-size: 15px;
-  margin-bottom: 14px;
 }
 .note select {
   min-height: 44px;
   padding: 0 10px;
-  border: 1px solid var(--trait);
-  border-radius: 12px;
+  border: 1px solid var(--trait-fort);
+  border-radius: 10px;
   background: var(--surface);
   color: var(--texte);
   font: inherit;
@@ -110,30 +155,24 @@
   font-size: 14.5px;
   white-space: nowrap;
 }
-@media (max-width: 1100px) {
-  .page {
-    padding-inline: 32px;
-  }
-}
 @media (max-width: 700px) {
   .page {
-    padding: 12px 18px 32px;
+    padding: 22px 18px 36px;
   }
   .tete {
-    display: block;
-  }
-  .tete h1 {
-    font-size: 36px;
-    margin-bottom: 16px;
-  }
-  .segment {
-    display: flex;
-  }
-  .segment a {
-    flex: 1;
+    gap: 12px;
+    margin-bottom: 18px;
   }
   .onglets {
+    flex: 1 0 calc(100% + 36px);
     margin-inline: -18px;
     padding-inline: 18px;
+  }
+  .lignes > li > a:first-child {
+    padding: 14px 8px 14px 14px;
+  }
+  .filet {
+    padding: 0;
+    border: 0;
   }
 }

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   title: { default: "Légalgo, les formalités des cabinets comptables", template: "%s · Légalgo" },
   description: "Légalgo prend en charge les formalités des cabinets d'expertise comptable.",
 };
-export const viewport: Viewport = { themeColor: "#183D34", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#123C32", viewportFit: "cover" };
 
 // La politique de sécurité donne à chaque affichage un jeton unique : aucune page n'est figée.
 export const dynamic = "force-dynamic";

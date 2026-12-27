@@ -132,7 +132,7 @@ export function Presentation() {
 
         <section className={`${styles.chemin} ${styles.large}`}>
           <h2>Sept étapes, de l&apos;ouverture à la livraison</h2>
-          <Route rang={8} clair modele />
+          <Route rang={8} modele />
         </section>
 
         <section id="offre" className={`${styles.offre} ${styles.large}`}>

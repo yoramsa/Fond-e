@@ -24,7 +24,7 @@
   position: absolute;
   border-radius: 4px;
   mix-blend-mode: multiply;
-  background: #bde6a373;
+  background: #c8ebad73;
   pointer-events: none;
   transform-origin: left;
   animation: etendre 0.45s var(--elan) both;

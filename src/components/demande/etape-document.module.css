@@ -11,7 +11,7 @@
 .texte {
   margin-top: 10px;
   font-size: 16.5px;
-  color: #a9c2b6;
+  color: var(--pale);
 }
 .suite .texte {
   font-size: 17px;
@@ -25,7 +25,7 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: linear-gradient(140deg, #26362f, #16211c);
+  background: linear-gradient(140deg, #1a4a3e, #0b2a22);
 }
 .viseur > svg {
   position: absolute;
@@ -61,7 +61,7 @@
   left: 50%;
   transform: translateX(-50%);
   max-width: calc(100% - 100px);
-  background: #0d1814e6;
+  background: #0b2a22eb;
   border-radius: 20px;
   padding: 8px 16px;
   font-weight: 600;
@@ -95,7 +95,7 @@
   background: #fff;
   color: var(--nuit);
   box-shadow:
-    0 0 0 4px #0c1512,
+    0 0 0 4px var(--nuit),
     0 0 0 8px #fff;
   transition: transform 0.16s var(--elan);
 }
@@ -109,7 +109,7 @@
 .formats {
   text-align: center;
   font-size: 14px;
-  color: #a9c2b6;
+  color: var(--pale);
   margin-top: 12px;
 }
 
@@ -118,7 +118,7 @@
   height: 300px;
   margin-top: 24px;
   border-radius: 24px;
-  background: #1a2924;
+  background: #1a4a3e;
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -161,7 +161,7 @@
   position: absolute;
   inset: 0 0 auto;
   height: 12%;
-  background: linear-gradient(#bde6a300, #bde6a37a);
+  background: linear-gradient(#c8ebad00, #c8ebad7a);
   border-bottom: 2px solid #5da24a;
   animation: parcourir 1.8s ease-in-out infinite;
 }
@@ -170,7 +170,7 @@
   right: 14%;
   bottom: 24px;
   border-radius: 50%;
-  box-shadow: 0 0 0 7px #1a2924;
+  box-shadow: 0 0 0 7px #1a4a3e;
 }
 .suite h1 {
   margin-top: 28px;

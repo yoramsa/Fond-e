@@ -22,8 +22,8 @@ export function Personnes({ societeId, personnes }: { societeId: string; personn
     setQualite("");
   };
   return (
-    <section>
-      <h3>Clients liés</h3>
+    <section data-bloc="clients">
+      <h2>Clients liés</h2>
       <ul className={styles.liens}>
         {personnes.map(({ qualite: titre, fiche }) => (
           <li key={fiche.id}>

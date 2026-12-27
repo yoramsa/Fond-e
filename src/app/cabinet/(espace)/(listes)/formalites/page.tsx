@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Delai } from "@/components/cabinet/delai";
 import { LignesFormalites } from "@/components/cabinet/lignes";
-import styles from "@/components/cabinet/repertoire.module.css";
 import { Filtres } from "@/components/espace/filtres";
 import liste from "@/components/espace/liste.module.css";
 import { adresse, lirePage, Pagination } from "@/components/espace/pagination";
@@ -53,15 +52,15 @@ export default async function FormalitesPage({ searchParams }: { searchParams: P
   const filtree = Boolean(q || etape);
 
   return (
-    <div className={styles.page}>
-      <div className={styles.tete}>
+    <div className={liste.page}>
+      <div className={liste.tete}>
         <h1>Vos formalités</h1>
-        <Link href="/cabinet/dossiers/nouveau" className="btn btn1" aria-label="Confier une formalité">
+        <Link href="/cabinet/dossiers/nouveau" className="btn btna" aria-label="Confier une formalité">
           <Icone nom="plus" />
           <span className="ordi">Confier une formalité</span>
         </Link>
       </div>
-      <div className={styles.barre}>
+      <div className={liste.barre}>
         <nav className={liste.onglets} aria-label="État">
           <Link href={adresse("/cabinet/formalites", { ...gardes, etat: undefined })} aria-current={etat ? undefined : "page"}>
             Toutes {compte.toutes}

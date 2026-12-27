@@ -1,302 +1,283 @@
 .app {
-  display: grid;
   min-height: 100dvh;
-}
-.equipe {
-  grid-template-columns: 96px minmax(0, 1fr);
-}
-.supervision {
-  grid-template-columns: 236px minmax(0, 1fr);
-  background: var(--surface);
-}
-.rail {
-  position: sticky;
-  top: 0;
-  height: 100dvh;
   display: flex;
   flex-direction: column;
-  z-index: 20;
 }
-.rail nav a {
+.corps {
+  flex: 1;
+}
+.entete {
   position: relative;
-  transition:
-    background-color 0.2s,
-    color 0.2s;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  height: 68px;
+  padding: 0 var(--page);
+  background: var(--foret);
+  color: #fff;
 }
-.compte {
-  margin-top: auto;
+.logo {
+  flex: none;
+  padding: 10px 0;
+}
+.logo > span {
+  font-size: 27px;
+}
+.logo svg {
+  width: 34px;
+  height: 34px;
+}
+.lieu {
+  margin-left: 24px;
+  padding-left: 24px;
+  border-left: 1px solid #ffffff59;
+  max-width: 260px;
+  line-height: 28px;
+}
+.entete nav {
+  align-self: stretch;
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  padding: 0 20px 0 24px;
+}
+.entete nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 13px;
+  color: #e3ece4;
+  font-weight: 540;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+.entete nav a > svg {
+  display: none;
+}
+/* Le trait clair sous la page ouverte. */
+.entete nav a::after {
+  content: "";
+  position: absolute;
+  inset: auto 13px 11px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transition: transform 0.3s var(--elan);
+}
+.entete nav a[aria-current] {
+  color: #fff;
+  font-weight: 680;
+}
+.entete nav a[aria-current]::after {
+  transform: none;
+}
+.nombre {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--nuit);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
 }
 .court {
   display: none;
 }
+.entete :focus-visible {
+  outline-color: var(--accent);
+}
 
-.equipe .rail {
-  align-items: center;
-  padding: 24px 0 20px;
-  background: var(--nuit);
-  color: #a9c2b6;
+.recherche {
+  padding-left: 8px;
+  border-left: 1px solid #ffffff59;
 }
-.equipe .logo {
-  margin-bottom: 26px;
-}
-.equipe .logo span {
-  font-size: 0;
-  gap: 0;
-}
-.equipe .logo svg {
-  width: 38px;
-  height: 38px;
-}
-.equipe .rail nav {
+.recherche summary {
+  width: 44px;
+  height: 44px;
+  margin: -8px 6px -8px 0;
   display: grid;
-  gap: 6px;
+  place-items: center;
+  border-radius: 50%;
+  list-style: none;
 }
-.equipe .rail nav a {
-  width: 80px;
-  padding: 10px 0 8px;
-  border-radius: 14px;
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  font-size: 12.5px;
-  font-weight: 580;
+.recherche summary::-webkit-details-marker {
+  display: none;
 }
-.equipe .rail nav a[aria-current] {
-  background: #1f463b;
-  color: #fff;
+/* Un appui à côté referme la recherche. */
+.recherche[open] summary::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 40;
 }
-.equipe .rail nav a[aria-current] svg {
-  color: var(--accent);
-}
-.equipe .nombre {
+.recherche form {
   position: absolute;
-  top: 5px;
-  right: 12px;
-  min-width: 19px;
-  padding: 0 4px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--nuit);
-  font-weight: 720;
-  font-size: 11.5px;
-  line-height: 19px;
-  text-align: center;
-}
-
-.supervision .rail {
-  gap: 3px;
-  padding: 28px 14px 20px;
-  background: var(--fond);
-  box-shadow: inset -1px 0 0 var(--trait);
-}
-.supervision .logo {
-  padding: 0 12px 6px;
-}
-.espace {
-  padding: 0 12px 24px;
-  color: var(--doux);
-  font-size: 14.5px;
-}
-.supervision .rail nav {
-  display: grid;
-  gap: 3px;
-}
-.supervision .rail nav a {
+  z-index: 41;
+  right: var(--page);
+  top: calc(100% + 10px);
+  width: min(560px, 100% - 2 * var(--page));
   display: flex;
-  gap: 12px;
   align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: var(--o3);
+  animation: monter 0.22s var(--elan) both;
+}
+.recherche input {
+  flex: 1;
+  min-width: 0;
   height: 46px;
-  padding: 0 12px;
-  border-radius: 12px;
-  font-weight: 570;
-  color: #3b534b;
-}
-.supervision .rail nav a[aria-current] {
-  background: var(--foret);
-  color: #fff;
-}
-.supervision .rail nav a[aria-current] svg {
-  color: var(--accent);
-}
-.supervision .nombre {
-  margin-left: auto;
-  min-width: 22px;
-  padding: 0 6px;
-  border-radius: 11px;
-  background: var(--rouge);
-  color: #fff;
-  font-size: 13px;
-  line-height: 22px;
-  text-align: center;
-}
-.supervision .compte {
-  margin: 12px 12px 0;
+  border: 0;
+  background: none;
+  outline: 0;
+  font-size: 17px;
 }
 @media (hover: hover) {
-  .equipe .rail nav a:hover:not([aria-current]) {
+  .entete nav a:hover {
     color: #fff;
   }
-  .supervision .rail nav a:hover:not([aria-current]) {
-    background: var(--creux);
+  .entete nav a:hover:not([aria-current])::after {
+    transform: scaleX(0.35);
+  }
+  .recherche summary:hover {
+    background: #ffffff1f;
   }
 }
 
-@media (min-width: 701px) and (max-width: 1100px) {
-  .supervision {
-    grid-template-columns: 84px minmax(0, 1fr);
+@media (max-width: 1360px) {
+  .secondaire {
+    display: none !important;
   }
-  .supervision .rail {
-    padding-inline: 6px;
-  }
-  .supervision .logo span,
-  .espace {
-    font-size: 0;
-  }
-  .supervision .logo {
-    align-self: center;
-    padding: 0 0 20px;
-  }
-  .espace {
+}
+@media (max-width: 1080px) {
+  .lieu {
     display: none;
   }
-  .supervision .rail nav a {
+}
+/* Une tablette : les pages sur une seconde ligne. */
+@media (min-width: 701px) and (max-width: 860px) {
+  .entete {
     height: auto;
-    display: grid;
-    justify-items: center;
-    gap: 4px;
-    padding: 9px 0 7px;
-    font-size: 12px;
-    text-align: center;
+    flex-wrap: wrap;
+    padding-top: 8px;
   }
-  .supervision .long {
-    display: none;
+  .lieu {
+    display: block;
+    flex: 1;
+    max-width: none;
   }
-  .supervision .court {
-    display: inline;
-  }
-  .supervision .nombre {
-    position: absolute;
-    top: 3px;
-    right: 8px;
-    font-size: 11.5px;
-    line-height: 19px;
-    min-width: 19px;
-    padding: 0 4px;
-  }
-  .supervision .compte {
-    margin: auto auto 0;
+  .entete nav {
+    order: 5;
+    flex: 1 0 100%;
+    height: 50px;
+    margin: 0 -13px;
+    padding: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 }
-
 @media (max-width: 700px) {
   .app {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  .entete {
+    height: 60px;
+    padding: 0 12px 0 18px;
+  }
+  .logo svg {
+    width: 30px;
+    height: 30px;
+  }
+  .logo > span {
+    font-size: 24px;
+  }
+  .lieu {
     display: block;
-    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    flex: 1;
+    margin-left: 14px;
+    padding-left: 14px;
+    font-size: 14.5px;
+    line-height: 24px;
   }
-  .app .rail {
-    position: static;
-    height: 62px;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0;
-    padding: 0 18px;
-    background: none;
-    box-shadow: none;
-    color: var(--texte);
+  .recherche {
+    border: 0;
   }
-  .app .logo {
-    margin: 0;
-    padding: 6px 0;
+  .recherche summary {
+    margin-right: 0;
   }
-  .equipe .logo span {
-    font-size: 25px;
-    gap: 10px;
-    color: var(--foret);
+  .recherche form {
+    right: 12px;
+    width: calc(100% - 24px);
   }
-  .equipe .logo svg {
-    width: 28px;
-    height: 28px;
-  }
-  .equipe .logo rect {
-    fill: var(--foret);
-  }
-  .equipe .logo path {
-    stroke: var(--accent);
-  }
-  .equipe .logo circle {
-    fill: var(--accent);
-  }
-  .espace {
-    display: none;
-  }
-  .app .compte {
-    margin: 0;
-  }
-  .app .rail nav {
+  .entete nav {
     position: fixed;
     inset: auto 0 0;
     z-index: 30;
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: 1fr;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 0;
-    padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
-    background: #fffffff7;
+    margin: 0;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: var(--surface);
     box-shadow: 0 -1px 0 var(--trait);
   }
-  .app .rail nav a,
-  .app .rail nav a[aria-current] {
-    width: auto;
-    height: auto;
-    min-height: 52px;
+  .entete nav a {
     display: grid;
     align-content: center;
     justify-items: center;
-    gap: 3px;
+    gap: 2px;
+    min-height: 56px;
     padding: 0;
-    background: none;
-    border-radius: 12px;
-    font-size: 12.5px;
-    font-weight: 580;
     color: var(--doux);
+    font-size: 12px;
+    font-weight: 560;
+    line-height: 1.3;
   }
-  .app .rail nav a[aria-current] {
-    color: var(--foret);
-    font-weight: 700;
+  .entete nav a::after {
+    display: none;
   }
-  .app .rail nav a svg {
-    width: 54px;
+  .entete nav a > svg {
+    display: block;
+    width: 52px;
     height: 28px;
     padding: 3px 0;
     border-radius: 14px;
     transition: background-color 0.2s;
   }
-  .app .rail nav a[aria-current] svg {
-    background: var(--tendre);
+  .entete nav a[aria-current],
+  .entete nav a:hover {
     color: var(--foret);
+  }
+  .entete nav a[aria-current] > svg {
+    background: var(--accent);
+  }
+  .entete nav :focus-visible {
+    outline-color: var(--mousse);
+    outline-offset: -3px;
+  }
+  .nombre {
+    position: absolute;
+    top: 1px;
+    left: calc(50% + 8px);
+    min-width: 19px;
+    padding: 0 5px;
+    background: var(--foret);
+    color: #fff;
+    font-size: 11.5px;
+    line-height: 19px;
   }
   .long {
     display: none;
   }
   .court {
     display: inline;
-  }
-  .app .nombre {
-    position: absolute;
-    top: 1px;
-    right: calc(50% - 26px);
-    min-width: 19px;
-    padding: 0 4px;
-    font-size: 11.5px;
-    line-height: 19px;
-  }
-  /* Une page qui a son propre en-tête n'en montre pas deux. */
-  .app:has([data-entete]) .rail {
-    height: 0;
-  }
-  .app:has([data-entete]) .logo,
-  .app:has([data-entete]) .compte {
-    display: none;
   }
 }

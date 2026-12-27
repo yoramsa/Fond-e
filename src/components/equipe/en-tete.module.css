@@ -1,7 +1,5 @@
 .entete {
-  padding: 22px 56px 0;
-  background: var(--surface);
-  box-shadow: 0 1px 0 var(--trait);
+  padding: 24px var(--page) 0;
 }
 .haut {
   display: flex;
@@ -11,13 +9,21 @@
 .haut > div:nth-child(2) {
   flex: 1;
 }
+.haut > div:nth-child(2) {
+  min-width: 0;
+}
 .haut h1 {
-  font-size: 27px;
-  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 40px;
+  line-height: 1.15;
 }
 .haut p {
   color: var(--doux);
-  font-size: 15px;
+  margin-top: 4px;
 }
 .retour {
   width: 44px;
@@ -43,43 +49,17 @@
 }
 .entete nav {
   position: relative;
-  display: flex;
-  gap: 30px;
-  margin-top: 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  font-weight: 580;
-  color: var(--doux);
-}
-.entete nav a {
-  flex: none;
-  padding: 10px 0 13px;
-  border-bottom: 3px solid transparent;
-  transition:
-    color 0.2s,
-    border-color 0.2s;
-}
-.entete nav a[aria-current] {
-  color: var(--texte);
-  border-color: var(--foret);
-  font-weight: 680;
-}
-@media (max-width: 1100px) {
-  .entete {
-    padding-inline: 32px;
-  }
+  margin-top: 20px;
 }
 @media (max-width: 700px) {
   .entete {
-    padding: 14px 18px 0;
+    padding: 12px 18px 0;
   }
   .haut h1 {
-    font-size: 23px;
+    font-size: 26px;
   }
   .entete nav {
-    gap: 18px;
-    margin-inline: -18px;
-    padding-inline: 18px;
+    margin-top: 14px;
   }
   /* L'avatar suffit : un appui ouvre la liste des membres. */
   .suivi label select {

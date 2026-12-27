@@ -9,9 +9,9 @@
   position: relative;
   display: flex;
   align-items: center;
-  border-radius: 20px;
+  border-radius: 14px;
   background: var(--surface);
-  box-shadow: inset 0 0 0 1.5px var(--trait);
+  box-shadow: inset 0 0 0 1px var(--trait-fort);
   cursor: pointer;
   transition:
     background-color 0.18s,
@@ -72,7 +72,7 @@
 .cartes label:has(input:checked),
 .petits label:has(input:checked) {
   background: var(--tendre);
-  box-shadow: inset 0 0 0 2.5px var(--foret);
+  box-shadow: inset 0 0 0 2px var(--foret);
 }
 .cartes label:has(input:focus-visible) {
   outline: 3px solid var(--mousse);

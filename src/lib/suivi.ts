@@ -101,6 +101,8 @@ export type Filtres = {
   client?: string;
   societe?: string;
   page: number;
+  /** Lignes par page, si moins que d'habitude suffisent. */
+  taille?: number;
 };
 
 /** Ordres d'affichage. Le premier critère d'abord. */
@@ -117,7 +119,7 @@ export type Tri = keyof typeof TRIS;
 /** Une page de la file. L'équipe voit tous les cabinets ; un cabinet, ses seuls dossiers. */
 export async function lireFile(
   { supabase }: Personne,
-  { attendu, action, cabinet, responsable, recherche, aVous, sansReponse, etape, client, societe, page }: Filtres,
+  { attendu, action, cabinet, responsable, recherche, aVous, sansReponse, etape, client, societe, page, taille = PAR_PAGE }: Filtres,
   tri: Tri
 ): Promise<{ lignes: LigneFile[]; total: number }> {
   let requete = supabase
@@ -138,10 +140,10 @@ export async function lireFile(
   if (societe) requete = requete.eq("societe_id", societe);
   for (const mot of motsDe(recherche)) requete = requete.ilike("mots", contient(mot));
   for (const [colonne, ascending] of TRIS[tri]) requete = requete.order(colonne, { ascending });
-  const debut = (page - 1) * PAR_PAGE;
+  const debut = (page - 1) * taille;
   const { data, count, error } = await requete
     .order("id")
-    .range(debut, debut + PAR_PAGE - 1)
+    .range(debut, debut + taille - 1)
     .overrideTypes<LigneFile[], { merge: false }>();
   // Une page au-delà de la dernière n'est pas une erreur : elle est vide.
   if (error && error.code !== "PGRST103") throw new Error(`Lecture de la file impossible : ${error.message}`);

@@ -23,7 +23,7 @@
 .regle summary svg {
   width: 18px;
   height: 18px;
-  color: #6f8a7d;
+  color: var(--mousse);
   transition: transform 0.25s var(--elan);
 }
 .regle[open] summary svg {

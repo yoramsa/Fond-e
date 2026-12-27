@@ -14,7 +14,7 @@ export default async function EquipeLayout({ children }: { children: React.React
     comptes.filter(({ attendu }) => cote.includes(attendu)).reduce((somme, compte) => somme + compte.nombre, 0);
   return (
     <Cadre
-      ton="equipe"
+      lieu="Espace équipe"
       accueil="/equipe"
       entrees={[
         { href: "/equipe", label: "À traiter", icone: "tray", nombre: nombre(["equipe"]) },
@@ -22,7 +22,8 @@ export default async function EquipeLayout({ children }: { children: React.React
         { href: "/equipe/dossiers", label: "Dossiers", icone: "folder" },
         { href: "/equipe/cabinets", label: "Cabinets", icone: "buildings" },
       ]}
-      compte={<Compte personne={personne} accueil="/equipe" nom={personne.equipe.nom} vers="haut" />}
+      recherche={{ page: "/equipe/dossiers", quoi: "Client, société, cabinet, référence" }}
+      compte={<Compte personne={personne} accueil="/equipe" nom={personne.equipe.nom} />}
     >
       {children}
     </Cadre>

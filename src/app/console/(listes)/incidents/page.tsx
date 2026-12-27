@@ -6,6 +6,7 @@ import { Chaine } from "@/components/supervision/chaine";
 import { Fiche } from "@/components/supervision/fiche";
 import styles from "@/components/supervision/supervision.module.css";
 import { Icone } from "@/components/ui/icone";
+import { Badge } from "@/components/ui/signature";
 import { Vide } from "@/components/ui/vide";
 import { nomDossier } from "@/lib/adresses";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
@@ -34,19 +35,18 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pr
       key={incident.id}
       href={adresse("/console/incidents", { ...filtres, e: incident.id })}
       scroll={false}
-      className={`${styles.incident} ${incident.resolu ? styles.resolu : ""}`}
+      className={styles.incident}
       aria-current={incident === choisi ? "true" : undefined}
     >
-      <span>
-        <Icone nom={incident.resolu ? "arrow-clockwise" : incident.documentId ? "file-x" : "cloud-slash"} />
-      </span>
       <h3>{incident.titre}</h3>
-      <time dateTime={incident.date}>
-        {jourRelatif(incident.date)}, {formatHeure(incident.date)}
-      </time>
+      <Badge ton={incident.resolu ? "termine" : "alerte"}>{incident.resolu ? "Résolu" : "À examiner"}</Badge>
       <p>
         {nomDossier(incident.dossier)}, « {incident.fichier} ». {incident.resume}
       </p>
+      <time dateTime={incident.date}>
+        {jourRelatif(incident.date)}, {formatHeure(incident.date)}
+      </time>
+      <Icone nom="arrow-right" />
       {incident.resolu ? null : <Chaine pas={incident.chaine} />}
     </Link>
   );
@@ -68,9 +68,9 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pr
             <p>{q || jour || cabinet ? "Essayez un autre nom, un autre jour, ou l'identifiant complet." : "Les envois et les lectures aboutissent. Un incident s'afficherait ici."}</p>
           </Vide>
         ) : null}
-        {enCours.slice(0, MONTRES).map(carte)}
+        {enCours.length > 0 ? <div className={styles.incidents}>{enCours.slice(0, MONTRES).map(carte)}</div> : null}
         {resolus.length > 0 ? <h2 className={styles.jour}>Résolus</h2> : null}
-        {resolus.slice(0, MONTRES).map(carte)}
+        {resolus.length > 0 ? <div className={styles.incidents}>{resolus.slice(0, MONTRES).map(carte)}</div> : null}
       </section>
       {choisi ? (
         <Fiche

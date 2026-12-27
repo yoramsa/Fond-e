@@ -15,24 +15,24 @@
 }
 
 .avatar {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   flex: none;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--tendre);
+  background: var(--accent);
   color: var(--foret);
   font-weight: 680;
   font-size: 12.5px;
 }
 .avatarSociete {
-  background: #dde6f0;
-  color: #28425e;
+  background: var(--sauge-clair);
+  color: var(--foret);
 }
 .avatarVide {
   background: none;
-  box-shadow: inset 0 0 0 1.5px #a9bdb1;
+  box-shadow: inset 0 0 0 1.5px var(--trait-fort);
   color: var(--doux);
 }
 
@@ -85,7 +85,7 @@
 .mini i {
   height: 5px;
   border-radius: 3px;
-  background: #d3ded5;
+  background: var(--trait);
 }
 .mini .miniFait {
   background: var(--foret);
@@ -95,151 +95,160 @@
   box-shadow: inset 0 0 0 1.5px var(--foret);
 }
 
+/* Le parcours : sept pastilles reliées. */
 .route {
-  position: relative;
-  padding-top: 58px;
-  --fait: var(--foret);
+  --cote: 38px;
   --reste: var(--trait-fort);
-  --base: var(--fond);
-}
-.route > svg {
-  position: absolute;
-  inset: 0 0 auto;
-  width: 100%;
-  height: 58px;
-  overflow: visible;
-  fill: none;
-  stroke-linecap: round;
-}
-.reste {
-  stroke: var(--reste);
-  stroke-width: 2;
-  stroke-dasharray: 1 7;
-}
-.fait {
-  stroke: var(--fait);
-  stroke-width: 3;
-  animation: devoiler 1.1s ease-in-out 0.15s both;
-}
-@keyframes devoiler {
-  from {
-    clip-path: inset(-10px 100% -10px 0);
-  }
-  to {
-    clip-path: inset(-10px -10px -10px 0);
-  }
 }
 .route ol {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   text-align: center;
   font-size: 14.5px;
-  line-height: 1.25;
-  font-weight: 540;
+  line-height: 1.3;
   color: var(--doux);
+}
+/* Un trait entier, puis la part faite par-dessus : la même longueur que les pastilles franchies. */
+.route ol::before,
+.route ol::after {
+  content: "";
+  position: absolute;
+  left: calc(100% / 14);
+  right: calc(100% / 14);
+  top: calc(var(--cote) / 2 + 4px);
+  height: 1.5px;
+  background: var(--trait);
+}
+.route ol::after {
+  height: 2px;
+  background: var(--fait, var(--foret));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.7s var(--elan);
+}
+.route[data-rang="2"] ol::after {
+  transform: scaleX(calc(1 / 6));
+}
+.route[data-rang="3"] ol::after {
+  transform: scaleX(calc(2 / 6));
+}
+.route[data-rang="4"] ol::after {
+  transform: scaleX(calc(3 / 6));
+}
+.route[data-rang="5"] ol::after {
+  transform: scaleX(calc(4 / 6));
+}
+.route[data-rang="6"] ol::after {
+  transform: scaleX(calc(5 / 6));
+}
+.route[data-rang="7"] ol::after {
+  transform: scaleX(calc(6 / 6));
 }
 .route li {
   position: relative;
-  padding: 0 6px;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 12px;
+  padding: 4px 6px 0;
+}
+.nomEtape {
+  max-width: 11em;
+  text-wrap: balance;
 }
 .route small {
   display: block;
-  font-size: 12.5px;
-  font-weight: 500;
-  opacity: 0.85;
+  font-size: 13px;
 }
 .route .liActuel {
   color: var(--texte);
   font-weight: 680;
 }
 .noeud {
-  position: absolute;
-  left: 50%;
-  top: -18px;
-  width: 26px;
-  height: 26px;
-  margin: -13px 0 0 -13px;
-  border-radius: 50%;
+  width: var(--cote);
+  height: var(--cote);
   display: grid;
   place-items: center;
-  background: var(--base);
-  box-shadow: inset 0 0 0 2px var(--reste);
-}
-.route li:nth-child(even) .noeud {
-  top: -44px;
+  border-radius: 50%;
+  background: var(--fond);
+  box-shadow:
+    inset 0 0 0 1.5px var(--reste),
+    0 0 0 5px var(--fond);
+  color: var(--texte);
+  font-weight: 620;
+  font-size: 15px;
+  line-height: 1;
+  transition:
+    background-color 0.4s,
+    box-shadow 0.4s;
 }
 .noeud svg {
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
 }
 .liFait .noeud {
-  background: var(--fait);
-  color: var(--accent);
+  background: var(--fait, var(--foret));
+  color: var(--fait-sur, #fff);
   box-shadow: none;
 }
 .liActuel .noeud {
   background: var(--accent);
+  color: var(--nuit);
+  font-weight: 720;
   box-shadow:
-    0 0 0 7px #bde6a355,
-    inset 0 0 0 7px var(--foret);
-  animation: eclore 0.5s var(--elan) 0.9s both;
+    inset 0 0 0 1.5px #9fcc7c,
+    0 0 0 5px #c8ebad73;
 }
-.routeClaire {
-  --fait: var(--accent);
-  --reste: #5d8474;
-  --base: var(--foret);
+.resume {
+  display: none;
 }
-.routeClaire ol {
-  color: #a9c2b6;
+.resume b {
+  display: block;
+  color: var(--texte);
 }
-.routeClaire .liActuel {
-  color: #fff;
+.sansNoms {
+  --cote: 32px;
 }
-.routeClaire .liFait .noeud {
-  color: var(--foret);
+/* Les noms restent lus par un lecteur d'écran. */
+.sansNoms .nomEtape {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-.routeClaire .liActuel .noeud {
-  background: #fff;
-  box-shadow:
-    0 0 0 7px #bde6a340,
-    inset 0 0 0 7px var(--accent);
+.sansNoms .resume {
+  display: block;
+  margin-top: 14px;
+  color: var(--doux);
+  font-size: 15px;
 }
 
+/* Étroit : les pastilles seules, et l'étape en cours en toutes lettres. */
 @media (max-width: 860px) {
   .route {
-    padding: 0;
-  }
-  .route > svg {
-    display: none;
-  }
-  .route ol {
-    display: block;
-    text-align: left;
-    font-size: 16px;
+    --cote: 32px;
   }
   .route li {
-    padding: 0 0 20px 44px;
-    min-height: 46px;
+    padding-inline: 0;
   }
-  .route li:last-child {
-    padding-bottom: 0;
-  }
-  .route li .noeud,
-  .route li:nth-child(even) .noeud {
-    left: 0;
-    top: -2px;
-    margin: 0;
-  }
-  .route li:not(:last-child)::before {
-    content: "";
+  .nomEtape {
     position: absolute;
-    left: 12px;
-    top: 24px;
-    bottom: 2px;
-    width: 2px;
-    background: var(--reste);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
-  .route .liFait:not(:last-child)::before {
-    background: var(--fait);
+  .resume {
+    display: block;
+    margin-top: 14px;
+    color: var(--doux);
+  }
+}
+@media (max-width: 420px) {
+  .route {
+    --cote: 28px;
   }
 }

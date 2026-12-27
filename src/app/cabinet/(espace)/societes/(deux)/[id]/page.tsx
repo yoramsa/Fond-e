@@ -4,13 +4,15 @@ import { Doublon } from "@/components/cabinet/doublon";
 import { Echeances } from "@/components/cabinet/echeances";
 import styles from "@/components/cabinet/fiche.module.css";
 import { Historique } from "@/components/cabinet/historique";
-import { LignesDocuments, LignesFormalites } from "@/components/cabinet/lignes";
+import { FormalitesFiche, LignesDocuments } from "@/components/cabinet/lignes";
 import { Notes } from "@/components/cabinet/notes";
 import { Personnes } from "@/components/cabinet/personnes";
 import { SupprimerFiche } from "@/components/cabinet/supprimer";
 import { adresse } from "@/components/espace/pagination";
-import { Icone } from "@/components/ui/icone";
+import { RetourListe } from "@/components/espace/zones";
 import Link from "@/components/ui/lien";
+import { Onglets } from "@/components/ui/onglets";
+import { Etiquette } from "@/components/ui/signature";
 import { requireCabinetMember } from "@/lib/auth/guards";
 import type { Trait } from "@/lib/engine/classement";
 import { formatSiren } from "@/lib/format";
@@ -63,13 +65,11 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   const nomRetenu = etablie.denomination && etablie.denomination.valeur.toLowerCase() !== fiche.denomination.toLowerCase() ? etablie.denomination : null;
 
   return (
-    <div className={styles.page}>
-      <Link href="/cabinet/societes" className={styles.retour}>
-        <Icone nom="arrow-left" />
-        Sociétés
-      </Link>
+    <>
+      <RetourListe page="/cabinet/societes" label="Sociétés" />
       <div className={styles.tete}>
         <div>
+          <Etiquette>Société</Etiquette>
           <h1>{fiche.denomination}</h1>
           {nomRetenu ? (
             <p>
@@ -86,14 +86,23 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
           raison="Même nom."
         />
       ) : null}
+      <Onglets
+        onglets={[
+          { bloc: "informations", label: "Informations" },
+          { bloc: "clients", label: "Clients", nombre: clients.length },
+          { bloc: "formalites", label: "Formalités", nombre: formalites.total },
+          ...(documents.total > 0 ? [{ bloc: "documents", label: "Documents", nombre: documents.total } as const] : []),
+          ...(formalites.total > 0 ? [{ bloc: "historique", label: "Historique" } as const] : []),
+        ]}
+      >
       <div className={styles.corps}>
         <div>
-          <section>
+          <section data-bloc="formalites">
             <h2>Formalités</h2>
-            {formalites.total === 0 ? <p className="doux">Aucune formalité pour cette société.</p> : <LignesFormalites lignes={formalites.lignes} interne />}
+            {formalites.total === 0 ? <p className="doux">Aucune formalité pour cette société.</p> : <FormalitesFiche lignes={formalites.lignes} />}
           </section>
           {documents.total > 0 ? (
-            <section>
+            <section data-bloc="documents">
               <h2>Documents</h2>
               <LignesDocuments lignes={documents.lignes} interne />
               {documents.total > DOCUMENTS ? (
@@ -105,10 +114,10 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
           ) : null}
           {formalites.total > 0 ? <Historique {...historique} page={`/cabinet/societes/${id}` as Route} avance={Boolean(avant)} nommer={formalites.total > 1} /> : null}
         </div>
-        <aside className={styles.cote}>
-          <section>
+        <aside>
+          <section data-bloc="informations">
             <div className={styles.titre}>
-              <h3>Identité</h3>
+              <h2>Identité</h2>
               <Link href={`/cabinet/societes/${id}/modifier`} className="lien">
                 Modifier
               </Link>
@@ -132,6 +141,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
           {formalites.total === 0 ? <SupprimerFiche genre="societe" id={id} /> : null}
         </aside>
       </div>
-    </div>
+      </Onglets>
+    </>
   );
 }

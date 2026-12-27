@@ -110,7 +110,7 @@
 .fait > svg {
   width: 56px;
   height: 56px;
-  color: #4c8a3a;
+  color: var(--ok);
 }
 .fait p {
   color: var(--doux);

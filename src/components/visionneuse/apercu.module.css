@@ -24,7 +24,7 @@
   gap: 10px;
   padding: 20px;
   text-align: center;
-  color: #cddfd4;
+  color: var(--pale);
   font-size: 15px;
 }
 .absent svg {

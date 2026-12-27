@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Icone } from "@/components/ui/icone";
+import liste from "@/components/espace/liste.module.css";
 import { Affecter } from "./affecter";
 import styles from "./en-tete.module.css";
 
@@ -43,13 +44,13 @@ export function EnTeteDossier({
   }, [chemin]);
 
   return (
-    <header className={styles.entete} data-entete>
+    <header className={styles.entete}>
       <div className={styles.haut}>
         <Link href="/equipe" aria-label="Revenir aux dossiers" className={styles.retour}>
           <Icone nom="arrow-left" />
         </Link>
         <div>
-          <h1 className="coupe">{nom}</h1>
+          <h1>{nom}</h1>
           <p className="coupe">
             <span className="ordi">{detail}</span>
             <span className="tel">{court}</span>
@@ -63,7 +64,7 @@ export function EnTeteDossier({
           </label>
         </div>
       </div>
-      <nav ref={onglets} aria-label="Dossier">
+      <nav ref={onglets} aria-label="Dossier" className={liste.onglets}>
         {ONGLETS.map(({ suite, label }) => (
           <Link key={label} href={`${base}${suite}` as Route} aria-current={chemin === `${base}${suite}` ? "page" : undefined}>
             {label}

@@ -12,7 +12,7 @@ const config = [
       "no-restricted-imports": [
         "error",
         {
-          paths: [{ name: "next/link", message: "Utilisez @/components/ui/lien : il n'appelle pas le serveur d'avance." }],
+          paths: [{ name: "next/link", importNames: ["default"], message: "Utilisez @/components/ui/lien : il n'appelle pas le serveur d'avance." }],
           patterns: [
             {
               group: [

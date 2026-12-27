@@ -1,58 +1,51 @@
 import type { Route } from "next";
+import { ApercuFormalites, type FormaliteEnCours } from "@/components/cabinet/apercu";
+import { enumerer } from "@/components/demande/titres";
 import { adresse } from "@/components/espace/pagination";
-import Link from "@/components/ui/lien";
-import { titreCourt } from "@/components/demande/titres";
 import { rangEtape } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";
-import { MiniRoute } from "@/components/ui/route";
+import Link from "@/components/ui/lien";
+import { Panneau } from "@/components/ui/signature";
 import { nomDossier } from "@/lib/adresses";
 import { requireCabinetMember } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
-import { afficherElements, suivreElements } from "@/lib/engine/demandes";
-import { depuis, insecable, pluriel } from "@/lib/format";
+import { suivreElements } from "@/lib/engine/demandes";
+import { formaliteLabel } from "@/lib/engine/formalites";
+import { depuis, formatHeure, insecable, jourRelatif, pluriel } from "@/lib/format";
 import { compterFormalites, lireFile, rafraichirSuivi, type LigneFile } from "@/lib/suivi";
+import { situation } from "../../situation";
 import styles from "./page.module.css";
 
-const MONTRES = 5;
+/** Assez pour remplir l'écran, même avec des centaines de dossiers. Les listes complètes sont à un clic. */
+const LUES = 6;
+const DECISIONS = 4;
 /** Les sociétés créées depuis peu sont annoncées ici ; ensuite, elles restent dans les formalités terminées. */
 const MONTREES = 3;
 const JOURS_ANNONCE = 30;
 const recent = (iso: string) => Date.now() - Date.parse(iso) < JOURS_ANNONCE * 86_400_000;
 
-function Groupe({ titre, lignes, total, detail, suite }: { titre: string; lignes: readonly LigneFile[]; total: number; detail: (ligne: LigneFile) => string; suite: "legalgo" | "client" | "vous" }) {
-  if (total === 0) return null;
-  return (
-    <section>
-      <h2>{titre}</h2>
-      <ul>
-        {lignes.slice(0, MONTRES).map((ligne) => (
-          <li key={ligne.id}>
-            <Link href={`/cabinet/dossiers/${ligne.id}`}>
-              <span className={styles.nom}>
-                <b>{nomDossier(ligne)}</b>
-                {ligne.company_name ? <span>{ligne.client_full_name}</span> : null}
-              </span>
-              <span className={styles.detail}>{detail(ligne)}</span>
-              <MiniRoute rang={rangEtape(ligne.formality_type, ligne.etape)} />
-              <Icone nom="caret-right" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {total > MONTRES ? (
-        <Link href={{ pathname: "/cabinet/formalites", query: { etat: suite } }} className="lien">
-          Voir les {total}
-        </Link>
-      ) : null}
-    </section>
-  );
+function enCours(ligne: LigneFile): FormaliteEnCours {
+  const { ton, label, motif, detail } = situation(ligne);
+  return {
+    id: ligne.id,
+    nom: nomDossier(ligne),
+    sous: ligne.company_name ? ligne.client_full_name : ligne.ref,
+    type: formaliteLabel(ligne.formality_type),
+    rang: rangEtape(ligne.formality_type, ligne.etape),
+    ton: ton === "termine" ? "legalgo" : ton,
+    label,
+    phrase: motif ?? detail,
+    motif,
+    responsable: ligne.responsable_nom ?? "L'équipe Légalgo",
+    activite: `${jourRelatif(ligne.activite)}, ${formatHeure(ligne.activite)}`,
+  };
 }
 
 export default async function CabinetPage() {
   const personne = await requireCabinetMember();
   await rafraichirSuivi(personne);
   const lire = (filtres: Partial<Parameters<typeof lireFile>[1]>) =>
-    lireFile(personne, { cabinet: personne.cabinetId, page: 1, ...filtres }, "cabinet");
+    lireFile(personne, { cabinet: personne.cabinetId, page: 1, taille: LUES, ...filtres }, "cabinet");
   const [vous, legalgo, client, termine, compte] = await Promise.all([
     lire({ aVous: true }),
     lire({ aVous: false, attendu: ["equipe", "legalgo", "cabinet"] }),
@@ -61,51 +54,42 @@ export default async function CabinetPage() {
     compterFormalites(personne),
   ]);
   const creees = termine.lignes.filter((ligne) => recent(ligne.depuis)).slice(0, MONTREES);
-  const premier = vous.lignes[0];
-  const charge = premier ? await chargerDossier(personne.supabase, premier.id, personne.cabinetId) : null;
+  const seul = vous.total === 1 ? vous.lignes[0] : undefined;
+  // Une seule décision : le panneau dit laquelle, sans ouvrir le dossier.
+  const charge = seul ? await chargerDossier(personne.supabase, seul.id, personne.cabinetId) : null;
   const elements = charge
-    ? afficherElements(
-        charge.dossier.formality_type,
-        suivreElements(charge.dossier, charge.evaluation).filter(({ destinataire, etat }) => destinataire === "cabinet" && etat === "attendu")
-      )
+    ? suivreElements(charge.dossier, charge.evaluation).filter(({ destinataire, etat }) => destinataire === "cabinet" && etat === "attendu")
     : [];
-  const question = elements.find(({ type, choix }) => type === "choix" && choix) ?? elements[0];
-  const aucun = vous.total + legalgo.total + client.total + termine.total === 0;
+  const total = vous.total + legalgo.total + client.total;
+  const aucun = total + termine.total === 0;
+  // Le plus récent d'abord ; ce qui attend le cabinet passe devant.
+  const lignes = [
+    ...vous.lignes,
+    ...[...legalgo.lignes, ...client.lignes].sort((a, b) => b.activite.localeCompare(a.activite)),
+  ].map(enCours);
 
   const liste = (etat: string) => adresse("/cabinet/formalites", { etat });
-  const reperes: { label: string; nombre: number; href: Route; alerte?: true }[] = [
-    { label: "en cours", nombre: compte.toutes - compte.termine, href: liste("encours") },
-    { label: "chez Légalgo", nombre: compte.legalgo, href: liste("legalgo") },
-    { label: compte.client > 1 ? "chez vos clients" : "chez votre client", nombre: compte.client, href: liste("client") },
-    { label: `sans réponse depuis ${pluriel(compte.delai, "jour", "jours")}`, nombre: compte.sans_reponse, href: liste("attente"), alerte: true },
+  const parts = [
+    { cle: "vous", label: "À vous", nombre: compte.vous },
+    { cle: "legalgo", label: "Chez Légalgo", nombre: compte.legalgo },
+    { cle: "client", label: compte.client > 1 ? "Chez vos clients" : "Chez votre client", nombre: compte.client },
+  ] as const;
+  const autres: { label: string; nombre: number; href: Route; alerte?: true; toujours?: true }[] = [
+    { label: `sans réponse depuis ${pluriel(compte.delai, "jour", "jours")}`, nombre: compte.sans_reponse, href: liste("attente"), alerte: true, toujours: true },
     { label: compte.echeances > 1 ? "échéances sous 30 jours" : "échéance sous 30 jours", nombre: compte.echeances, href: adresse("/cabinet/societes", { tri: "echeance" }), alerte: true },
     { label: compte.termine > 1 ? "terminées" : "terminée", nombre: compte.termine, href: liste("termine") },
   ];
 
   const confier = (
-    <Link href="/cabinet/dossiers/nouveau" className={`btn ${premier ? "btn2" : "btn1"}`}>
+    <Link href="/cabinet/dossiers/nouveau" className={"btn btna"}>
       <Icone nom="plus" />
       Confier une formalité
     </Link>
   );
-  return (
-    <div className={styles.page}>
-      <div className={styles.tete}>
-        <h1>
-          {insecable(
-            aucun
-              ? "Confiez votre première formalité"
-              : vous.total === 0
-                ? "Tout avance, vous n'avez rien à faire"
-                : vous.total === 1
-                  ? "Un seul dossier a besoin de vous"
-                  : `${vous.total} dossiers ont besoin de vous`
-          )}
-        </h1>
-        {aucun ? null : <div className="ordi">{confier}</div>}
-      </div>
-
-      {aucun ? (
+  if (aucun) {
+    return (
+      <div className={styles.page}>
+        <h1>Confiez votre première formalité</h1>
         <section className={styles.premier}>
           <ol>
             <li>
@@ -132,46 +116,123 @@ export default async function CabinetPage() {
           </ol>
           {confier}
         </section>
-      ) : null}
+      </div>
+    );
+  }
+  return (
+    <div className={styles.page}>
+      <div className={styles.tete}>
+        <h1>Vue d&apos;ensemble</h1>
+        {confier}
+      </div>
 
-      {premier ? (
-        <section className={styles.vous} aria-label="À vous">
-          <div className={styles.appel}>
-            <h2>
-              {pluriel(premier.demandes_cabinet, "élément", "éléments")} pour {nomDossier(premier)}
-            </h2>
+      <div className={styles.haut}>
+        {vous.total === 0 ? (
+          <Panneau calme titre={insecable("Tout avance, vous n'avez rien à faire")} nom="À vous">
+            <p>{total === 0 ? "Aucune formalité en cours." : "Dès que Légalgo aura besoin de votre cabinet, la demande s'affichera ici."}</p>
+          </Panneau>
+        ) : seul ? (
+          <Panneau
+            nom="À vous"
+            etiquette="À vous"
+            titre={
+              <>
+                {pluriel(seul.demandes_cabinet, "élément", "éléments")} pour {nomDossier(seul)}
+              </>
+            }
+            gestes={
+              <>
+                <Link href={`/cabinet/dossiers/${seul.id}/repondre`} className="btn btna">
+                  Répondre maintenant
+                  <Icone nom="arrow-right" />
+                </Link>
+                <Link href={`/cabinet/dossiers/${seul.id}`} className="lien">
+                  Voir le dossier
+                </Link>
+              </>
+            }
+          >
             <p>
-              {elements.slice(0, 3).map((element) => titreCourt(element)).join(", ")}
+              {enumerer(elements.slice(0, 3))}
               {elements.length > 3 ? ` et ${pluriel(elements.length - 3, "autre", "autres")}` : ""}.
               {" "}Le reste continue pendant ce temps.
             </p>
-            <Link href={`/cabinet/dossiers/${premier.id}/repondre`} className="btn btna">
-              Répondre maintenant
-              <Icone nom="arrow-right" />
-            </Link>
-          </div>
-          {question ? (
-            <div className={styles.pile} aria-hidden="true">
-              {elements.length > 2 ? <div /> : null}
-              {elements.length > 1 ? <div /> : null}
-              <div>
-                {insecable(titreCourt(question))}
-                {question.choix ? (
-                  <small>
-                    {question.choix.slice(0, 2).map((choix) => (
-                      <span key={choix}>{choix}</span>
-                    ))}
-                  </small>
-                ) : null}
-              </div>
-            </div>
+          </Panneau>
+        ) : (
+          <Panneau
+            nom="À vous"
+            titre={insecable(`${vous.total} dossiers ont besoin de vous`)}
+            gestes={
+              vous.total > DECISIONS ? (
+                <Link href={liste("vous")} className="lien">
+                  Voir les {vous.total} dossiers
+                </Link>
+              ) : null
+            }
+          >
+            <ul className={styles.decisions}>
+              {vous.lignes.slice(0, DECISIONS).map((ligne) => (
+                <li key={ligne.id}>
+                  <Link href={`/cabinet/dossiers/${ligne.id}/repondre`}>
+                    <b className="coupe">{nomDossier(ligne)}</b>
+                    <span>
+                      Donner {pluriel(ligne.demandes_cabinet, "élément", "éléments")}
+                      <small>{depuis(ligne.depuis)}</small>
+                    </span>
+                    <Icone nom="arrow-right" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panneau>
+        )}
+
+        <nav className={styles.reperes} aria-label="Vos formalités en nombres">
+          <Link href={liste("encours")} className={styles.total}>
+            <b>{compte.toutes - compte.termine}</b>
+            <span>{compte.toutes - compte.termine > 1 ? "formalités" : "formalité"} en cours</span>
+          </Link>
+          {total > 0 ? (
+            <>
+              <svg className={styles.part} viewBox={`0 0 ${total} 1`} preserveAspectRatio="none" aria-hidden="true">
+                {parts.map(({ cle, nombre }, i) => (
+                  <rect key={cle} className={styles[cle]} x={parts.slice(0, i).reduce((somme, part) => somme + part.nombre, 0)} width={nombre} height="1" />
+                ))}
+              </svg>
+              <ul>
+                {parts.map(({ cle, label, nombre }) =>
+                  nombre > 0 ? (
+                    <li key={cle}>
+                      <Link href={liste(cle)}>
+                        <i className={styles[cle]} />
+                        {label} <b>{nombre}</b>
+                      </Link>
+                    </li>
+                  ) : null
+                )}
+              </ul>
+            </>
           ) : null}
-        </section>
-      ) : null}
+          <ul className={styles.autres}>
+            {autres.map(({ label, nombre, href, alerte, toujours }) =>
+              nombre > 0 || toujours ? (
+                <li key={label}>
+                  <Link href={href} className={alerte && nombre > 0 ? styles.alerte : undefined}>
+                    <span>
+                      <b>{nombre}</b> {label}
+                    </span>
+                    <Icone nom="arrow-right" />
+                  </Link>
+                </li>
+              ) : null
+            )}
+          </ul>
+        </nav>
+      </div>
 
       {creees.length > 0 ? (
-        <section aria-label="Sociétés créées">
-          <ul className={styles.creees}>
+        <section aria-label="Sociétés créées" className={styles.creees}>
+          <ul>
             {creees.map((ligne) => (
               <li key={ligne.id}>
                 <Icone nom="seal-check" />
@@ -179,9 +240,8 @@ export default async function CabinetPage() {
                   <h2>La société {nomDossier(ligne)} est créée</h2>
                   <p>Le Kbis et les statuts signés sont à télécharger.</p>
                 </div>
-                <Link href={`/cabinet/dossiers/${ligne.id}`} className="btn btn1">
+                <Link href={`/cabinet/dossiers/${ligne.id}`} className="btn btn2 btnp">
                   Voir les documents
-                  <Icone nom="arrow-right" />
                 </Link>
               </li>
             ))}
@@ -189,23 +249,7 @@ export default async function CabinetPage() {
         </section>
       ) : null}
 
-      {aucun ? null : (
-        <nav className={styles.reperes} aria-label="Vos formalités en nombres">
-          {reperes.map(({ label, nombre, href, alerte }) => (
-            <Link key={label} href={href} className={nombre === 0 ? styles.zero : alerte ? styles.alerte : undefined}>
-              <b>{nombre}</b>
-              {label}
-            </Link>
-          ))}
-        </nav>
-      )}
-
-      <div className={styles.groupes}>
-        <Groupe titre="À vous aussi" suite="vous" lignes={vous.lignes.slice(1)} total={Math.max(0, vous.total - 1)} detail={({ demandes_cabinet }) => pluriel(demandes_cabinet, "élément attendu", "éléments attendus")} />
-        <Groupe titre="Légalgo s'en occupe" suite="legalgo" lignes={legalgo.lignes} total={legalgo.total} detail={({ etape }) => etape} />
-        <Groupe titre="On attend votre client" suite="client" lignes={client.lignes} total={client.total} detail={(ligne) => depuis(ligne.depuis)} />
-      </div>
-      {aucun ? null : <div className={styles.bas}>{confier}</div>}
+      {total > 0 ? <ApercuFormalites lignes={lignes} totaux={{ toutes: total, vous: vous.total, legalgo: legalgo.total, client: client.total }} /> : null}
     </div>
   );
 }

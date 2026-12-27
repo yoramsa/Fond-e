@@ -1,7 +1,8 @@
 .page {
   min-height: 100dvh;
   overflow-x: clip;
-  background: var(--nuit);
+  --titres: #fff;
+  background: var(--foret);
   color: #fff;
 }
 .haut {
@@ -24,7 +25,7 @@
   align-items: center;
   gap: 4px;
   flex: none;
-  color: #a9c2b6;
+  color: var(--pale);
 }
 .haut nav a {
   width: 44px;
@@ -39,7 +40,7 @@
 }
 .titre p {
   margin-top: 12px;
-  color: #a9c2b6;
+  color: var(--pale);
   font-size: 17.5px;
 }
 .erreur {
@@ -57,7 +58,7 @@
 .cotes > section {
   display: flex;
   flex-direction: column;
-  border-radius: 26px;
+  border-radius: 20px;
   overflow: hidden;
   background: var(--surface);
   color: var(--texte);
@@ -92,7 +93,7 @@
   border-radius: 50%;
   background: var(--accent);
   color: var(--nuit);
-  box-shadow: 0 0 0 10px var(--nuit);
+  box-shadow: 0 0 0 10px var(--foret);
   animation: eclore 0.45s var(--elan) 0.3s both;
 }
 .noeud svg {
@@ -103,7 +104,7 @@
   position: relative;
   height: 320px;
   overflow: hidden;
-  background: #24382f;
+  background: var(--nuit);
 }
 .source > a {
   display: block;
@@ -160,6 +161,7 @@
   opacity: 0.55;
 }
 .pourquoi {
+  --titres: var(--foret);
   display: grid;
   gap: 12px;
   width: min(640px, calc(100% - 28px));
@@ -207,7 +209,7 @@
 }
 .reussi p {
   max-width: 520px;
-  color: #a9c2b6;
+  color: var(--pale);
 }
 .reussi mark {
   color: var(--nuit);
@@ -231,7 +233,7 @@
   color: #fff;
 }
 .autres p {
-  color: #a9c2b6;
+  color: var(--pale);
 }
 @media (max-width: 860px) {
   .haut {

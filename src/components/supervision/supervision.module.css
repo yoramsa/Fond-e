@@ -1,25 +1,21 @@
 .page {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 440px;
-  min-height: 100dvh;
+  grid-template-columns: minmax(0, 1fr) minmax(400px, 0.8fr);
 }
 .seule {
   grid-template-columns: minmax(0, 1fr);
 }
 .liste {
   animation: monter 0.32s var(--elan) backwards;
-  padding: 36px 36px 50px 44px;
+  padding: 36px var(--page) 50px;
 }
-.seule .liste {
-  padding-right: 56px;
-  max-width: 1300px;
-}
-.liste h1 {
-  font-size: 42px;
+.page:not(.seule) .liste {
+  padding-right: 36px;
 }
 .filtres {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 10px;
   margin: 22px 0 10px;
 }
@@ -29,8 +25,10 @@
 }
 .jour {
   margin: 22px 0 4px;
-  font: 660 16px/1.5 var(--courant);
-  letter-spacing: 0;
+  color: var(--mousse);
+  font: 680 12.5px/1.5 var(--courant);
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
 }
 
 /* Fil d'événements */
@@ -44,7 +42,7 @@
   top: 54px;
   height: 30px;
   width: 1px;
-  background: #c8d5cb;
+  background: var(--sauge-clair);
 }
 .evenements a,
 .evenements summary {
@@ -67,7 +65,7 @@
 @media (hover: hover) {
   .evenements a:hover:not([aria-current]),
   .evenements summary:hover {
-    background: var(--fond);
+    background: var(--creux);
   }
 }
 .evenements time {
@@ -83,9 +81,8 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--fond);
+  background: var(--sauge-f);
   color: var(--mousse);
-  box-shadow: 0 0 0 1px var(--trait);
 }
 .evenements a[aria-current] .rond {
   background: var(--foret);
@@ -106,7 +103,7 @@
 .rangee summary > svg {
   width: 18px;
   height: 18px;
-  color: #6f8a7d;
+  color: var(--mousse);
   transition: transform 0.25s var(--elan);
 }
 details[open] > summary > svg:last-child {
@@ -125,46 +122,58 @@ details[open] > summary > svg:last-child {
   top: 0;
   height: 100dvh;
   overflow-y: auto;
-  padding: 36px 34px;
-  background: var(--fond);
+  padding: 36px var(--page) 44px 36px;
   box-shadow: inset 1px 0 0 var(--trait);
 }
 .fiche h2 {
-  margin: 8px 0 20px;
+  margin: 8px 0 18px;
+  font-size: 32px;
 }
 .retour {
   display: none;
 }
+.fiche dl > div {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 2px 20px;
+  padding: 13px 0;
+  border-top: 1px solid var(--trait);
+}
+.fiche dl {
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--trait);
+}
 .fiche dt {
   color: var(--doux);
-  font-weight: 560;
-  font-size: 14.5px;
 }
 .fiche dd {
-  margin: 2px 0 16px;
-  font-weight: 520;
+  overflow-wrap: anywhere;
 }
 .verdict {
   display: flex;
   gap: 12px;
   margin-bottom: 18px;
-  padding: 15px 18px;
-  border-radius: 16px;
+  padding: 13px 18px;
+  border-radius: 12px;
   background: var(--tendre);
   font-weight: 600;
   line-height: 1.4;
 }
 .agir {
-  background: var(--rouge-f);
-  color: #7e2a1f;
+  background: var(--ambre-f);
+  color: #5a3900;
 }
 .technique {
-  padding: 4px 18px;
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--trait);
+  overflow: hidden;
+  border: 1px solid var(--trait);
+  border-radius: 12px;
+}
+.technique .pre {
+  padding: 0 18px;
 }
 .technique summary {
+  padding: 0 18px;
+  background: var(--sauge-f);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -196,67 +205,67 @@ details[open] > summary > svg:last-child {
   user-select: all;
 }
 
-/* Incidents */
+/* Incidents : une ligne chacun, comme ailleurs. */
 .incident {
+  position: relative;
   display: grid;
-  grid-template-columns: 46px minmax(0, 1fr) auto;
-  gap: 4px 18px;
-  margin-top: 16px;
-  padding: 24px 26px;
-  border-radius: 22px;
-  background: var(--surface);
-  box-shadow:
-    var(--o1),
-    0 0 0 1px var(--trait);
-  transition: box-shadow 0.2s;
+  grid-template-columns: minmax(0, 1fr) auto 20px;
+  gap: 5px 18px;
+  align-items: center;
+  padding: 18px 16px 18px 22px;
+  border-bottom: 1px solid var(--trait);
+  border-radius: 10px;
+  transition: background-color 0.2s;
 }
-@media (hover: hover) {
-  .incident:hover {
-    box-shadow:
-      var(--o2),
-      0 0 0 1px var(--trait-fort);
-  }
+.incident::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  border-radius: 10px 0 0 10px;
+  background: var(--foret);
+  transform: scaleY(0);
+  transition: transform 0.28s var(--elan);
 }
 .incident[aria-current] {
-  box-shadow:
-    var(--o2),
-    inset 0 0 0 2px var(--rouge);
+  background: var(--tendre);
 }
-.incident > span:first-child {
-  grid-row: 1 / 3;
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  border-radius: 14px;
-  background: var(--rouge-f);
-  color: var(--rouge);
+.incident[aria-current]::before {
+  transform: none;
+}
+@media (hover: hover) {
+  .incident:hover:not([aria-current]) {
+    background: var(--creux);
+  }
 }
 .incident h3 {
-  font-size: 18px;
+  font: 560 20px/1.25 var(--titre);
 }
 .incident p {
-  grid-column: 2 / 4;
+  grid-column: 1 / 3;
   color: var(--doux);
+  overflow-wrap: anywhere;
 }
 .incident time {
   color: var(--doux);
   font-size: 14.5px;
 }
-.resolu > span:first-child {
-  background: var(--tendre);
+.incident > svg {
+  width: 20px;
+  height: 20px;
   color: var(--foret);
+  grid-column: 3;
+  grid-row: 1 / 3;
 }
-.resolu[aria-current] {
-  box-shadow:
-    var(--o2),
-    inset 0 0 0 2px var(--foret);
+.incidents {
+  margin-top: 8px;
+  border-top: 1px solid var(--trait);
 }
 .chaine {
   grid-column: 1 / 4;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 20px;
+  margin-top: 12px;
   font-weight: 570;
   font-size: 14px;
 }
@@ -273,7 +282,7 @@ details[open] > summary > svg:last-child {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #4c8a3a;
+  background: var(--ok);
 }
 .chaine li:not(:last-child)::after {
   content: "";
@@ -282,7 +291,7 @@ details[open] > summary > svg:last-child {
   left: 16px;
   right: 4px;
   height: 2px;
-  background: #a8cc98;
+  background: var(--sauge);
 }
 .chaine .panne {
   color: var(--rouge);
@@ -294,7 +303,7 @@ details[open] > summary > svg:last-child {
 .chaine .panne::after,
 .chaine .attente::after,
 .chaine .attente::before {
-  background: #dde5df !important;
+  background: var(--trait) !important;
 }
 .chaine .attente {
   color: var(--doux);
@@ -330,7 +339,7 @@ details[open] > summary > svg:last-child {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #4c8a3a;
+  background: var(--ok);
 }
 .rangee summary small {
   display: block;
@@ -358,24 +367,13 @@ details[open] > summary > svg:last-child {
 .rangee[open] {
   margin: 0 -18px;
   padding: 0 18px 8px;
-  border-radius: 16px;
-  background: var(--fond);
+  border-radius: 12px;
+  background: var(--sauge-f);
 }
 .rangee .pre {
   margin-left: 182px;
 }
 
-@media (max-width: 1240px) {
-  .page:not(.seule) {
-    grid-template-columns: minmax(0, 1fr) 360px;
-  }
-  .liste {
-    padding-inline: 28px;
-  }
-  .fiche {
-    padding-inline: 24px;
-  }
-}
 @media (max-width: 1000px) {
   /* Pas la place pour deux colonnes : la fiche ouverte remplace la liste. */
   .page:not(.seule) {
@@ -386,14 +384,17 @@ details[open] > summary > svg:last-child {
     display: none;
     position: static;
     height: auto;
+    padding: 24px var(--page) 40px;
     box-shadow: none;
+  }
+  .page:not(.seule) .liste {
+    padding-right: var(--page);
   }
   .ouverte .liste {
     display: none;
   }
   .ouverte .fiche {
     display: block;
-    background: var(--surface);
   }
   .retour {
     display: inline-flex;
@@ -406,11 +407,11 @@ details[open] > summary > svg:last-child {
 }
 @media (max-width: 700px) {
   .liste,
-  .seule .liste {
-    padding: 18px;
+  .page:not(.seule) .liste {
+    padding: 20px 18px 30px;
   }
-  .liste h1 {
-    font-size: 34px;
+  .fiche dl > div {
+    grid-template-columns: minmax(0, 1fr);
   }
   .fiche {
     padding: 8px 18px 30px;
@@ -440,20 +441,16 @@ details[open] > summary > svg:last-child {
     margin-left: 0;
   }
   .incident {
-    grid-template-columns: 42px minmax(0, 1fr);
-    gap: 4px 12px;
-    padding: 18px;
+    grid-template-columns: minmax(0, 1fr) 20px;
+    padding: 16px 6px 16px 14px;
   }
-  .incident > span:first-child {
-    width: 42px;
-    height: 42px;
-  }
-  .incident time {
-    grid-column: 2;
-  }
+  .incident > *,
   .incident p,
   .chaine {
-    grid-column: 1 / 3;
+    grid-column: 1;
+  }
+  .incident > svg {
+    grid-column: 2;
   }
   .chaine {
     font-size: 13px;

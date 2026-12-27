@@ -51,7 +51,7 @@
 }
 .cabinet svg {
   margin-left: auto;
-  color: #4c8a3a;
+  color: var(--ok);
 }
 @media (max-width: 900px) {
   .page {
