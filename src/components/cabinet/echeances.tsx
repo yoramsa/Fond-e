@@ -17,7 +17,7 @@ export function Echeances({
 }: {
   societeId: string;
   echeances: readonly Echeance[];
-  proposee: { libelle: string; le: string; source: string } | null;
+  proposee: { libelle: string; le: string } | null;
   aujourdhui: string;
 }) {
   const { run, ensuite, pending, error } = useAction();
@@ -61,7 +61,7 @@ export function Echeances({
       ) : null}
       {proposee ? (
         <p className="petit doux">
-          {proposee.libelle} : {formatDate(proposee.le)} ({proposee.source.toLowerCase()}).{" "}
+          {proposee.libelle} : {formatDate(proposee.le)}.{" "}
           <button type="button" className="lien" disabled={pending} onClick={() => void run(() => ajouterEcheanceAction(societeId, proposee.libelle, proposee.le))}>
             Suivre cette date
           </button>

@@ -61,9 +61,11 @@
   text-overflow: ellipsis;
 }
 /* Un filtre par fiche (choix-fiche) tient la place d'une liste. */
-.filtres > div {
-  flex: 0 1 190px;
+.filtres > div,
+.filtres > div ~ select {
+  flex: 1 1 150px;
   min-width: 0;
+  max-width: 190px;
 }
 .filtres .actif {
   color: var(--foret);
@@ -97,8 +99,11 @@
   .filtres:has(> div) > .recherche {
     grid-column: 1 / -1;
   }
+  .filtres > div,
   .filtres > div ~ select {
-    min-width: 0;
+    max-width: none;
+  }
+  .filtres > div ~ select {
     padding: 0 28px 0 12px;
     background-position: right 9px center;
   }

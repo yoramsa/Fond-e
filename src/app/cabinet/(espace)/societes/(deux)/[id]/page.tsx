@@ -55,7 +55,7 @@ export default async function SocietePage({ params }: { params: Promise<{ id: st
   const complement = [...trait("Capital", etablie.capital, fiche.capital), ...trait(PREMIER_EXERCICE, etablie.cloture, null)];
   const [jour, mois, annee] = etablie.cloture?.valeur.split("/") ?? [];
   const cloture = annee ? `${annee}-${mois}-${jour}` : null;
-  const proposee = cloture && /^\d{4}-\d{2}-\d{2}$/.test(cloture) && !echeances.some(({ le }) => le === cloture) ? { libelle: PREMIER_EXERCICE, le: cloture, source: etablie.cloture!.source } : null;
+  const proposee = cloture && /^\d{4}-\d{2}-\d{2}$/.test(cloture) && !echeances.some(({ le }) => le === cloture) ? { libelle: PREMIER_EXERCICE, le: cloture } : null;
   const nomRetenu = etablie.denomination && etablie.denomination.valeur.toLowerCase() !== fiche.denomination.toLowerCase() ? etablie.denomination : null;
 
   return (
