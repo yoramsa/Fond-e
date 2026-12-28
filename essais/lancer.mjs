@@ -27,6 +27,8 @@ const VAGUES = [
   ],
   [["securite"]],
   [["isolement"]],
+  // Seule : elle met les envois en service et déplace l'horloge de la base.
+  [["communications"]],
   [["mot-de-passe", "iPhone"]],
 ];
 
