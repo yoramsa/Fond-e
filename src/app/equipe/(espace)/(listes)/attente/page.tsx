@@ -4,9 +4,11 @@ import { Copier } from "@/components/equipe/copier";
 import { RAPPEL, RAPPEL_CABINET } from "@/components/equipe/messages";
 import liste from "@/components/espace/liste.module.css";
 import { adresse, lirePage, Pagination } from "@/components/espace/pagination";
+import { ReglagesEnvois } from "@/components/courrier/reglages";
 import { Icone } from "@/components/ui/icone";
 import { Vide } from "@/components/ui/vide";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
+import { lireReglagesCourrier } from "@/lib/courriers";
 import { chargerDossiers } from "@/lib/dossiers";
 import { anciennete, insecable, pluriel } from "@/lib/format";
 import { attente } from "@/lib/points";
@@ -18,9 +20,10 @@ export default async function EnAttentePage({ searchParams }: { searchParams: Pr
   const parametres = await searchParams;
   const chez = parametres.chez === "client" || parametres.chez === "cabinet" ? parametres.chez : undefined;
   const page = lirePage(parametres.page);
-  const [comptes, { lignes, total }] = await Promise.all([
+  const [comptes, { lignes, total }, reglages] = await Promise.all([
     compterFile(personne, {}),
     lireFile(personne, { attendu: chez ?? ["client", "cabinet"], page }, "priorite"),
+    lireReglagesCourrier(personne.supabase),
   ]);
   const charges = await chargerDossiers(personne.supabase, lignes.map(({ id }) => id));
   const nombre = (cote: string) => comptes.filter(({ attendu }) => attendu === cote).reduce((n, c) => n + c.nombre, 0);
@@ -101,6 +104,7 @@ export default async function EnAttentePage({ searchParams }: { searchParams: Pr
         parPage={PAR_PAGE}
         lien={(cible) => adresse("/equipe/attente", { chez, page: cible > 1 ? String(cible) : undefined })}
       />
+      <ReglagesEnvois reglages={reglages} />
     </div>
   );
 }

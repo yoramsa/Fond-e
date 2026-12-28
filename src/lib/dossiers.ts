@@ -3,7 +3,7 @@ import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { avec, requireCabinetMember, requireEquipe, type CabinetContext, type EquipeContext } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
-import { suivre, type DossierSuivi, type LienClient, type Suivi } from "@/lib/engine/demandes";
+import { suivre, type Alerte, type Destinataire, type DossierSuivi, type LienClient, type Suivi } from "@/lib/engine/demandes";
 import { isUuid } from "@/lib/engine/documents";
 import {
   evaluerDossier,
@@ -24,7 +24,8 @@ export const EVALUATION_SELECT = `formality_type, client_full_name, company_name
   informations(code, valeur, origine, updated_at),
   demandes(id, destinataire, message, created_at, annulee_le,
     demande_elements(id, genre, code, libelle, aide, provisoire, rang, created_at)),
-  liens_client(created_at, expire_le, revoque_le, premier_acces)`;
+  liens_client(created_at, expire_le, revoque_le, premier_acces),
+  alertes_courrier(id, destinataire, genre, reglee_le)`;
 
 type Analyse = DocumentBrut["analyse"];
 type OrigineDocument = "cabinet" | "equipe" | "client";
@@ -41,6 +42,7 @@ export type LigneDossier = DossierBrut &
     documents: LigneDocument[];
     verifications: Verification[];
     liens_client: LienClient[];
+    alertes_courrier?: Alerte[];
   };
 
 export function evaluer(ligne: LigneDossier): { evaluation: EvaluationDossier; suivi: Suivi } {
@@ -62,10 +64,13 @@ export type DossierCharge = LigneDossier & {
   cabinet_id: string;
   responsable: string | null;
   cabinet: { name: string } | null;
+  relances_en_pause: boolean;
+  /** Lues par l'équipe seulement : un cabinet n'en reçoit aucune. */
+  relances: { destinataire: Destinataire; etat: string; prochaine_le: string | null }[];
 };
 export type DossierEvalue<Plus = unknown> = { dossier: DossierCharge & Plus; evaluation: EvaluationDossier; suivi: Suivi };
 
-const CHARGE = `id, ref, client_email, created_at, cabinet_id, responsable, cabinet:cabinets!dossiers_cabinet_id_fkey(name), ${EVALUATION_SELECT}`;
+const CHARGE = `id, ref, client_email, created_at, cabinet_id, responsable, cabinet:cabinets!dossiers_cabinet_id_fkey(name), relances_en_pause, relances(destinataire, etat, prochaine_le), ${EVALUATION_SELECT}`;
 
 /** Charge un dossier et son évaluation. `cabinetId` absent : équipe ou supervision. */
 export async function chargerDossier<Plus = unknown>(

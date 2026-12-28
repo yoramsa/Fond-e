@@ -1,10 +1,11 @@
 import "server-only";
 import type { DossierCharge } from "@/lib/dossiers";
+import { estAcces, jetonDe } from "@/lib/acces-portail";
 import { signerOrdre } from "@/lib/ordre";
 import { clientAnonyme } from "@/lib/supabase/anonyme";
 
 /**
- * Opérations du client, reconnu par son seul lien. La base vérifie à chaque fois la signature
+ * Opérations du client, reconnu par son seul lien. `acces` : le nom public de ce lien ; le secret est dans son cookie. La base vérifie à chaque fois la signature
  * de ce serveur, la validité du lien et l'autorisation du cabinet.
  */
 type PortailOuvert = {
@@ -12,25 +13,25 @@ type PortailOuvert = {
   cabinet: string;
   dossier: DossierCharge;
 };
-export type Portail = PortailOuvert | { etat: "introuvable" | "expire" | "suspendu" };
-
-const JETON = /^[0-9a-f]{64}$/;
+export type Portail = PortailOuvert | { etat: "introuvable" | "expire" | "suspendu" | "perdu" };
 
 type Operation = Extract<Parameters<typeof signerOrdre>[0], `portail_${string}`>;
 
 export async function portail<T>(
   operation: Operation,
-  jeton: string,
+  acces: string,
   contenu: Record<string, unknown> = {}
 ): Promise<{ data: T; error: null } | { data: null; error: { message: string } }> {
-  if (!JETON.test(jeton)) return { data: null, error: { message: "Lien invalide." } };
+  const jeton = await jetonDe(acces);
+  if (!jeton) return { data: null, error: { message: "Lien invalide." } };
   const { data, error } = await clientAnonyme().rpc(operation, signerOrdre(operation, null, { ...contenu, jeton }));
   return error ? { data: null, error } : { data: data as T, error: null };
 }
 
-export async function ouvrirPortail(jeton: string): Promise<Portail> {
-  if (!JETON.test(jeton)) return { etat: "introuvable" };
-  const { data, error } = await portail<Portail>("portail_ouvrir", jeton);
+export async function ouvrirPortail(acces: string): Promise<Portail> {
+  if (!estAcces(acces)) return { etat: "introuvable" };
+  if (!(await jetonDe(acces))) return { etat: "perdu" };
+  const { data, error } = await portail<Portail>("portail_ouvrir", acces);
   if (error) throw new Error(`Ouverture du portail impossible : ${error.message}`);
   return data;
 }

@@ -1,4 +1,5 @@
 import { identifier, intervenant } from "@/lib/auth/guards";
+import { jetonDe } from "@/lib/acces-portail";
 import { memeOrigine } from "@/lib/auth/origine";
 import { isUuid } from "@/lib/engine/documents";
 import type { DemandeLecture, ReponseLecture } from "@/lib/lecture-demande";
@@ -20,7 +21,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!memeOrigine(request.headers)) return repondre({ success: false, error: "Demande refusée." }, 403);
 
   const demande = (await request.json().catch(() => null)) as Partial<DemandeLecture> | null;
-  const contexte = await identifierDemandeur(demande?.jeton);
+  const contexte = await identifierDemandeur(demande?.acces);
   if (!contexte) return repondre({ success: false, error: "Votre session a expiré. Reconnectez-vous." }, 401);
 
   const documentId = demande?.documentId;
@@ -54,8 +55,11 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 /** Le client est reconnu par son lien, que la base vérifie ; les autres, par leur session. */
-async function identifierDemandeur(jeton: unknown): Promise<Contexte | null> {
-  if (typeof jeton === "string") return { supabase: clientAnonyme(), userId: null, jeton };
+async function identifierDemandeur(acces: unknown): Promise<Contexte | null> {
+  if (typeof acces === "string") {
+    const jeton = await jetonDe(acces);
+    return jeton ? { supabase: clientAnonyme(), userId: null, jeton, acces } : null;
+  }
   const personne = await identifier();
   return intervenant(personne) ? { supabase: personne.supabase, userId: personne.user.id } : null;
 }

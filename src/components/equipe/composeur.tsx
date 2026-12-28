@@ -93,7 +93,7 @@ export function Composeur({
     try {
       const resultat = await creerDemandeAction({ dossierId, ids, message, elements, questions: posees });
       if (resultat.success) {
-        setFait({ client: resultat.client, cabinet: resultat.cabinet });
+        setFait({ client: resultat.client, cabinet: resultat.cabinet, courrier: resultat.courrier });
         window.scrollTo(0, 0);
       } else {
         setError(resultat.error);

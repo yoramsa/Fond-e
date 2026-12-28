@@ -1,7 +1,7 @@
 # Phase 3 : espace Légalgo, demandes et portail client
 
 En place : les parties 1 à 3 (espace Légalgo et espace cabinet, demande groupée, portail client).
-Pas encore : e-mails, relances, facturation.
+Prêts mais pas en service : e-mails et relances, voir [communications.md](communications.md). Pas encore : facturation.
 
 ## Qui fait quoi
 
@@ -21,7 +21,7 @@ par la base, pas seulement par les écrans.
 2. Les documents déposés sont lus. Le dossier entre dans la file de l'équipe.
 3. Le moteur propose une seule demande, limitée à l'étape en cours. Ce qui est déjà connu n'est pas redemandé.
 4. **Une personne de l'équipe relit, retire, ajoute, puis valide.** Rien n'est demandé sans ce geste, et chaque élément tiré d'une règle non validée est signalé comme provisoire.
-5. L'écran dit ce qu'il reste à faire : transmettre le lien au client la première fois ; ensuite il garde le même lien, où chaque nouvelle demande s'ajoute. Le cabinet n'a pas de lien : il répond dans son espace. Aucun e-mail ne part.
+5. L'écran dit ce qu'il reste à faire : transmettre le lien au client la première fois ; ensuite il garde le même lien, où chaque nouvelle demande s'ajoute. Le cabinet n'a pas de lien : il répond dans son espace. Aucun e-mail ne part tant que l'administration n'a pas mis les envois en service ; ensuite, la demande et son lien partent par e-mail dès la validation.
 6. Le client dépose ses pièces et répond, en une ou plusieurs fois. « Je ne sais pas » est une réponse.
 7. Les pièces sont lues. Contradictions et incertitudes remontent à l'équipe, jamais au cabinet ni au client.
 8. Le dossier passe à l'étape suivante quand rien ne manque.
@@ -40,6 +40,8 @@ dossier ou les règles changent. Il n'existe aucun nombre de tâches fixé d'ava
 ## Le lien du client
 
 - Un seul dossier, impossible à deviner, 30 jours, un seul lien valable à la fois. Seule son empreinte est enregistrée : il n'est affiché qu'une fois.
+- Il s'écrit `/portail#secret`. Le secret, après le `#`, n'est jamais envoyé avec l'adresse : la page l'échange contre un cookie que ses scripts ne peuvent pas lire, puis affiche `/portail/<16 caractères>`, qui ne donne aucun accès. Les anciens liens restent valables.
+- Un outil qui ouvre le lien d'un e-mail ne modifie rien : la visite n'est notée qu'au premier geste du client.
 - Coupé par l'équipe, remplacé par un nouveau, ou suspendu dès que le cabinet retire son autorisation.
 - La page ne montre ni les documents déjà déposés, ni ce qui y a été lu, ni les réponses déjà données.
 - Les ordres du portail sont signés par le serveur : le lien seul ne donne aucun accès direct à la base.
@@ -51,7 +53,7 @@ dossier ou les règles changent. Il n'existe aucun nombre de tâches fixé d'ava
 
 ## Reste à faire
 
-- **E-mails et relances** : domaine d'envoi à vérifier, adresses autorisées pendant les essais, puis premiers envois supervisés.
+- **E-mails et relances** : choisir le prestataire et le domaine, puis suivre la mise en service de [communications.md](communications.md).
 - **Adresse publique** : la prévisualisation est protégée, un vrai client ne peut pas ouvrir son lien.
 - Mot de passe oublié, ajout d'un collaborateur dans un cabinet, facturation.
 - Statuts à signer (après le dépôt du capital), liste des souscripteurs et déclaration de non-condamnation.

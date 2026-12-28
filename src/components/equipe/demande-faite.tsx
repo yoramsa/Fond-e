@@ -16,14 +16,25 @@ import { COMPLEMENT, PREMIER } from "./messages";
 export function DemandeFaite({
   client,
   cabinet,
+  courrier,
   dossierId,
   prenom,
   cabinetNom,
 }: Resultat & { dossierId: string; prenom: string; cabinetNom: string }) {
   const nouveau = client?.lien === "nouveau" ? client.jeton : null;
   const [vu, setVu] = useState(false);
-  const texte = nouveau ? PREMIER(`${window.location.origin}/portail/${nouveau}`) : client?.lien === "inchange" ? COMPLEMENT : null;
+  const texte = nouveau ? PREMIER(`${window.location.origin}/portail#${nouveau}`) : client?.lien === "inchange" ? COMPLEMENT : null;
+  const parLegalgo = courrier !== "manuel";
   const retour = `/equipe/dossiers/${dossierId}` as Route;
+
+  const phrase = (() => {
+    if (courrier === "actif") return "Légalgo s'occupe de l'envoi et des relances. L'heure exacte s'affichera dans l'onglet Demandes.";
+    if (courrier === "suspendu") return "Les e-mails automatiques sont suspendus : celui-ci partira à la reprise.";
+    if (nouveau) return "La demande est enregistrée. Il ne manque que ce geste.";
+    if (client?.lien === "inchange") return `Il garde le même lien : la nouvelle demande y est déjà affichée. Prévenez simplement ${prenom}.`;
+    if (client) return "Le lien du client n'a pas pu être créé. Créez-le depuis l'onglet Demandes.";
+    return "La demande est enregistrée, et le cabinet la voit déjà.";
+  })();
 
   // Le lien ne s'affiche qu'une fois : on prévient avant de perdre la page sans l'avoir copié.
   useEffect(() => {
@@ -48,18 +59,8 @@ export function DemandeFaite({
       <div className={styles.cadre}>
         <div>
           <Coche />
-          <h1>
-            {texte ? `Envoyez ce message à ${prenom}` : client ? "La demande est enregistrée" : "Rien à envoyer"}
-          </h1>
-          <p className={styles.phrase}>
-            {nouveau
-              ? "La demande est enregistrée. Il ne manque que ce geste."
-              : client?.lien === "inchange"
-                ? `Il garde le même lien : la nouvelle demande y est déjà affichée. Prévenez simplement ${prenom}.`
-                : client
-                  ? "Le lien du client n'a pas pu être créé. Créez-le depuis l'onglet Demandes."
-                  : "La demande est enregistrée, et le cabinet la voit déjà."}
-          </p>
+          <h1>{texte ? `Envoyez ce message à ${prenom}` : courrier === "actif" ? `${client ? prenom : cabinetNom} va recevoir un e-mail` : client || parLegalgo ? "La demande est enregistrée" : "Rien à envoyer"}</h1>
+          <p className={styles.phrase}>{phrase}</p>
           {texte ? <div className="ordi">{copier}</div> : null}
           <Link href={client?.lien === "echec" ? (`${retour}/demandes` as Route) : retour} className={texte ? "lien" : "btn btn1"}>
             {client?.lien === "echec" ? "Créer le lien" : "Revenir au dossier"}
@@ -68,11 +69,11 @@ export function DemandeFaite({
         <div>
           {texte ? <p className={styles.message}>{texte}</p> : null}
           {texte ? <div className="tel">{copier}</div> : null}
-          {cabinet > 0 ? (
+          {cabinet > 0 && (client || !parLegalgo) ? (
             <div className={styles.cabinet}>
               <Avatar nom={cabinetNom} ton="societe" />
               <div>
-                <b>{cabinetNom} : rien à envoyer</b>
+                <b>{courrier === "actif" ? `${cabinetNom} reçoit aussi un e-mail` : `${cabinetNom} : rien à envoyer`}</b>
                 <p>{pluriel(cabinet, "élément est déjà dans son espace", "éléments sont déjà dans son espace")}.</p>
               </div>
               <Icone nom="check-circle-fill" />

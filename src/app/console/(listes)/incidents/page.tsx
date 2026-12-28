@@ -41,13 +41,14 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pr
       <h3>{incident.titre}</h3>
       <Badge ton={incident.resolu ? "termine" : "alerte"}>{incident.resolu ? "Résolu" : "À examiner"}</Badge>
       <p>
-        {nomDossier(incident.dossier)}, « {incident.fichier} ». {incident.resume}
+        {nomDossier(incident.dossier)}
+        {incident.fichier ? `, « ${incident.fichier} »` : ""}. {incident.resume}
       </p>
       <time dateTime={incident.date}>
         {jourRelatif(incident.date)}, {formatHeure(incident.date)}
       </time>
       <Icone nom="arrow-right" />
-      {incident.resolu ? null : <Chaine pas={incident.chaine} />}
+      {incident.resolu || incident.chaine.length === 0 ? null : <Chaine pas={incident.chaine} />}
     </Link>
   );
 

@@ -116,7 +116,7 @@ export async function lireJournal(
   else if (auteur === "cabinet") requete = requete.eq("actor_type", "utilisateur").or("actor_role.eq.cabinet,actor_role.is.null");
   else if (auteur) requete = requete.eq("actor_role", auteur);
   if (cabinet) requete = requete.eq("cabinet_id", cabinet);
-  if (echecs) requete = requete.eq("event_type", "document_lecture_echouee");
+  if (echecs) requete = requete.in("event_type", ["document_lecture_echouee", "courriel_echec", "courriel_incertain"]);
   else if (type) requete = requete.eq("event_type", type);
   const debut = (page - 1) * PAR_PAGE;
   const { data, count, error } = await requete
@@ -244,7 +244,7 @@ export type Incident = {
   date: string;
   dossierId: string;
   documentId: string | null;
-  fichier: string;
+  fichier: string | null;
   dossier: Cite;
   resolu: boolean;
   /** Qui doit agir, tant que l'incident dure. */
@@ -260,10 +260,11 @@ export type Incident = {
 const CHAINE = (panne: number): Pas[] => [0, 1, 2, 3].map((i) => (i < panne ? "fait" : i === panne ? "panne" : "attente"));
 
 async function chercherIncidents(supabase: SupabaseClient, recherche: Recherche): Promise<Incident[]> {
-  const [{ traitements }, signalements, { evenements: echecs }] = await Promise.all([
+  const [{ traitements }, signalements, { evenements: echecs }, courriers] = await Promise.all([
     lireTraitements(supabase, recherche, "echouee", 1, 200),
     lireSignalements(supabase, recherche),
-    lireJournal(supabase, { ...recherche, type: "", echecs: true, auteur: "" }, 1),
+    lireJournal(supabase, { ...recherche, type: "document_lecture_echouee", echecs: false, auteur: "" }, 1),
+    incidentsCourrier(supabase, recherche),
   ]);
   const idDocument = (e: Evenement) => (typeof e.detail?.document_id === "string" ? e.detail.document_id : null);
   const enPanne = new Set(traitements.map(({ document_id }) => document_id));
@@ -383,7 +384,79 @@ async function chercherIncidents(supabase: SupabaseClient, recherche: Recherche)
       },
     ];
   });
-  return [...lectures, ...envois, ...resolus].sort((a, b) => b.date.localeCompare(a.date));
+  return [...lectures, ...envois, ...resolus, ...courriers].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+type EnvoiEnPanne = {
+  id: string;
+  etat: "preparee" | "echec" | "incertaine";
+  destinataire: "client" | "cabinet";
+  motif: string | null;
+  essais: number;
+  prestataire: string | null;
+  reference: string | null;
+  preparee_le: string;
+  pas_avant: string;
+  communication_demandes: { demande_id: string; dossier_id: string; dossiers: Cite }[];
+};
+const UNE_HEURE = 3_600_000;
+
+/** E-mails refusés, interrompus, ou restés dans la file alors que les envois sont en service. */
+async function incidentsCourrier(supabase: SupabaseClient, { q, jour, cabinet }: Recherche): Promise<Incident[]> {
+  let requete = supabase
+    .from("communications")
+    .select(`id, etat, destinataire, motif, essais, prestataire, reference, preparee_le, pas_avant, communication_demandes!inner(demande_id, dossier_id, ${CITE})`)
+    .or(`etat.in.(echec,incertaine),and(etat.eq.preparee,pas_avant.lt.${new Date(Date.now() - UNE_HEURE).toISOString()})`);
+  if (cabinet) requete = requete.eq("cabinet_id", cabinet);
+  if (jour) {
+    const [debut, fin] = bornesDuJour(jour);
+    requete = requete.gte("preparee_le", debut).lt("preparee_le", fin);
+  }
+  if (q) {
+    const dossiers = isUuid(q) ? [q] : await dossiersNommes(supabase, q);
+    if (dossiers.length === 0) return [];
+    requete = requete.in("communication_demandes.dossier_id", dossiers);
+  }
+  const { data, error } = await requete.order("preparee_le", { ascending: false }).limit(200).overrideTypes<EnvoiEnPanne[], { merge: false }>();
+  if (error) throw new Error(`Lecture des e-mails impossible : ${error.message}`);
+  if (data.length === 0) return [];
+  const [{ data: alertes }, { data: reglages }] = await Promise.all([
+    supabase.from("alertes_courrier").select("demande_id").is("reglee_le", null).in("demande_id", [...new Set(data.flatMap((c) => c.communication_demandes.map((d) => d.demande_id)))]),
+    supabase.from("reglages_courrier").select("mode").single(),
+  ]);
+  const ouvertes = new Set((alertes ?? []).map(({ demande_id }) => demande_id as string));
+  return data.flatMap((c): Incident[] => {
+    const attend = c.etat === "preparee";
+    // Suspendus, les envois attendent parce qu'on l'a demandé.
+    if (attend && reglages?.mode !== "actif") return [];
+    const resolu = !attend && !c.communication_demandes.some(({ demande_id }) => ouvertes.has(demande_id));
+    const [premier] = c.communication_demandes;
+    if (!premier) return [];
+    const qui = c.destinataire === "client" ? "client" : "cabinet";
+    return [
+      {
+        id: c.id,
+        titre: attend ? "E-mail resté en attente" : c.etat === "echec" ? "E-mail non remis" : "Envoi d'e-mail interrompu",
+        resume: resolu ? "L'équipe s'en est occupée." : attend ? "Le service d'envoi ne répond pas." : "Les relances sont arrêtées, l'équipe est prévenue.",
+        date: c.preparee_le,
+        dossierId: premier.dossier_id,
+        documentId: null,
+        fichier: null,
+        dossier: premier.dossiers,
+        resolu,
+        agir: resolu || attend ? null : "equipe",
+        chaine: [],
+        passe: `Un e-mail au ${qui} ${attend ? "attend depuis plus d'une heure" : c.etat === "echec" ? "a été refusé" : "a été interrompu pendant l'envoi"}.`,
+        pourquoi: attend ? "La fonction d'envoi ou le prestataire est indisponible." : c.etat === "echec" ? "L'adresse n'existe pas, ou le message a été refusé." : "Le prestataire n'a pas répondu, et il ne reconnaît plus cet envoi.",
+        fait: attend ? "Il réessaie toutes les cinq minutes." : "Il n'a rien renvoyé seul, pour ne pas écrire deux fois.",
+        consequence: resolu ? "Le dossier continue." : "La personne n'a peut-être rien reçu.",
+        technique: {
+          opération: "courrier.envoyer", communication: c.id, état: c.etat, motif: c.motif, essais: c.essais, prestataire: c.prestataire,
+          référence: c.reference, dossier: premier.dossier_id, préparée: c.preparee_le, "pas avant": c.pas_avant,
+        },
+      },
+    ];
+  });
 }
 
 const VIDE: Recherche = { q: "", jour: "", auteur: "", cabinet: "", type: "", echecs: false };

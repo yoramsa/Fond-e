@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { evaluer, EVALUATION_SELECT, type LigneDossier } from "@/lib/dossiers";
-import type { Action, Attendu } from "@/lib/engine/demandes";
+import { suivreElements, type Action, type Attendu } from "@/lib/engine/demandes";
 import { classerDocuments, identiteSociete } from "@/lib/engine/classement";
 import { aRevoirLe } from "@/lib/engine/revision";
 import { EMPREINTE_REGLES } from "@/lib/engine/regles";
@@ -11,7 +11,7 @@ import { avec, requireCabinetMember, requireEquipe, type CabinetContext, type Eq
 import { createClient } from "@/lib/supabase/server";
 
 /** À augmenter si le calcul de la prochaine action change. */
-const VERSION = `${EMPREINTE_REGLES}.3`;
+const VERSION = `${EMPREINTE_REGLES}.4`;
 const LOT = 25;
 const LOTS_MAX = 12;
 
@@ -80,6 +80,8 @@ async function rafraichirSuivi({ supabase, user }: Personne, { perimes, total }:
           jour: aRevoirLe(ligne, evaluation, aujourdhui),
           ...suivi,
           identite: identiteSociete(ligne, evaluation),
+          // Ce qui n'est plus à relancer, même reçu autrement qu'en réponse à la demande.
+          acquis: suivreElements(ligne, evaluation).filter(({ etat }) => etat !== "attendu").map(({ id }) => id),
           pieces: classerDocuments(ligne.formality_type, evaluation),
         };
       });

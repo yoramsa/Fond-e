@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { CorrigerEmail } from "@/components/courrier/corriger-email";
 import { useAction } from "@/components/dossier/use-action";
 import choix from "@/components/ui/choix.module.css";
 import { autoriserContactAction } from "./actions";
 
 /** Le cabinet peut changer d'avis à tout moment ; le lien du client est alors suspendu. */
-export function ContactClient({ dossierId, client, autorise }: { dossierId: string; client: string; autorise: boolean | null }) {
+export function ContactClient({ dossierId, client, autorise, email }: { dossierId: string; client: string; autorise: boolean | null; email: string | null }) {
   const { run, ensuite, pending, error } = useAction();
   const [ouvert, setOuvert] = useState(autorise === null);
   const choisir = (valeur: boolean) =>
@@ -34,6 +35,7 @@ export function ContactClient({ dossierId, client, autorise }: { dossierId: stri
           <button type="button" className="lien" onClick={() => setOuvert(true)}>
             Changer
           </button>
+          {autorise && email ? <CorrigerEmail key={email} dossierId={dossierId} email={email} /> : null}
         </>
       )}
       {error ? (

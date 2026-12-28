@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import courrier from "@/components/courrier/courrier.module.css";
+import { DestinataireCabinet } from "@/components/courrier/destinataire";
+import { CorrigerEmail } from "@/components/courrier/corriger-email";
 import { titreCourt } from "@/components/demande/titres";
 import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
 import { dossierCabinet } from "@/lib/dossiers";
-import { suivreElements, type ElementSuivi } from "@/lib/engine/demandes";
+import { avec } from "@/lib/auth/guards";
+import { direEnvoi, lireCollaborateurs, lireCourriers } from "@/lib/courriers";
+import { alertesOuvertes, suivreElements, type ElementSuivi } from "@/lib/engine/demandes";
 import { formatDate, pluriel } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
 import { ContactClient } from "../contact";
 import { Espace, lireId } from "../espace";
 import styles from "../page.module.css";
@@ -41,7 +47,8 @@ function Attendus({ titre, elements, children }: { titre: string; elements: read
 /** Ce qui attend le cabinet, puis son client. Ce qui est traité se déplie, sans réclamer l'attention. */
 export default async function EchangesPage({ params }: { params: Promise<{ id: string }> }) {
   const id = await lireId(params);
-  const [charge] = await dossierCabinet(id);
+  const supabase = await createClient();
+  const [[charge], [courriers, collaborateurs]] = await avec(dossierCabinet(id), Promise.all([lireCourriers(supabase, id), lireCollaborateurs(supabase, id)]));
   if (!charge) notFound();
   const { dossier, evaluation } = charge;
   const client = dossier.client_full_name;
@@ -50,12 +57,27 @@ export default async function EchangesPage({ params }: { params: Promise<{ id: s
   const aVous = attendus("cabinet");
   const chezClient = attendus("client");
   const traites = elements.filter(({ etat }) => etat !== "attendu");
+  // Le dernier e-mail vraiment parti au client, et la prochaine relance. Les détails d'envoi restent chez Légalgo.
+  const auClient = [...courriers.values()].filter(({ destinataire, relances }) => destinataire === "client" && relances !== "terminee");
+  const parti = auClient.filter(({ envoyee_le, etat }) => envoyee_le && (etat === "envoyee" || etat === "remise")).sort((a, b) => b.envoyee_le!.localeCompare(a.envoyee_le!))[0];
+  const relance = auClient.flatMap(({ prochaine_le }) => prochaine_le ?? []).sort()[0];
+  const refusee = alertesOuvertes(dossier).some(({ destinataire, genre }) => destinataire === "client" && genre === "adresse_refusee");
   const message = dossier.demandes
     .filter(({ destinataire, annulee_le, message: texte, demande_elements }) => destinataire === "cabinet" && !annulee_le && texte && demande_elements.some((e) => aVous.some((a) => a.id === e.id)))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))[0]?.message;
 
   return (
     <Espace dossier={dossier} cle="echanges">
+      {refusee ? (
+        <section className="avis ambre" role="status">
+          <Icone nom="warning-circle" />
+          <div className={courrier.alerte}>
+            <b>L&apos;adresse e-mail de {client} ne fonctionne pas</b>
+            <p>Notre message a été refusé. Donnez-nous la bonne adresse pour que la formalité avance.</p>
+            <CorrigerEmail dossierId={id} email={dossier.client_email} ouvertDabord />
+          </div>
+        </section>
+      ) : null}
       {aVous.length > 0 ? (
         <div>
           <Attendus titre="Votre réponse est attendue" elements={aVous}>
@@ -69,7 +91,16 @@ export default async function EchangesPage({ params }: { params: Promise<{ id: s
       ) : (
         <p className="doux">Aucune réponse n&apos;est attendue de votre cabinet.</p>
       )}
-      {chezClient.length > 0 ? <Attendus titre={`En attente de ${client}`} elements={chezClient} /> : null}
+      {chezClient.length > 0 ? (
+        <Attendus titre={`En attente de ${client}`} elements={chezClient}>
+          {parti ? (
+            <p className={styles.date}>
+              {direEnvoi(parti)}
+              {relance ? ` Prochaine relance le ${formatDate(relance)}.` : ""}
+            </p>
+          ) : null}
+        </Attendus>
+      ) : null}
       {traites.length > 0 ? (
         <details className={styles.replie}>
           <summary>{pluriel(traites.length, "demande déjà traitée", "demandes déjà traitées")}</summary>
@@ -79,7 +110,8 @@ export default async function EchangesPage({ params }: { params: Promise<{ id: s
           />
         </details>
       ) : null}
-      <ContactClient dossierId={id} client={client} autorise={dossier.contact_autorise} />
+      <ContactClient dossierId={id} client={client} autorise={dossier.contact_autorise} email={refusee ? null : dossier.client_email} />
+      <DestinataireCabinet dossierId={id} collaborateurs={collaborateurs} label="Dans votre cabinet, nous écrivons à" />
     </Espace>
   );
 }

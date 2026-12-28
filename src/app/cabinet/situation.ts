@@ -10,6 +10,7 @@ const EN_COURS: Partial<Record<Suivi["action"], string>> = {
   trancher: "Vérification des documents",
   verifier: "Vérification des documents",
   demander: "Préparation d'une demande",
+  joindre: "Reprise de contact",
   transmettre: "Lien du client à transmettre",
   decider: "Étude du dossier",
 };

@@ -36,6 +36,7 @@ type Etat = {
   contact?: boolean | null;
   lien?: string | null;
   societe?: string | null;
+  alertes?: DossierSuivi["alertes_courrier"];
 };
 
 function dossier(etat: Etat) {
@@ -48,6 +49,7 @@ function dossier(etat: Etat) {
     liens_client: etat.lien === null ? [] : [{ created_at: JOUR(1), premier_acces: null, revoque_le: null, expire_le: etat.lien ?? JOUR(30) }],
     documents: (etat.documents ?? []).map(({ id, element }) => ({ id, element_id: element ?? null })),
     verifications,
+    alertes_courrier: etat.alertes,
   };
   const evaluation = evaluerDossier(
     { formality_type: "creation_sasu", client_full_name: "Marius Fabreguettes", company_name: etat.societe ?? null, informations: suivi.informations },
@@ -221,4 +223,11 @@ test("une réponse mal formée est refusée, jamais devinée", () => {
   assert.ok("erreur" in lireReponse(de("president"), "Mon voisin"));
   assert.deepEqual(lireReponse(de("capital"), NE_SAIT_PAS), { valeur: NE_SAIT_PAS });
   assert.ok("erreur" in lireReponse(null, "  "));
+});
+
+test("un e-mail refusé remonte à l'équipe, et disparaît une fois réglé", () => {
+  const alerte = { id: "a", destinataire: "client" as const, genre: "adresse_refusee" as const, reglee_le: null };
+  const { suivi } = dossier({ alertes: [alerte] });
+  assert.deepEqual([suivi.attendu, suivi.action, suivi.libelle], ["equipe", "joindre", "Adresse e-mail du client refusée"]);
+  assert.notEqual(dossier({ alertes: [{ ...alerte, reglee_le: JOUR(2) }] }).suivi.action, "joindre");
 });

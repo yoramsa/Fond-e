@@ -1,9 +1,19 @@
 "use server";
 
+import { cookies } from "next/headers";
 import type { RegisterResult, ResultatReponses } from "@/components/dossier/actions";
 import { lireReponses } from "@/lib/engine/demandes";
 import { buildStoragePath, isAllowedFile, isUuid } from "@/lib/engine/documents";
+import { accesDuLien, biscuit } from "@/lib/acces-portail";
 import { ouvrirPortail, portail } from "@/lib/portail";
+
+/** Le lien vient d'être ouvert : le secret passe dans un cookie, et l'adresse suivante ne le contient plus. Rien n'est écrit en base. */
+export async function entrerAction(jeton: string): Promise<string> {
+  const acces = accesDuLien(String(jeton));
+  if (!acces) return "invalide";
+  (await cookies()).set(...biscuit(acces, jeton));
+  return acces;
+}
 
 /*
  * Actions du client, sans compte : le lien l'identifie, et la base revérifie à chaque appel
@@ -11,22 +21,22 @@ import { ouvrirPortail, portail } from "@/lib/portail";
  */
 const LIEN_FERME = "Ce lien ne fonctionne plus. Demandez-en un nouveau à votre interlocuteur.";
 
-export async function visiterAction(jeton: string): Promise<void> {
-  const { error } = await portail("portail_visite", String(jeton));
+export async function visiterAction(acces: string): Promise<void> {
+  const { error } = await portail("portail_visite", String(acces));
   if (error) console.error("[portail] visite non enregistrée", error.message);
 }
 
 export async function repondreClientAction(
-  jeton: string,
+  acces: string,
   reponses: Record<string, string>
 ): Promise<ResultatReponses> {
-  const ouvert = await ouvrirPortail(String(jeton));
+  const ouvert = await ouvrirPortail(String(acces));
   if (ouvert.etat !== "ouvert") return { success: false, error: LIEN_FERME };
   const lues = lireReponses(ouvert.dossier.formality_type, reponses);
   if ("erreurs" in lues) {
     return { success: false, error: "Certaines réponses sont à corriger. Rien n'a été enregistré.", champs: lues.erreurs };
   }
-  const { error } = await portail("portail_repondre", jeton, { reponses: lues.valeurs });
+  const { error } = await portail("portail_repondre", acces, { reponses: lues.valeurs });
   if (error) {
     console.error("[portail] réponses non enregistrées", error.message);
     return { success: false, error: "Réponses non enregistrées. Réessayez." };
@@ -36,23 +46,23 @@ export async function repondreClientAction(
 
 type Fichier = { elementId: string; uploadId: string; nom: string; taille: number };
 
-async function emplacement(jeton: string, { elementId, uploadId, nom, taille }: Fichier): Promise<{ chemin: string } | { refus: string }> {
+async function emplacement(acces: string, { elementId, uploadId, nom, taille }: Fichier): Promise<{ chemin: string } | { refus: string }> {
   if (!isUuid(String(elementId)) || !isUuid(String(uploadId))) return { refus: "Demande invalide." };
   const verification = isAllowedFile(String(nom), Number(taille));
   if (!verification.ok) return { refus: verification.reason };
-  const ouvert = await ouvrirPortail(String(jeton));
+  const ouvert = await ouvrirPortail(String(acces));
   if (ouvert.etat !== "ouvert") return { refus: LIEN_FERME };
   return { chemin: buildStoragePath(ouvert.dossier.cabinet_id, ouvert.dossier.id, uploadId, nom) };
 }
 
 /** Ouvre, pour un quart d'heure, un emplacement unique où déposer ce fichier. */
 export async function autoriserDepotAction(
-  jeton: string,
+  acces: string,
   fichier: Fichier
 ): Promise<{ chemin: string } | { refus: string; rejouable: boolean }> {
-  const place = await emplacement(jeton, fichier);
+  const place = await emplacement(acces, fichier);
   if ("refus" in place) return { ...place, rejouable: false };
-  const { error } = await portail("portail_autoriser_depot", jeton, { chemin: place.chemin, element_id: fichier.elementId });
+  const { error } = await portail("portail_autoriser_depot", acces, { chemin: place.chemin, element_id: fichier.elementId });
   if (error) {
     console.error("[portail] dépôt non autorisé", error.message);
     return error.message.includes("Trop de fichiers")
@@ -62,10 +72,10 @@ export async function autoriserDepotAction(
   return place;
 }
 
-export async function deposerAction(jeton: string, fichier: Fichier): Promise<RegisterResult> {
-  const place = await emplacement(jeton, fichier);
+export async function deposerAction(acces: string, fichier: Fichier): Promise<RegisterResult> {
+  const place = await emplacement(acces, fichier);
   if ("refus" in place) return { success: false, retryable: false, error: place.refus };
-  const { data, error } = await portail<string>("portail_deposer", jeton, {
+  const { data, error } = await portail<string>("portail_deposer", acces, {
     chemin: place.chemin,
     element_id: fichier.elementId,
     nom: String(fichier.nom).slice(0, 255),

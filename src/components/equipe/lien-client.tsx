@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import fiche from "@/components/dossier/fiche.module.css";
+import { renvoyerAction } from "@/components/courrier/actions";
+import { CorrigerEmail } from "@/components/courrier/corriger-email";
 import { useAction } from "@/components/dossier/use-action";
 import { Icone } from "@/components/ui/icone";
 import type { LienClient } from "@/lib/engine/demandes";
@@ -15,12 +17,17 @@ import styles from "./lien-client.module.css";
 export function LienDuClient({
   dossierId,
   client,
+  email,
+  automatique,
   contactAutorise,
   lien,
   attendu,
 }: {
   dossierId: string;
   client: string;
+  email: string;
+  /** Légalgo lui écrit lui-même. */
+  automatique: boolean;
   contactAutorise: boolean | null;
   lien: LienClient | null;
   /** Le client a encore quelque chose à fournir. */
@@ -41,10 +48,16 @@ export function LienDuClient({
       </section>
     );
   }
+  const envoyer = (
+    <button type="button" className="btn btn1" disabled={pending} aria-busy={pending} onClick={() => void run(() => renvoyerAction(dossierId, "client", true))}>
+      <Icone nom="envelope-simple" />
+      Envoyer un nouveau lien par e-mail
+    </button>
+  );
   const creer = (
     <button
       type="button"
-      className={lien ? "btn btn2" : "btn btn1"}
+      className={lien || automatique ? "btn btn2" : "btn btn1"}
       disabled={pending}
       aria-busy={pending}
       onClick={() =>
@@ -67,7 +80,7 @@ export function LienDuClient({
         {jeton ? (
           <LienUnique
             key={jeton}
-            chemin={`/portail/${jeton}`}
+            chemin={`/portail#${jeton}`}
             consigne="Envoyez-lui ce message vous-même. Le lien n'est affiché qu'une fois, et tout lien précédent ne fonctionne plus."
             message={PREMIER}
           />
@@ -81,11 +94,12 @@ export function LienDuClient({
                 à chaque demande.
               </span>
             </p>
-            {attendu ? <Copier texte={RAPPEL} label="Copier un rappel" className="btn btn1" /> : null}
+            {attendu && !automatique ? <Copier texte={RAPPEL} label="Copier un rappel" className="btn btn1" /> : null}
             <details className={styles.perdu}>
               <summary>Il a perdu son lien ?</summary>
               <p className="doux">Créez-en un nouveau et envoyez-le-lui : l&apos;ancien cessera de fonctionner.</p>
               <div className={fiche.actions}>
+                {automatique && attendu ? envoyer : null}
                 {creer}
                 <button
                   type="button"
@@ -110,9 +124,11 @@ export function LienDuClient({
               <br />
               <span className="doux">Le client ne peut pas encore répondre en ligne.</span>
             </p>
+            {automatique && attendu ? envoyer : null}
             {creer}
           </>
         )}
+        <CorrigerEmail key={email} dossierId={dossierId} email={email} />
         {error ? (
           <p role="alert" className="erreur">
             {error}

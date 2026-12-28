@@ -36,6 +36,7 @@ export function Parcours({
   message,
   suite,
   quitter,
+  onCommencer,
 }: {
   elements: readonly ElementAffiche[];
   depot: (elementId: string) => Depot;
@@ -49,6 +50,8 @@ export function Parcours({
   suite: Suite;
   /** Où revenir, pour une personne connectée. */
   quitter?: Route;
+  /** Le premier geste de la personne. */
+  onCommencer?: () => void;
 }) {
   const router = useRouter();
   const [, actualiser] = useTransition();
@@ -96,6 +99,7 @@ export function Parcours({
   }, [enAttente]);
 
   function aller(suivante: Vue, arriere = false) {
+    if (!sens) onCommencer?.();
     setInvalide(null);
     setSens(arriere ? "recule" : "avance");
     if (!arriere) setHistorique((avant) => [...avant, vue]);

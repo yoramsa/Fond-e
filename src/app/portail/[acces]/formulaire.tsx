@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import { Parcours } from "@/components/demande/parcours";
 import type { Suite } from "@/components/demande/fin";
 import type { Depot, UploadItem } from "@/components/upload/use-uploads";
@@ -9,24 +8,24 @@ import { demanderLecture } from "@/lib/lecture-demande";
 import { clientAnonyme } from "@/lib/supabase/anonyme";
 import { autoriserDepotAction, deposerAction, repondreClientAction, visiterAction } from "./actions";
 
-function depotClient(jeton: string, elementId: string): Depot {
+function depotClient(acces: string, elementId: string): Depot {
   const fichier = ({ id, file }: UploadItem) => ({ elementId, uploadId: id, nom: file.name, taille: file.size });
   return {
-    preparer: (item) => autoriserDepotAction(jeton, fichier(item)),
+    preparer: (item) => autoriserDepotAction(acces, fichier(item)),
     stockage: clientAnonyme,
-    enregistrer: (item) => deposerAction(jeton, fichier(item)),
-    lire: (documentId) => demanderLecture(documentId, "locale", jeton),
+    enregistrer: (item) => deposerAction(acces, fichier(item)),
+    lire: (documentId) => demanderLecture(documentId, "locale", acces),
   };
 }
 
 export function ParcoursClient({
-  jeton,
+  acces,
   prenom,
   societe,
   cabinet,
   ...reste
 }: {
-  jeton: string;
+  acces: string;
   prenom: string;
   /** Absent si la société n'a pas encore de nom, ou si la formalité n'est pas une création. */
   societe: string | null;
@@ -35,14 +34,11 @@ export function ParcoursClient({
   message: string | null;
   suite: Suite;
 }) {
-  // Signalée par la page affichée, pour qu'un simple aperçu du lien ne compte pas comme une ouverture.
-  useEffect(() => {
-    void visiterAction(jeton).catch(() => undefined);
-  }, [jeton]);
-
   return (
     <Parcours
       {...reste}
+      // Signalée au premier geste : un outil de sécurité qui affiche la page ne compte pas comme une ouverture.
+      onCommencer={() => void visiterAction(acces).catch(() => undefined)}
       titre={`Créons ${societe ?? "votre société"}`}
       accueil={
         <>
@@ -50,8 +46,8 @@ export function ParcoursClient({
         </>
       }
       origine={`${cabinet} nous a confié la création de votre société.`}
-      depot={(elementId) => depotClient(jeton, elementId)}
-      envoyer={(reponses) => repondreClientAction(jeton, reponses)}
+      depot={(elementId) => depotClient(acces, elementId)}
+      envoyer={(reponses) => repondreClientAction(acces, reponses)}
     />
   );
 }

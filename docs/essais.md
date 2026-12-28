@@ -24,6 +24,8 @@ Les captures et les journaux d'exécution sont dans `test-results/`, hors du dé
 - Le navigateur des essais ne peut pas sortir de la machine.
 - Clé et comptes locaux ; le mot de passe change à chaque passage et n'est jamais écrit.
 
+Les e-mails d'essai vont à un faux prestataire sur cette machine (`essais/courrier.mjs`) : aucun ne peut partir.
+
 ## Nettoyage
 
 `essais/base.mjs` supprime dossiers, fichiers et fiches du répertoire, puis vérifie qu'il n'en reste aucun et que le journal
@@ -42,6 +44,8 @@ début du passage suivant, au cas où la machine se serait arrêtée brutalement
 | `journal` | Journal impossible à fabriquer, modifier ou contourner |
 | `repertoire` | Clients, sociétés, doublons, notes, échéances, documents, historique, et ce qu'un autre ne voit pas |
 | `roles` | Ce que chaque rôle ne peut pas faire |
+| `communications` | File d'envoi, relances, doublons, pannes, événements en désordre, autorisation retirée, avec un faux prestataire |
+| `courrier-ecran` | Les e-mails dans les écrans, le lien confidentiel, l'interrupteur général |
 | `mot-de-passe` | Lien de réinitialisation : une seule fois, limité dans le temps, pour un seul compte |
 
 `tests/` contient les tests du moteur, sans base ni navigateur (`npm test`).

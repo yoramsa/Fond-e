@@ -20,7 +20,12 @@ export type TypeHistorique =
   | "lien_client_coupe"
   | "lien_client_ouvert"
   | "reponses_recues"
-  | "dossier_affecte";
+  | "dossier_affecte"
+  | "courriel_envoye"
+  | "relance_envoyee"
+  | "courriel_echec"
+  | "adresse_client_corrigee"
+  | "collaborateur_designe";
 
 const ICONES: Record<TypeHistorique, NomIcone> = {
   dossier_cree: "folder-plus",
@@ -36,6 +41,11 @@ const ICONES: Record<TypeHistorique, NomIcone> = {
   lien_client_ouvert: "eye",
   reponses_recues: "chat-centered-text",
   dossier_affecte: "user",
+  courriel_envoye: "envelope-simple",
+  relance_envoyee: "envelope-simple",
+  courriel_echec: "warning-circle",
+  adresse_client_corrigee: "pencil-simple",
+  collaborateur_designe: "user",
 };
 const AUTEURS: Record<LigneHistorique["role"], string> = {
   cabinet: "Votre cabinet",
@@ -124,6 +134,16 @@ function raconter(faits: readonly LigneHistorique[], formalityType: string): Pic
       return { texte: "Votre client a ouvert son lien", suite: null, details: [] };
     case "reponses_recues":
       return raconterReponses(role, faits.flatMap(({ informations }) => informations ?? []), formalityType);
+    case "courriel_envoye":
+      return { texte: `E-mail envoyé à ${qui}`, suite: null, details: [] };
+    case "relance_envoyee":
+      return { texte: `Relance envoyée à ${qui}`, suite: null, details: [] };
+    case "courriel_echec":
+      return { texte: `Un e-mail à ${qui} n'a pas pu être remis`, suite: "Légalgo vérifie l'adresse.", details: [] };
+    case "adresse_client_corrigee":
+      return { texte: "L'adresse e-mail de votre client a été corrigée", suite: "Son ancien lien ne fonctionne plus.", details: [] };
+    case "collaborateur_designe":
+      return { texte: "Le destinataire des messages a changé dans votre cabinet", suite: null, details: [] };
     case "dossier_affecte":
       return { texte: "Un responsable a été désigné chez Légalgo", suite: null, details: [] };
   }
@@ -196,6 +216,8 @@ function sujet(ligne: LigneHistorique, reperes: Reperes): string | null {
   if (type === "dossier_cree") return id;
   if (type === "document_depose") return reperes.has(document_id ?? "") ? id : null;
   if (type === "demande_validee" || type === "demande_annulee") return `${type}|${destinataire}`;
+  // Ce qui est vraiment parti, ou n'a pas pu arriver : le cabinet le voit d'emblée.
+  if (type === "courriel_envoye" || type === "relance_envoyee" || type === "courriel_echec" || type === "adresse_client_corrigee") return `${type}|${destinataire}`;
   if (type !== "reponses_recues") return null;
   if (porte(ligne, "signature_envoi")) return "signature";
   // Une réponse saisie par l'équipe est son travail ; celle du client ou du cabinet est attendue.

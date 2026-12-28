@@ -54,6 +54,13 @@ let courante;
       fullPage: true,
     });
   };
+  /** Ouvre un lien comme depuis un e-mail : le secret est échangé, puis la page du client s'affiche. */
+  const entrer = async (p, lien) => {
+    await p.goto("about:blank");
+    const reponse = await p.goto(lien);
+    await p.waitForURL(/\/portail\/([0-9a-f]{16}|invalide)$/);
+    return reponse;
+  };
   const lu = (p) =>
     p.waitForFunction(() => !/Lecture en cours|Légalgo lit les documents|Chargement/.test(document.body.innerText), null, {
       timeout: 120000,
@@ -217,7 +224,7 @@ let courante;
   await bouton.click();
   await eq.getByRole("heading", { name: "Envoyez ce message à Camille" }).waitFor();
   t = await T(eq);
-  const lien = t.match(/https?:\/\/\S+\/portail\/[0-9a-f]{64}/)?.[0] ?? "";
+  const lien = t.match(/https?:\/\/\S+\/portail#[0-9a-f]{64}/)?.[0] ?? "";
   ok("demande enregistrée, aucun e-mail : l'équipe envoie elle-même", t.includes("La demande est enregistrée") && t.includes("ne s'affiche qu'une fois"), t);
   ok("après validation : cabinet, rien à envoyer", t.includes("Cabinet Lumière : rien à envoyer"), t);
   ok("lien secret de 64 caractères", lien !== "", t);
@@ -231,7 +238,8 @@ let courante;
 
   // 3. Client, sans compte
   const cl = await page("client", true);
-  let r = await cl.goto(lien);
+  let r = await entrer(cl, lien);
+  ok("client : le secret n'est plus dans l'adresse", /\/portail\/[0-9a-f]{16}$/.test(cl.url()) && !cl.url().includes(lien.split("#")[1]), cl.url());
   t = await T(cl);
   ok(
     "client : page ouverte sans compte",
@@ -287,7 +295,7 @@ let courante;
   ok("client : une question par écran, capital et document compris", capital && photo && vues.length >= 3, vues.join(" / ") + " puis " + etape.arret);
   // Le client s'arrête ici : ce qu'il a répondu est gardé, et rien n'est annoncé comme fini.
   await cl.getByText("Enregistré").first().waitFor();
-  await cl.goto(lien);
+  await entrer(cl, lien);
   t = await T(cl);
   ok("réponses partielles acceptées, reprise au bon endroit", /Il reste \d+ éléments?/.test(t) && t.includes("est gardé") && !/Votre part est terminée/.test(t), t);
   ok("réponses non réaffichées", !(await cl.content()).includes("Jaurès"));
@@ -297,7 +305,7 @@ let courante;
     await suivant(cl, () => cl.locator("main").getByRole("button", { name: x }).click());
     await parcourir(cl, REPONSES);
     await cl.getByText("Enregistré").first().waitFor();
-    await cl.goto(lien);
+    await entrer(cl, lien);
   }
 
   // 4. Les doutes remontent à l'équipe
@@ -477,7 +485,7 @@ let courante;
   await vue(eq, "equipe meme lien");
 
   // 6. Le client complète avec le même lien
-  await cl.goto(lien);
+  await entrer(cl, lien);
   t = await T(cl);
   ok("client : sait que son document est à remplacer", /À remplacer/.test(t), t);
   ok("client : ce qui manque est ouvert", /[Jj]ustificatif du siège/.test(t) && /père du président/.test(t), t);
@@ -507,7 +515,7 @@ let courante;
   t = await T(cl);
   ok("client : sa part est finie, la formalité continue", t.includes("La formalité, elle, continue") && t.includes("Légalgo s'en occupe"), t);
   await vue(cl, "client termine");
-  await cl.goto(lien);
+  await entrer(cl, lien);
   ok("client : retrouve la même fin en rouvrant son lien", (await T(cl)).includes("Votre part est terminée"), await T(cl));
 
   // 7. Le dossier avance
@@ -944,8 +952,12 @@ let courante;
   ok("acte : un document sans modèle n'a pas de page", (await eq.goto(D + "/actes/kbis")).status() === 404);
   // 8. Sécurité du lien
   const intrus = await page("intrus", tel);
-  await intrus.goto(lien.slice(0, -1) + (lien.endsWith("0") ? "1" : "0"));
+  await entrer(intrus, lien.slice(0, -1) + (lien.endsWith("0") ? "1" : "0"));
   ok("lien modifié refusé", (await T(intrus)).includes("Lien non valable"));
+  await intrus.goto(BASE + cl.url().slice(BASE.length));
+  ok("adresse copiée sans le lien : rien ne s'ouvre", (await T(intrus)).includes("Rouvrez votre lien"), await T(intrus));
+  await intrus.goto(BASE + "/portail/" + lien.split("#")[1]);
+  ok("lien donné avant : il fonctionne, et son secret quitte l'adresse", /\/portail\/[0-9a-f]{16}$/.test(intrus.url()) && (await intrus.locator("body").textContent()).includes("Atelier Boréal"), intrus.url());
   await intrus.goto(BASE + "/portail/abc");
   ok("lien absurde refusé", (await T(intrus)).includes("Lien non valable"));
   const choisir = async (label, phrase) => {
@@ -955,7 +967,7 @@ let courante;
     await cab.getByText(phrase).waitFor();
   };
   await choisir("Légalgo passe par nous", "Légalgo passe par votre cabinet.");
-  await intrus.goto(lien);
+  await entrer(intrus, lien);
   ok(
     "autorisation retirée par le cabinet : lien suspendu",
     (await T(intrus)).includes("Accès suspendu"),
@@ -973,7 +985,7 @@ let courante;
   );
   await vue(eq, "equipe sans contact");
   await choisir("Légalgo le contacte directement", "directement à " + nom);
-  await intrus.goto(lien);
+  await entrer(intrus, lien);
   ok("autorisation rétablie : lien rouvert", (await intrus.locator("body").textContent()).includes("Atelier Boréal"), await T(intrus));
   await eq.goto(D + "/demandes");
   await eq.getByText("Il a perdu son lien ?").last().click();
@@ -982,9 +994,9 @@ let courante;
   await neuf.waitFor();
   const lien2 = await neuf.inputValue();
   await vue(eq, "equipe nouveau lien");
-  await intrus.goto(lien);
+  await entrer(intrus, lien);
   ok("nouveau lien : ancien coupé", (await T(intrus)).includes("Lien non valable"));
-  await intrus.goto(lien2);
+  await entrer(intrus, lien2);
   ok("nouveau lien valable", (await intrus.locator("body").textContent()).includes("Atelier Boréal"));
   await eq.reload();
   await eq.getByText("Il a perdu son lien ?").last().click();

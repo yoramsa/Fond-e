@@ -29,6 +29,14 @@ export type Demande = {
 };
 export type LienClient = { expire_le: string; revoque_le: string | null; premier_acces: string | null; created_at: string };
 
+/** Ce qu'un e-mail ou une relance n'a pas pu régler seul. */
+export type Alerte = {
+  id: string;
+  destinataire: Destinataire;
+  genre: "adresse_refusee" | "indesirable" | "envoi_impossible" | "envoi_incertain" | "relances_epuisees" | "reponse_email" | "destinataire_absent";
+  reglee_le: string | null;
+};
+
 export type DossierSuivi = {
   formality_type: string;
   contact_autorise: boolean | null;
@@ -37,6 +45,8 @@ export type DossierSuivi = {
   liens_client: readonly LienClient[];
   documents: readonly { id: string; element_id: string | null }[];
   verifications: readonly Verification[];
+  /** Absentes pour le client, qui n'en a pas connaissance. */
+  alertes_courrier?: readonly Alerte[];
 };
 
 /** attendu : rien reçu. recu : en examen chez Légalgo. accepte : plus rien à faire. */
@@ -215,6 +225,7 @@ export const ACTIONS = {
   trancher: "Contradictions à trancher",
   verifier: "Points à vérifier",
   demander: "Demandes à préparer",
+  joindre: "Personnes à joindre",
   transmettre: "Liens à transmettre",
   decider: "Questions à trancher",
   avancer: "Étape à faire avancer",
@@ -319,6 +330,17 @@ function demandeSansReponse(dossier: DossierSuivi, attendus: readonly ElementSui
   return departs.length > 0 ? new Date(Math.min(...departs)).toISOString() : null;
 }
 
+export const alertesOuvertes = ({ alertes_courrier }: Pick<DossierSuivi, "alertes_courrier">) => (alertes_courrier ?? []).filter(({ reglee_le }) => !reglee_le);
+const JOINDRE: Record<Alerte["genre"], (qui: string) => string> = {
+  adresse_refusee: (qui) => `Adresse e-mail du ${qui} refusée`,
+  indesirable: (qui) => `E-mail signalé comme indésirable par le ${qui}`,
+  envoi_impossible: (qui) => `E-mail au ${qui} non parti`,
+  envoi_incertain: (qui) => `Envoi au ${qui} interrompu`,
+  relances_epuisees: (qui) => `Le ${qui} n'a pas répondu aux relances`,
+  reponse_email: (qui) => `Réponse du ${qui} par e-mail à lire`,
+  destinataire_absent: () => "Destinataire à désigner au cabinet",
+};
+
 /** Une seule prochaine action par dossier, la plus urgente. */
 export function suivre(dossier: DossierSuivi, evaluation: EvaluationDossier, now = new Date()): Suivi {
   const etape = etapeActuelle(dossier, evaluation);
@@ -339,6 +361,8 @@ export function suivre(dossier: DossierSuivi, evaluation: EvaluationDossier, now
   }
   if (enLecture(evaluation)) return resultat("legalgo", 6, "lire", "Lecture des documents en cours");
   if (aVerifier > 0) return resultat("equipe", 2, "verifier", compte(aVerifier, "point à vérifier", "points à vérifier"), aVerifier);
+  const [alerte] = alertesOuvertes(dossier);
+  if (alerte) return resultat("equipe", 3, "joindre", JOINDRE[alerte.genre](alerte.destinataire === "client" ? "client" : "cabinet"), 1);
   if (aDemander > 0) return resultat("equipe", 3, "demander", compte(aDemander, "élément à demander", "éléments à demander"), aDemander);
   if (client > 0 && dossier.contact_autorise && !lienActif(dossier, now)) {
     return resultat("equipe", 3, "transmettre", "Lien sécurisé à transmettre au client", client);

@@ -3,13 +3,14 @@ import type { NomIcone } from "@/components/ui/noms";
 import { FICHES } from "@/lib/fiches-documents";
 import { adresseDossier } from "@/lib/adresses";
 import type { DossierEvalue } from "@/lib/dossiers";
-import { compterDoutes, lienActif, suivreElements, type Action, type ElementSuivi } from "@/lib/engine/demandes";
+import { MOTS_ALERTE } from "@/components/courrier/mots";
+import { alertesOuvertes, compterDoutes, lienActif, suivreElements, type Action, type ElementSuivi } from "@/lib/engine/demandes";
 import { cibleChamp, type ComparaisonEvaluee, type ControleEvalue, type DocumentEvalue, type PieceEvaluee } from "@/lib/engine/evaluation";
 import { NE_SAIT_PAS } from "@/lib/engine/informations";
 import { estActe } from "@/lib/engine/statuts/actes";
 import { preparerStatuts, SIGNATURE_ATTENDUE, validationStatuts } from "@/lib/engine/statuts/preparer";
 import { champDefinition, type PieceCode } from "@/lib/engine/pieces";
-import { pluriel } from "@/lib/format";
+import { formatDate, pluriel } from "@/lib/format";
 
 /**
  * Mise en mots de ce que le moteur a établi : une question par point, et l'endroit où y répondre.
@@ -212,7 +213,16 @@ export function pointsDuDossier(charge: DossierEvalue): Point[] {
 export type Pas = Omit<Point, "href" | "bouton"> & { bloque: boolean; lien: { href: Route; label: string } | null; texte: string };
 
 /** Dossiers arrêtés tant que l'équipe n'a rien fait : une contradiction, ou un client sans lien valable. */
-export const BLOQUANTES: readonly Action[] = ["trancher", "transmettre"];
+export const BLOQUANTES: readonly Action[] = ["trancher", "transmettre", "joindre"];
+
+/** Ce que Légalgo fera seul. `null` : aucune relance automatique en cours pour cette personne. */
+function relanceAuto({ relances }: DossierEvalue["dossier"], chez: "client" | "cabinet"): string | null {
+  const siennes = (relances ?? []).filter(({ destinataire, etat }) => destinataire === chez && ["attente", "active", "pause"].includes(etat));
+  if (siennes.length === 0) return null;
+  const prochaine = siennes.flatMap(({ prochaine_le }) => prochaine_le ?? []).sort()[0];
+  if (prochaine) return `Rien à faire pour vous. Prochaine relance automatique le ${formatDate(prochaine)}.`;
+  return siennes.every(({ etat }) => etat === "pause") ? "Les relances automatiques sont en pause." : "Rien à faire pour vous. Les relances partent toutes seules.";
+}
 
 /** La seule chose à faire maintenant, d'après l'action calculée par le moteur. */
 export function prochainPas(charge: DossierEvalue): Pas {
@@ -255,6 +265,12 @@ export function prochainPas(charge: DossierEvalue): Pas {
         { href: vers("/demande"), label: "Relire la demande" },
         { constat: suite ? pluriel(n, "élément reste à demander", "éléments restent à demander") : "La demande est prête, relisez-la" }
       );
+    }
+    case "joindre": {
+      const { genre, destinataire } = alertesOuvertes(dossier)[0]!;
+      const { titre, texte } = MOTS_ALERTE[genre];
+      const qui = destinataire === "client" ? dossier.client_full_name : (dossier.cabinet?.name ?? "le cabinet");
+      return pas(genre === "reponse_email" ? "envelope-simple" : "warning-circle", titre(qui), "À reprendre en main", texte, { href: vers("/demandes"), label: "Régler" });
     }
     case "transmettre": {
       const expire = dossier.liens_client.length > 0 && !lienActif(dossier);
@@ -344,12 +360,12 @@ export function prochainPas(charge: DossierEvalue): Pas {
           label: "Suivre la signature",
         });
       }
-      return pas("hourglass", "Le client doit répondre", suivi.libelle, "Rien à faire pour vous. Aucun e-mail ne part d'ici : relancez-le vous-même si besoin.", {
+      return pas("hourglass", "Le client doit répondre", suivi.libelle, relanceAuto(dossier, "client") ?? "Rien à faire pour vous. Aucun e-mail ne part d'ici : relancez-le vous-même si besoin.", {
         href: vers("/demandes"),
-        label: "Relancer le client",
+        label: relanceAuto(dossier, "client") ? "Voir la demande" : "Relancer le client",
       });
     case "attendre_cabinet":
-      return pas("hourglass", "Le cabinet doit répondre", suivi.libelle, "Rien à faire pour vous. Les questions sont dans son espace. Aucun e-mail ne part d'ici.", {
+      return pas("hourglass", "Le cabinet doit répondre", suivi.libelle, relanceAuto(dossier, "cabinet") ?? "Rien à faire pour vous. Les questions sont dans son espace. Aucun e-mail ne part d'ici.", {
         href: vers("/demandes"),
         label: "Voir la demande",
       });
@@ -399,6 +415,8 @@ export function attente(charge: DossierEvalue, chez: "client" | "cabinet", depui
     manque: `${pluriel(manquants.length, "élément", "éléments")}${manquants.length < demandes.length ? ` sur ${demandes.length}` : ""}`,
     element: manquants.length === 1 ? manquants[0]! : null,
   };
+  const auto = relanceAuto(charge.dossier, chez);
+  if (auto) return { relancer: false, texte: auto.replace("Rien à faire pour vous. ", "").replace(/\.$/, ""), ...reste };
   const age = Math.floor((now.getTime() - Date.parse(depuis)) / JOUR);
   const lien = chez === "client" ? lienActif(charge.dossier) : null;
   if (lien) {

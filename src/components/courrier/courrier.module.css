@@ -1,0 +1,66 @@
+/* E-mails et relances, dans les écrans existants. */
+.suivi {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 8px;
+  color: var(--doux);
+}
+.suivi > svg {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+.suivi small {
+  display: block;
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+.gestes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+}
+.alerte {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.formulaire {
+  display: grid;
+  gap: 10px;
+  max-width: 460px;
+}
+.formulaire label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.adresse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 18px;
+  overflow-wrap: anywhere;
+}
+.destinataire label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.destinataire select {
+  width: auto;
+  max-width: 100%;
+}
+.reglages {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  max-width: 720px;
+  margin-top: 48px;
+  padding-top: 26px;
+  border-top: 1px solid var(--trait);
+}

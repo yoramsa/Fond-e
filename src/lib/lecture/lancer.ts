@@ -21,8 +21,8 @@ import { extraireTexte, LECTEUR } from "./local";
 
 /** `jeton` : lecture demandée par le client, pour un document qu'il vient de déposer. */
 export type Contexte =
-  | { supabase: SupabaseClient; userId: string; jeton?: undefined }
-  | { supabase: SupabaseClient; userId: null; jeton: string };
+  | { supabase: SupabaseClient; userId: string; jeton?: undefined; acces?: undefined }
+  | { supabase: SupabaseClient; userId: null; jeton: string; acces: string };
 type DocumentALire = { storage_path: string; original_filename: string; manual_type: string | null };
 type Mode = "locale" | "ia";
 type Issue = "lancee" | "ignoree" | "ia_inutile";
@@ -65,8 +65,8 @@ export async function lancerLecture(
 }
 
 /** La base ne rend que les documents de la personne ; au client, que ceux qu'il a déposés. */
-async function trouver({ supabase, jeton }: Contexte, documentId: string): Promise<DocumentALire | null> {
-  if (jeton) return (await portail<DocumentALire | null>("portail_document", jeton, { document_id: documentId })).data;
+async function trouver({ supabase, acces }: Contexte, documentId: string): Promise<DocumentALire | null> {
+  if (acces) return (await portail<DocumentALire | null>("portail_document", acces, { document_id: documentId })).data;
   const { data } = await supabase
     .from("documents")
     .select("storage_path, original_filename, manual_type")

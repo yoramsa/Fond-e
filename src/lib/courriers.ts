@@ -1,0 +1,100 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Destinataire } from "@/lib/engine/demandes";
+import { formatDate, formatHeure } from "@/lib/format";
+
+/** Où en est l'e-mail d'une demande. Chaque date est un fait : aucune n'est déduite d'une autre. */
+export type Courrier = {
+  demande_id: string;
+  destinataire: Destinataire;
+  /** `null` : aucun e-mail n'a pu être préparé. */
+  etat: "preparee" | "en_cours" | "envoyee" | "remise" | "echec" | "incertaine" | null;
+  rang: number | null;
+  envoyee_le: string | null;
+  remise_le: string | null;
+  echec_le: string | null;
+  repondue_le: string | null;
+  relances: "attente" | "active" | "pause" | "terminee" | "epuisee" | "arretee";
+  motif_relances: string | null;
+  relances_faites: number;
+  prochaine_le: string | null;
+  /** Équipe seulement. */
+  adresse: string | null;
+  motif: string | null;
+};
+export type Collaborateur = { user_id: string; nom: string; choisi: boolean };
+export type ReglagesCourrier = { mode: "manuel" | "actif" | "suspendu"; relances_client: number[]; relances_cabinet: number[] };
+
+export const ETATS_ENVOIS = {
+  manuel: { titre: "Pas en service", texte: "Aucun e-mail ne part de Légalgo. L'équipe copie ses messages et les envoie elle-même." },
+  actif: { titre: "En service", texte: "Les demandes validées partent par e-mail, puis les relances suivent les délais." },
+  suspendu: { titre: "Tout est suspendu", texte: "Aucun e-mail ne part. Les demandes validées sont gardées et partiront à la reprise." },
+} as const;
+
+export async function lireCourriers(supabase: SupabaseClient, dossierId: string): Promise<Map<string, Courrier>> {
+  const { data, error } = await supabase.rpc("courriers_du_dossier", { p_dossier_id: dossierId });
+  if (error) throw new Error(`Lecture des e-mails impossible : ${error.message}`);
+  return new Map((data as Courrier[]).map((courrier) => [courrier.demande_id, courrier]));
+}
+
+export async function lireCollaborateurs(supabase: SupabaseClient, dossierId: string): Promise<Collaborateur[]> {
+  const { data, error } = await supabase.rpc("collaborateurs", { p_dossier_id: dossierId });
+  if (error) throw new Error(`Lecture des collaborateurs impossible : ${error.message}`);
+  return data as Collaborateur[];
+}
+
+export async function lireReglagesCourrier(supabase: SupabaseClient): Promise<ReglagesCourrier> {
+  const { data, error } = await supabase
+    .from("reglages_courrier")
+    .select("mode, relances_client, relances_cabinet")
+    .single<ReglagesCourrier>();
+  if (error) throw new Error(`Lecture des réglages impossible : ${error.message}`);
+  return data;
+}
+
+const jour = (iso: string) => `le ${formatDate(iso)}`;
+const jourHeure = (iso: string) => `${jour(iso)} à ${formatHeure(iso)}`;
+
+/** Le dernier e-mail, en une phrase. « Remis » n'est dit que si le serveur du destinataire l'a accepté. */
+export function direEnvoi({ etat, rang, envoyee_le, remise_le }: Courrier): string {
+  const quoi = rang ? `Relance n° ${rang}` : "E-mail";
+  const e = rang ? "e" : "";
+  switch (etat) {
+    case "remise":
+      return `${quoi} envoyé${e} ${jourHeure(envoyee_le!)}, remis${e} ${jour(remise_le!)}.`;
+    case "envoyee":
+      return `${quoi} envoyé${e} ${jourHeure(envoyee_le!)}.`;
+    case "preparee":
+    case "en_cours":
+      return `${quoi} préparé${e}, pas encore envoyé${e}.`;
+    case "echec":
+      return `${quoi} non remis${e}.`;
+    case "incertaine":
+      return `${quoi} interrompu${e} : on ne sait pas s'il est parti.`;
+    case null:
+      return "Aucun e-mail envoyé.";
+  }
+}
+
+const ARRETS: Record<string, string> = {
+  autorisation_retiree: "Relances arrêtées : le cabinet a retiré son autorisation.",
+  lien_ferme: "Relances arrêtées : le lien ne fonctionne plus.",
+  retour_au_manuel: "Relances arrêtées : les e-mails automatiques ne sont plus en service.",
+};
+
+/** Ce qui vient ensuite. Vide quand il n'y a plus rien à attendre. */
+export function direSuite({ relances, motif_relances, prochaine_le, repondue_le, relances_faites }: Courrier): string {
+  const debut = repondue_le ? `Réponse reçue ${jour(repondue_le)}, incomplète. ` : "";
+  switch (relances) {
+    case "active":
+      if (prochaine_le) return `${debut}Prochaine relance ${jour(prochaine_le)}.`;
+      return relances_faites > 0 ? `${debut}Toutes les relances sont parties.` : debut.trim();
+    case "pause":
+      return motif_relances === "reponse_email" ? "Relances suspendues : une réponse est arrivée par e-mail." : `${debut}Relances en pause.`;
+    case "epuisee":
+      return `${debut}Toutes les relances sont parties.`;
+    case "arretee":
+      return (motif_relances && ARRETS[motif_relances]) ?? "Relances arrêtées.";
+    default:
+      return "";
+  }
+}

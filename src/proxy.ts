@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { accesDuLien, biscuit } from "@/lib/acces-portail";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 
 const PROTECTED_PREFIXES = ["/cabinet", "/equipe", "/console", "/fichiers"];
@@ -24,6 +25,14 @@ function politique(nonce: string): string {
 }
 
 export async function proxy(request: NextRequest) {
+  // Un lien donné avant : même secret, rangé de la même façon, et retiré de l'adresse.
+  const ancien = request.nextUrl.pathname.match(/^\/portail\/([0-9a-f]{64})\/?$/)?.[1];
+  if (ancien) {
+    const acces = accesDuLien(ancien)!;
+    const suite = NextResponse.redirect(new URL(`/portail/${acces}`, request.url));
+    suite.cookies.set(...biscuit(acces, ancien));
+    return suite;
+  }
   const csp = politique(Buffer.from(crypto.randomUUID()).toString("base64"));
   // Next.js lit la politique dans la demande pour marquer ses propres scripts.
   request.headers.set("Content-Security-Policy", csp);

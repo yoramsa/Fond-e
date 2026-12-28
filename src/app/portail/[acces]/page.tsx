@@ -10,19 +10,19 @@ import { ParcoursClient } from "./formulaire";
 export const metadata: Metadata = {
   title: "Votre formalité",
   robots: { index: false, follow: false },
-  // Le lien ne doit pas partir vers un autre site.
   referrer: "same-origin",
 };
 
 const FERME: Record<Exclude<Portail["etat"], "ouvert">, { titre: string; texte: string }> = {
   introuvable: { titre: "Lien non valable", texte: "Ce lien n'existe pas ou a été remplacé par un plus récent." },
   expire: { titre: "Lien expiré", texte: "Ce lien a plus de 30 jours. Vos réponses déjà envoyées sont gardées." },
+  perdu: { titre: "Rouvrez votre lien", texte: "Pour votre sécurité, cette page s'ouvre avec le lien reçu, sur l'appareil où vous l'avez ouvert." },
   suspendu: { titre: "Accès suspendu", texte: "Votre cabinet s'occupe directement de la suite de votre dossier." },
 };
 
-export default async function PortailPage({ params }: { params: Promise<{ jeton: string }> }) {
-  const { jeton } = await params;
-  const ouvert = await ouvrirPortail(jeton);
+export default async function PortailPage({ params }: { params: Promise<{ acces: string }> }) {
+  const { acces } = await params;
+  const ouvert = await ouvrirPortail(acces);
   if (ouvert.etat !== "ouvert") {
     const { titre, texte } = FERME[ouvert.etat];
     return (
@@ -56,7 +56,7 @@ export default async function PortailPage({ params }: { params: Promise<{ jeton:
     <>
       <SuiviPortail actif={lecture} />
       <ParcoursClient
-        jeton={jeton}
+        acces={acces}
         prenom={dossier.client_full_name.trim().split(/\s+/)[0] ?? ""}
         societe={dossier.company_name}
         cabinet={cabinet}

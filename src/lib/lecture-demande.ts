@@ -2,8 +2,8 @@
 export type DemandeLecture = {
   documentId: string;
   mode: "locale" | "ia";
-  /** Lien du client, quand c'est lui qui vient de déposer le document. */
-  jeton?: string;
+  /** Nom public du lien du client, quand c'est lui qui vient de déposer le document. */
+  acces?: string;
 };
 export type ReponseLecture = { success: true } | { success: false; error: string };
 
@@ -17,10 +17,10 @@ const enCours = new Map<string, Promise<ReponseLecture>>();
 export function demanderLecture(
   documentId: string,
   mode: DemandeLecture["mode"] = "locale",
-  jeton?: string
+  acces?: string
 ): Promise<ReponseLecture> {
   const cle = `${mode}:${documentId}`;
-  const demande = enCours.get(cle) ?? envoyer({ documentId, mode, jeton }).finally(() => enCours.delete(cle));
+  const demande = enCours.get(cle) ?? envoyer({ documentId, mode, acces }).finally(() => enCours.delete(cle));
   enCours.set(cle, demande);
   return demande;
 }

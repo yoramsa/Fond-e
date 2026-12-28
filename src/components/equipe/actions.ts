@@ -5,6 +5,7 @@ import { reussirAJour } from "@/lib/a-jour";
 import { requireEquipe, requirePlatformAdmin } from "@/lib/auth/guards";
 import type { Route } from "next";
 import { adresseDossier } from "@/lib/adresses";
+import { lireReglagesCourrier, type ReglagesCourrier } from "@/lib/courriers";
 import { chargerDossier } from "@/lib/dossiers";
 import { planifierCorrection, sourcesComparees } from "@/lib/engine/correction";
 import { lienActif, lireReponses, proposerDemande, type Destinataire } from "@/lib/engine/demandes";
@@ -30,10 +31,11 @@ export type DemandeSaisie = {
   elements: { code: string; destinataire: Destinataire }[];
   questions: { texte: string; destinataire: Destinataire }[];
 };
-/** `client` : comment le client trouve la demande. `inchange` : elle est déjà dans le lien qu'il possède. */
+/** `courrier` : hors « manuel », Légalgo écrit lui-même. `client` : comment le client trouve la demande ; `inchange` : elle est déjà dans le lien qu'il possède. */
 export type DemandeFaite = {
-  client: { lien: "nouveau"; jeton: string } | { lien: "inchange" | "echec" } | null;
+  client: { lien: "nouveau"; jeton: string } | { lien: "inchange" | "echec" | "courriel" } | null;
   cabinet: number;
+  courrier: ReglagesCourrier["mode"];
 };
 export type ResultatDemande = ({ success: true } & DemandeFaite) | { success: false; error: string };
 
@@ -86,11 +88,14 @@ export async function creerDemandeAction(saisie: DemandeSaisie): Promise<Resulta
   }
 
   const { cabinet } = nombre;
-  if (nombre.client === 0) return { success: true, cabinet, client: null };
+  const { mode: courrier } = await lireReglagesCourrier(supabase);
+  if (nombre.client === 0) return { success: true, cabinet, courrier, client: null };
+  // Envois en service : la base a préparé l'e-mail et son lien avec la demande.
+  if (courrier !== "manuel") return { success: true, cabinet, courrier, client: { lien: "courriel" } };
   // Le client a déjà un lien valable : il y trouvera cette demande.
-  if (lienActif(dossier)) return { success: true, cabinet, client: { lien: "inchange" } };
+  if (lienActif(dossier)) return { success: true, cabinet, courrier, client: { lien: "inchange" } };
   const lien = await creerLienAction(dossier.id);
-  return { success: true, cabinet, client: "jeton" in lien ? { lien: "nouveau", jeton: lien.jeton } : { lien: "echec" } };
+  return { success: true, cabinet, courrier, client: "jeton" in lien ? { lien: "nouveau", jeton: lien.jeton } : { lien: "echec" } };
 }
 
 /** Demande au cabinet de relire les statuts dans son espace. `empreinte` : le texte que l'équipe a sous les yeux. */
