@@ -8,9 +8,8 @@ import { ETAPES } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
 import { Vide } from "@/components/ui/vide";
-import { requireCabinetMember } from "@/lib/auth/guards";
 import { FORMALITES } from "@/lib/engine/formalites";
-import { compterFormalites, lireFile, PAR_PAGE, rafraichirSuivi, type CompteCabinet, type Filtres as FiltresFile, type Tri } from "@/lib/suivi";
+import { cabinetAJour, compterFormalites, lireFile, PAR_PAGE, type CompteCabinet, type Filtres as FiltresFile, type Tri } from "@/lib/suivi";
 
 export const metadata: Metadata = { title: "Formalités" };
 
@@ -36,7 +35,7 @@ const etapes = [...new Set(FORMALITES.flatMap((formalite) => formalite.etapes.ma
 type Parametres = { q?: string; etat?: string; etape?: string; tri?: string; page?: string };
 
 export default async function FormalitesPage({ searchParams }: { searchParams: Promise<Parametres> }) {
-  const personne = await requireCabinetMember();
+  const personne = await cabinetAJour();
   const parametres = await searchParams;
   const q = String(parametres.q ?? "").slice(0, 100);
   const etat = Object.hasOwn(ETATS, parametres.etat ?? "") ? parametres.etat! : undefined;
@@ -44,7 +43,6 @@ export default async function FormalitesPage({ searchParams }: { searchParams: P
   const tri = TRIS.find(({ valeur }) => valeur === parametres.tri)?.valeur;
   const page = lirePage(parametres.page);
   const gardes = { q, etat, etape, tri };
-  await rafraichirSuivi(personne);
   const [{ lignes, total }, compte] = await Promise.all([
     lireFile(personne, { cabinet: personne.cabinetId, recherche: q, etape, page, ...(etat ? ETATS[etat]!.filtre : {}) }, tri ?? "cabinet"),
     compterFormalites(personne, { recherche: q, etape }),

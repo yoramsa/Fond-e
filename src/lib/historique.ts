@@ -59,6 +59,9 @@ export type Fait = {
   documents: { id: string; nom: string }[];
 };
 
+/** Une page d'historique, et d'où reprendre pour la suivante. */
+export type SuiteHistorique = { faits: Fait[]; suite: string | null };
+
 /** Actes de l'équipe enregistrés comme des informations du dossier : ils ne sont pas des réponses. */
 function raconterReponses(role: LigneHistorique["role"], codes: readonly string[], formalityType: string): Pick<Fait, "texte" | "suite" | "details"> {
   const qui = role === "client" ? "Votre client" : role === "cabinet" ? "Votre cabinet" : "Légalgo";

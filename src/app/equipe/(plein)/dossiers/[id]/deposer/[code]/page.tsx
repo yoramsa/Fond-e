@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ReprendreLectures, SuiviLecture } from "@/components/dossier/suivi-lecture";
+import { LecturesOubliees } from "@/components/dossier/lectures-oubliees";
+import { SuiviLecture } from "@/components/dossier/suivi-lecture";
 import { Deposer } from "@/components/equipe/deposer";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
-import { requireEquipe } from "@/lib/auth/guards";
-import { lireDossier } from "@/lib/dossiers";
+import { dossierEquipe } from "@/lib/dossiers";
 import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { formalite } from "@/lib/engine/formalites";
 import { estActe } from "@/lib/engine/statuts/actes";
@@ -15,8 +15,7 @@ export const metadata: Metadata = { title: "Déposer un document" };
 
 export default async function DeposerPage({ params }: { params: Promise<{ id: string; code: string }> }) {
   const { id, code } = await params;
-  const { supabase } = await requireEquipe();
-  const charge = await lireDossier(supabase, id);
+  const [charge] = await dossierEquipe(id);
   const attente = charge?.evaluation.attentes.find((item) => item.code === code);
   if (!charge || !attente) notFound();
   const { dossier, evaluation } = charge;
@@ -26,7 +25,7 @@ export default async function DeposerPage({ params }: { params: Promise<{ id: st
   return (
     <>
       <SuiviLecture documentIds={documentsEnLecture(evaluation)} />
-      <ReprendreLectures documentIds={evaluation.documents.filter(({ jamaisLu }) => jamaisLu).map((document) => document.id)} />
+      <LecturesOubliees seul documentIds={evaluation.documents.filter(({ jamaisLu }) => jamaisLu).map((document) => document.id)} />
       <Deposer
         dossierId={id}
         cabinetId={dossier.cabinet_id}

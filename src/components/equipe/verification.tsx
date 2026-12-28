@@ -53,6 +53,8 @@ export type DocumentAffiche = {
   horsSujet: string;
   type: PieceCode | null;
   corrige: boolean;
+  /** Sa lecture n'a jamais été demandée. */
+  jamaisLu: boolean;
   relire: string | null;
   iaPossible: boolean;
   lecture: string | null;
@@ -222,6 +224,19 @@ export function Verification({
           </span>
           <h1>Légalgo lit ce document</h1>
           <p>Quelques secondes. La page se met à jour toute seule.</p>
+        </div>
+      );
+    }
+    if (document.jamaisLu && mode === "question") {
+      return (
+        <div className={styles.calme}>
+          <span className={styles.onde}>
+            <Icone nom="clock" />
+          </span>
+          <h1>Ce document n&apos;a pas encore été lu</h1>
+          <button type="button" className="btn btna" disabled={pending} aria-busy={pending} onClick={() => void run(() => demanderLecture(document.id))}>
+            Lire ce document
+          </button>
         </div>
       );
     }

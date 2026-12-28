@@ -4,8 +4,7 @@ import { requireCabinetMember } from "@/lib/auth/guards";
 
 export default async function CabinetLayout({ children }: { children: React.ReactNode }) {
   const personne = await requireCabinetMember();
-  const { data: cabinet } = await personne.supabase.from("cabinets").select("name").eq("id", personne.cabinetId).single();
-  const nom = cabinet?.name ?? "Mon cabinet";
+  const nom = personne.cabinet?.nom ?? "Mon cabinet";
   return (
     <Cadre
       lieu={nom}

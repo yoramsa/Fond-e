@@ -1,19 +1,72 @@
-import type { Route } from "next";
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
 import { formatHeure, jourRelatif } from "@/lib/format";
-import { raconterHistorique } from "@/lib/historique";
-import type { LigneHistorique } from "@/lib/repertoire";
+import type { Fait, SuiteHistorique } from "@/lib/historique";
+import type { Cible } from "@/lib/repertoire";
 import styles from "./fiche.module.css";
 
-/** Ce qui s'est réellement passé, du plus récent au plus ancien. `nommer` : plusieurs formalités se mêlent. */
-export function Historique({ faits, suite, page, avance, nommer }: { faits: readonly LigneHistorique[]; suite: string | null; page: Route; avance: boolean; nommer?: boolean }) {
-  const jours = new Map<string, ReturnType<typeof raconterHistorique>>();
-  for (const fait of raconterHistorique(faits)) jours.set(jourRelatif(fait.a), [...(jours.get(jourRelatif(fait.a)) ?? []), fait]);
+async function demander({ genre, id }: Cible, avant?: string): Promise<SuiteHistorique> {
+  const reponse = await fetch(`/cabinet/historique?${new URLSearchParams({ genre, id, ...(avant ? { avant } : {}) })}`);
+  // Une session fermée renvoie vers la page de connexion : ce n'est pas un historique.
+  if (!reponse.ok || reponse.redirected) throw new Error("historique");
+  return (await reponse.json()) as SuiteHistorique;
+}
+
+/**
+ * Ce qui s'est réellement passé, du plus récent au plus ancien. Il n'est demandé que lorsqu'il arrive à l'écran :
+ * ouvrir une fiche ne l'attend pas. `nommer` : plusieurs formalités se mêlent.
+ */
+export function Historique({ cible, nommer }: { cible: Cible; nommer?: boolean }) {
+  const section = useRef<HTMLElement>(null);
+  const [vu, setVu] = useState(false);
+  const [lu, setLu] = useState<SuiteHistorique | null>(null);
+  const [etat, setEtat] = useState<"attente" | "pret" | "erreur">("attente");
+
+  useEffect(() => {
+    const observateur = new IntersectionObserver(([entree]) => entree?.isIntersecting && setVu(true), { rootMargin: "200px" });
+    observateur.observe(section.current!);
+    return () => observateur.disconnect();
+  }, []);
+
+  // La page remise à jour après une action donne une nouvelle cible : l'historique la suit.
+  useEffect(() => {
+    if (!vu) return;
+    let ignore = false;
+    demander(cible).then(
+      (recu) => {
+        if (ignore) return;
+        setLu(recu);
+        setEtat("pret");
+      },
+      () => ignore || setEtat("erreur")
+    );
+    return () => {
+      ignore = true;
+    };
+  }, [vu, cible]);
+
+  async function continuer() {
+    if (etat === "attente") return;
+    setEtat("attente");
+    try {
+      const recu = await demander(cible, lu?.suite ?? undefined);
+      setLu({ faits: [...(lu?.faits ?? []), ...recu.faits], suite: recu.suite });
+      setEtat("pret");
+    } catch {
+      setEtat("erreur");
+    }
+  }
+
+  const jours = new Map<string, Fait[]>();
+  for (const fait of lu?.faits ?? []) jours.set(jourRelatif(fait.a), [...(jours.get(jourRelatif(fait.a)) ?? []), fait]);
   return (
-    <section id="historique" data-bloc="historique">
+    <section ref={section} id="historique" data-bloc="historique" aria-busy={vu && etat === "attente"}>
       <h2>Historique</h2>
-      {faits.length === 0 ? <p className="doux">Rien à signaler pour l&apos;instant.</p> : null}
+      {lu?.faits.length === 0 ? <p className="doux">Rien à signaler pour l&apos;instant.</p> : null}
+      {!lu && etat === "attente" ? <p className="doux">Lecture de l&apos;historique</p> : null}
       {[...jours].map(([jour, liste]) => (
         <div key={jour}>
           <h3 className={styles.jour}>{jour}</h3>
@@ -62,15 +115,15 @@ export function Historique({ faits, suite, page, avance, nommer }: { faits: read
           </ol>
         </div>
       ))}
-      {suite ? (
-        <Link href={`${page}?avant=${encodeURIComponent(suite)}#historique` as Route} className="lien">
-          Voir plus ancien
-        </Link>
+      {etat === "erreur" ? (
+        <p role="alert" className="erreur">
+          L&apos;historique n&apos;a pas pu être lu.
+        </p>
       ) : null}
-      {avance ? (
-        <Link href={`${page}#historique` as Route} className="lien">
-          Revenir au plus récent
-        </Link>
+      {lu?.suite || etat === "erreur" ? (
+        <button type="button" className="lien" disabled={etat === "attente"} onClick={() => void continuer()}>
+          {etat === "erreur" ? "Réessayer" : "Voir plus ancien"}
+        </button>
       ) : null}
     </section>
   );

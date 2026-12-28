@@ -1,15 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { startTransition, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { DocumentActionResult } from "./actions";
 
 /** Exécute une action serveur : un seul envoi à la fois, erreur lisible, page actualisée. */
 export function useAction() {
   const router = useRouter();
-  const [enCours, setEnCours] = useState(false);
-  const [actualise, actualiser] = useTransition();
-  const pending = enCours || actualise;
+  const [pending, actualiser] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   const suite = useRef<(() => void) | null>(null);
@@ -25,19 +23,21 @@ export function useAction() {
 
   async function run(action: () => Promise<DocumentActionResult>): Promise<boolean> {
     if (pending) return false;
-    setEnCours(true);
     setError(null);
-    try {
-      const result = await action();
-      if (!result.success) setError(result.error);
-      actualiser(() => router.refresh());
-      return result.success;
-    } catch {
-      setError("Connexion interrompue. Réessayez.");
-      return false;
-    } finally {
-      setEnCours(false);
-    }
+    return new Promise((repondre) => {
+      // L'action et la page qu'elle rapporte ne font qu'une attente.
+      actualiser(async () => {
+        try {
+          const result = await action();
+          if (!result.success) setError(result.error);
+          if (!result.success || !result.aJour) startTransition(() => router.refresh());
+          repondre(result.success);
+        } catch {
+          setError("Connexion interrompue. Réessayez.");
+          repondre(false);
+        }
+      });
+    });
   }
 
   return { run, ensuite, pending, error };

@@ -127,7 +127,8 @@ export async function reportUploadFailureAction(input: {
   if (error) console.error("[documents] signalement échoué", error);
 }
 
-export type DocumentActionResult = { success: true } | { success: false; error: string };
+/** `aJour` : la page remise à jour est déjà dans la réponse, inutile de la redemander. */
+export type DocumentActionResult = { success: true; aJour?: true } | { success: false; error: string };
 
 export type Reponse = {
   dossierId: string;

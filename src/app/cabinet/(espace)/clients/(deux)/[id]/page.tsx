@@ -1,4 +1,4 @@
-import type { Metadata, Route } from "next";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Doublon } from "@/components/cabinet/doublon";
 import styles from "@/components/cabinet/fiche.module.css";
@@ -12,30 +12,28 @@ import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
 import { Onglets } from "@/components/ui/onglets";
 import { Etiquette } from "@/components/ui/signature";
-import { requireCabinetMember } from "@/lib/auth/guards";
+import { isUuid } from "@/lib/engine/documents";
 import { formatSiren } from "@/lib/format";
-import { doublonsClient, lireClient, lireDocuments, lireHistorique, lireNotes, societesDuClient } from "@/lib/repertoire";
-import { lireFile, rafraichirSuivi } from "@/lib/suivi";
+import { doublonsClient, lireClient, lireDocuments, lireNotes, societesDuClient } from "@/lib/repertoire";
+import { cabinetAJour, lireFile } from "@/lib/suivi";
 
 export const metadata: Metadata = { title: "Client" };
 const DOCUMENTS = 5;
 
-export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ avant?: string }> }) {
+export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { avant } = await searchParams;
-  const personne = await requireCabinetMember();
-  const fiche = await lireClient(personne, id);
-  if (!fiche) notFound();
-  await rafraichirSuivi(personne);
+  if (!isUuid(id)) notFound();
+  const personne = await cabinetAJour();
   const cible = { genre: "client", id } as const;
-  const [societes, formalites, documents, historique, notes, doublons] = await Promise.all([
+  const [fiche, societes, formalites, documents, notes, doublons] = await Promise.all([
+    lireClient(personne, id),
     societesDuClient(personne, id),
     lireFile(personne, { cabinet: personne.cabinetId, client: id, page: 1 }, "cabinet"),
     lireDocuments(personne, { client: id }, 1, DOCUMENTS),
-    lireHistorique(personne, cible, avant, 20),
-    lireNotes(personne, cible),
+    lireNotes(personne.supabase, cible),
     doublonsClient(personne, id),
   ]);
+  if (!fiche) notFound();
   const doublon = doublons[0];
   const coordonnees = [
     { label: "Personne à contacter", valeur: fiche.interlocuteur },
@@ -91,7 +89,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                 ) : null}
               </section>
             ) : null}
-            {formalites.total > 0 ? <Historique {...historique} page={`/cabinet/clients/${id}` as Route} avance={Boolean(avant)} nommer={formalites.total > 1} /> : null}
+            {formalites.total > 0 ? <Historique cible={cible} nommer={formalites.total > 1} /> : null}
           </div>
           <aside>
             <section data-bloc="informations">

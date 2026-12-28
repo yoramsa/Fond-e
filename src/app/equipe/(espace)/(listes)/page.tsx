@@ -8,19 +8,18 @@ import { rangEtape } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";
 import { Vide } from "@/components/ui/vide";
 import { nomDossier } from "@/lib/adresses";
-import { requireEquipe } from "@/lib/auth/guards";
 import { chargerDossiers } from "@/lib/dossiers";
 import { ACTIONS, type Action } from "@/lib/engine/demandes";
 import { isUuid } from "@/lib/engine/documents";
 import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { anciennete, pluriel } from "@/lib/format";
 import { BLOQUANTES, prochainPas, travailFait } from "@/lib/points";
-import { compterFile, lireFile, PAR_PAGE, suiviAJour } from "@/lib/suivi";
+import { compterFile, equipeAJour, lireFile, PAR_PAGE } from "@/lib/suivi";
 
 type Parametres = { a?: string; action?: string; cabinet?: string; bloques?: string; q?: string; page?: string };
 
 export default async function ATraiterPage({ searchParams }: { searchParams: Promise<Parametres> }) {
-  const personne = await requireEquipe();
+  const { personne, aCalculer } = await equipeAJour();
   const parametres = await searchParams;
   const q = String(parametres.q ?? "").slice(0, 100);
   const moi = parametres.a === "moi" ? personne.user.id : undefined;
@@ -29,7 +28,6 @@ export default async function ATraiterPage({ searchParams }: { searchParams: Pro
   const cabinet = parametres.cabinet && isUuid(parametres.cabinet) ? parametres.cabinet : undefined;
   const page = lirePage(parametres.page);
 
-  const aCalculer = await suiviAJour();
   const [comptes, miens, { lignes, total }, cabinets] = await Promise.all([
     compterFile(personne, { responsable: moi, cabinet }),
     compterFile(personne, { responsable: personne.user.id, cabinet }),

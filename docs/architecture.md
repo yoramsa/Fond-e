@@ -15,8 +15,8 @@ puis lit après avoir répondu. Si la demande se perd, la fiche la refait à l'o
 
 ## Écrans
 
-- `(listes)` : pages de liste, avec leur écran de chargement. Les fiches restent en dehors : un écran de
-  chargement au-dessus d'elles ferait répondre 200 au lieu de 404 pour le dossier d'un autre cabinet.
+- `(listes)` : pages de liste. Aucun `loading.tsx` : React garde un écran de chargement au moins 300 ms, même si la page est déjà
+  là, et il ferait répondre 200 au lieu de 404 pour le dossier d'un autre cabinet. Le lien touché et `Progression` répondent à l'appui.
 - `(plein)` : tâches en plein écran, sans menu (vérifier, comparer, préparer une demande, répondre).
 - Le client et le cabinet répondent avec le même parcours, `src/components/demande`.
 - `src/components/visionneuse` affiche les fichiers dans le navigateur. L'afficheur PDF est copié dans
@@ -90,6 +90,13 @@ Le temps de calcul Vercel est compté et partagé par tous les projets de l'équ
   fois dans un cabinet, l'OCR n'est pas refait. Mesuré : 2,9 s puis 0,02 s. Changer `LECTEUR` si la façon de lire change.
 - Le résumé d'un dossier n'est recalculé que si un fait change, ou au jour où une date peut le changer (`aRevoirLe`).
 - `src/proxy.ts` vérifie la session sur place ; les pages et les actions, elles, revérifient la personne auprès de Supabase.
+- Une page fait le moins d'attentes possible : `avec(droits, lecture)` vérifie la personne et lit en même temps ; la base protège la
+  lecture, et rien n'est montré sans l'accord de la vérification. Un dossier s'ouvre en une seule attente, une liste en deux.
+- `cabinetAJour` et `equipeAJour` vérifient la personne et remettent le suivi à jour, une fois par affichage.
+- L'historique est demandé quand il arrive à l'écran (`/cabinet/historique`), pas à l'ouverture d'une fiche.
+- Une action qui corrige la page ouverte finit par `reussirAJour()` : la page revient dans la même réponse, sans second appel.
+- Aucune donnée privée n'est gardée en cache, ni entre deux personnes, ni entre deux pages.
+- Ouvrir une page ne lance jamais une lecture de document : `LecturesOubliees` propose de la demander.
 - Ordre de grandeur en local : 20 à 45 ms de calcul par page, avec 1 000 dossiers.
 
 ## Contrôles automatiques

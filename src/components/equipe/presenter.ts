@@ -131,6 +131,7 @@ export function presenterDocument({ dossier }: DossierEvalue, document: Document
     demande: demandeDuDocument(dossier, document.id)?.libelle ?? null,
     etat: document.erreur,
     enCours: document.lecture === "en_cours",
+    jamaisLu: document.jamaisLu && !document.ecarte,
     ecarte: document.ecarte,
     horsSujet: CIBLE_HORS_SUJET,
     type: document.pieces.length === 1 ? document.pieces[0]!.type : null,

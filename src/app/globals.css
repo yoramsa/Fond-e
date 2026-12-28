@@ -344,10 +344,9 @@ select.champ {
   background: var(--rouge-f);
   color: #7d2a1f;
 }
-.squelette {
-  border-radius: 10px;
-  background: linear-gradient(100deg, var(--creux) 40%, #f7faf6 50%, var(--creux) 60%) 0 0 / 300% 100%;
-  animation: lueur 1.5s ease-in-out infinite;
+/* Le lien touché répond tout de suite, avant la page. */
+a[data-appui] {
+  opacity: 0.6;
 }
 
 /* Mouvements. Chacun répond à un événement réel ; aucun ne retient la page. */

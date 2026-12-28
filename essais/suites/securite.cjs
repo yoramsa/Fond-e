@@ -217,9 +217,14 @@ const T = [
     const lien = await pe.locator('[class*="docRow"] a').first().getAttribute("href");
     await pe.unroute("**/api/lecture");
     await p.unroute("**/api/lecture");
+    let demandes = 0;
+    pe.on("request", (r) => void (demandes += r.url().endsWith("/api/lecture") ? 1 : 0));
     await pe.goto(BASE + lien);
+    await pe.waitForTimeout(1500);
+    ok("fiche document ouverte avant lecture : le moteur n'est pas sollicité", demandes === 0, demandes);
+    await pe.getByRole("button", { name: "Lire ce document" }).click();
     await pe.getByText("Attestation de dépôt des fonds").first().waitFor({ timeout: 120000 });
-    ok("fiche document ouverte avant lecture : elle se lit et s'actualise seule", true);
+    ok("→ lue à la demande, la fiche s'actualise seule", true);
   }
   await p.route("**/api/lecture", (r) => r.abort());
   await p.goto(BASE + "/cabinet/dossiers/nouveau");
@@ -236,8 +241,11 @@ const T = [
   });
   await p.reload();
   await deplier();
+  await p.waitForTimeout(1500);
+  ok("à la réouverture, consulter ne lance aucune lecture", k === 0, k);
+  await p.getByRole("button", { name: "Lancer la lecture" }).click();
   await p.getByText("Attestation de dépôt des fonds").first().waitFor({ timeout: 120000 });
-  ok("à la réouverture, la lecture reprend seule, une fois", k === 1, k);
+  ok("→ elle reprend à la demande, une fois", k === 1, k);
   const lire = (f) => fs.readFileSync(piece(f));
   await p.getByText("Ajouter un document").click();
   await p.locator("input[type=file]").setInputFiles([

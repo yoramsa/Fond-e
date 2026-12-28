@@ -6,12 +6,11 @@ import { adresse, lirePage, Pagination } from "@/components/espace/pagination";
 import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
 import { Vide } from "@/components/ui/vide";
-import { requireCabinetMember } from "@/lib/auth/guards";
 import { ETATS_DOCUMENT, type EtatDocument } from "@/lib/engine/classement";
 import { isUuid } from "@/lib/engine/documents";
 import { isPieceCode, PIECES } from "@/lib/engine/pieces";
 import { lireClient, lireDocuments, lireSociete } from "@/lib/repertoire";
-import { PAR_PAGE, rafraichirSuivi } from "@/lib/suivi";
+import { cabinetAJour, PAR_PAGE } from "@/lib/suivi";
 
 export const metadata: Metadata = { title: "Documents" };
 const TYPES = Object.entries(PIECES)
@@ -21,7 +20,7 @@ const ETATS = Object.entries(ETATS_DOCUMENT).map(([valeur, label]) => ({ valeur,
 type Parametres = { q?: string; type?: string; etat?: string; client?: string; societe?: string; page?: string };
 
 export default async function DocumentsPage({ searchParams }: { searchParams: Promise<Parametres> }) {
-  const personne = await requireCabinetMember();
+  const personne = await cabinetAJour();
   const parametres = await searchParams;
   const q = String(parametres.q ?? "").slice(0, 100);
   const type = isPieceCode(parametres.type) ? parametres.type : undefined;
@@ -29,7 +28,6 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const client = isUuid(parametres.client ?? "") ? parametres.client : undefined;
   const societe = isUuid(parametres.societe ?? "") ? parametres.societe : undefined;
   const page = lirePage(parametres.page);
-  await rafraichirSuivi(personne);
   const [{ lignes, total }, ficheClient, ficheSociete] = await Promise.all([
     lireDocuments(personne, { recherche: q, type, etat, client, societe }, page),
     client ? lireClient(personne, client) : null,

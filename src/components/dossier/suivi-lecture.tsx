@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { demanderLecture } from "@/lib/lecture-demande";
 
 const INTERVALLE_MS = 2500;
 /** Quand la base ne répond pas au navigateur, la page est refaite à ce rythme. */
@@ -80,25 +79,6 @@ export function SuiviPortail({ actif }: { actif: boolean }) {
     programmer();
     return () => clearTimeout(minuteur);
   }, [actif, router]);
-
-  return null;
-}
-
-/**
- * Un document déposé dont la lecture n'a jamais été demandée (page fermée juste après
- * l'envoi, coupure) : la fiche la demande, une fois. La base écarte les doublons.
- */
-export function ReprendreLectures({ documentIds }: { documentIds: readonly string[] }) {
-  const router = useRouter();
-  const demandes = useRef(new Set<string>());
-  const liste = documentIds.join(" ");
-
-  useEffect(() => {
-    const oublies = liste.split(" ").filter((id) => id && !demandes.current.has(id));
-    if (oublies.length === 0) return;
-    for (const id of oublies) demandes.current.add(id);
-    void Promise.allSettled(oublies.map((id) => demanderLecture(id))).then(() => router.refresh());
-  }, [liste, router]);
 
   return null;
 }

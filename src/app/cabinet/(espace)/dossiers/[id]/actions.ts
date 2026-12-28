@@ -1,6 +1,7 @@
 "use server";
 
 import type { DocumentActionResult } from "@/components/dossier/actions";
+import { reussirAJour } from "@/lib/a-jour";
 import { requireCabinetMember } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
 import { demanderCorrection, preparerStatuts, relectureDemandee } from "@/lib/engine/statuts/preparer";
@@ -8,7 +9,7 @@ import { demanderCorrection, preparerStatuts, relectureDemandee } from "@/lib/en
 export async function autoriserContactAction(dossierId: string, autorise: boolean): Promise<DocumentActionResult> {
   const { supabase } = await requireCabinetMember();
   const { error } = await supabase.rpc("autoriser_contact", { p_dossier_id: dossierId, p_autorise: autorise === true });
-  if (!error) return { success: true };
+  if (!error) return reussirAJour();
   console.error("[contact client] choix non enregistré", error);
   return { success: false, error: "Choix non enregistré. Réessayez." };
 }

@@ -7,10 +7,9 @@ import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
 import { Badge } from "@/components/ui/signature";
 import { Vide } from "@/components/ui/vide";
-import { requireCabinetMember } from "@/lib/auth/guards";
 import { anciennete, formatDate, formatSiren } from "@/lib/format";
 import { lireSocietes } from "@/lib/repertoire";
-import { PAR_PAGE, rafraichirSuivi } from "@/lib/suivi";
+import { cabinetAJour, PAR_PAGE } from "@/lib/suivi";
 
 const TRIS = [
   { valeur: "activite", label: "Dernière activité" },
@@ -19,11 +18,10 @@ const TRIS = [
 export type Parametres = { q?: string; tri?: string; page?: string };
 
 export async function Liste({ parametres = {} }: { parametres?: Parametres }) {
-  const personne = await requireCabinetMember();
+  const personne = await cabinetAJour();
   const q = String(parametres.q ?? "").slice(0, 100);
   const tri = TRIS.find(({ valeur }) => valeur === parametres.tri)?.valeur;
   const page = lirePage(parametres.page);
-  await rafraichirSuivi(personne);
   const { lignes, total } = await lireSocietes(personne, q, tri ?? "nom", page);
   return (
     <>

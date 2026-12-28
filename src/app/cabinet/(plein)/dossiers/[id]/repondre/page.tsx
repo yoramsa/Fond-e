@@ -3,8 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { SuiviLecture } from "@/components/dossier/suivi-lecture";
 import { rangEtape } from "@/components/ui/etapes";
 import { nomDossier } from "@/lib/adresses";
-import { requireCabinetMember } from "@/lib/auth/guards";
-import { chargerDossier } from "@/lib/dossiers";
+import { dossierCabinet } from "@/lib/dossiers";
 import { afficherElements, etapeActuelle, suivreElements } from "@/lib/engine/demandes";
 import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { ReponsesCabinet } from "./reponses";
@@ -13,8 +12,7 @@ export const metadata: Metadata = { title: "Répondre à Légalgo" };
 
 export default async function RepondrePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase, cabinetId } = await requireCabinetMember();
-  const charge = await chargerDossier(supabase, id, cabinetId);
+  const [charge, { cabinetId }] = await dossierCabinet(id);
   if (!charge) notFound();
   const { dossier, evaluation } = charge;
   const toutes = suivreElements(dossier, evaluation).filter(({ destinataire }) => destinataire === "cabinet");

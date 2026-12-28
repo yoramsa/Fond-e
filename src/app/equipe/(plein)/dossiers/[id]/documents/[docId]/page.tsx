@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ReprendreLectures, SuiviLecture } from "@/components/dossier/suivi-lecture";
+import { SuiviLecture } from "@/components/dossier/suivi-lecture";
 import { choixDeType, presenterDocument, presenterQuestion } from "@/components/equipe/presenter";
 import { Verification } from "@/components/equipe/verification";
 import { adresseDossier } from "@/lib/adresses";
-import { requireEquipe } from "@/lib/auth/guards";
-import { lireDossier } from "@/lib/dossiers";
+import { dossierEquipe } from "@/lib/dossiers";
 import { cleQuestion, pointsDuDossier, questionsDuDocument } from "@/lib/points";
 
 export const metadata: Metadata = { title: "Vérifier un document" };
@@ -18,8 +17,7 @@ export default async function DocumentPage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const [{ id, docId }, { q }] = await Promise.all([params, searchParams]);
-  const { supabase } = await requireEquipe();
-  const charge = await lireDossier(supabase, id);
+  const [charge] = await dossierEquipe(id);
   const document = charge?.evaluation.documents.find((item) => item.id === docId);
   if (!charge || !document) notFound();
 
@@ -34,7 +32,6 @@ export default async function DocumentPage({
   return (
     <>
       <SuiviLecture documentIds={document.lecture === "en_cours" ? [docId] : []} />
-      <ReprendreLectures documentIds={document.jamaisLu ? [docId] : []} />
       <Verification
         key={`${docId}|${document.analyse ? "lu" : "non"}|${question ? cleQuestion(question) : ""}`}
         dossierId={id}

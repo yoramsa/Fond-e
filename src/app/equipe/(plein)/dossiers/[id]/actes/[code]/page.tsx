@@ -2,16 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Acte } from "@/components/equipe/acte";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
-import { requireEquipe } from "@/lib/auth/guards";
-import { lireDossier } from "@/lib/dossiers";
+import { dossierEquipe } from "@/lib/dossiers";
 import { estActe, preparerActe } from "@/lib/engine/statuts/actes";
 
 export const metadata: Metadata = { title: "Préparer un document" };
 
 export default async function ActePage({ params }: { params: Promise<{ id: string; code: string }> }) {
   const { id, code } = await params;
-  const { supabase } = await requireEquipe();
-  const charge = await lireDossier(supabase, id);
+  const [charge] = await dossierEquipe(id);
   // Les modèles disponibles sont ceux de la création de SASU.
   if (charge?.dossier.formality_type !== "creation_sasu" || !estActe(code)) notFound();
   const { dossier, evaluation } = charge;

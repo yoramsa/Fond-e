@@ -1,6 +1,7 @@
 "use server";
 
 import type { DocumentActionResult } from "@/components/dossier/actions";
+import { reussirAJour } from "@/lib/a-jour";
 import { requireEquipe, requirePlatformAdmin } from "@/lib/auth/guards";
 import type { Route } from "next";
 import { adresseDossier } from "@/lib/adresses";
@@ -261,7 +262,7 @@ export async function activerMembreAction(userId: string, actif: boolean): Promi
 }
 
 function enregistrer({ error }: { error: { message: string } | null }): DocumentActionResult {
-  if (!error) return { success: true };
+  if (!error) return reussirAJour();
   console.error("[équipe]", error.message);
   return { success: false, error: REESSAYER };
 }

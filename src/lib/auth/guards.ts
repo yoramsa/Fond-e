@@ -12,32 +12,59 @@ export type Personne = {
   supabase: SupabaseClient;
   user: User;
   cabinetId: string | null;
+  /** Son cabinet, et la personne de l'équipe qui le suit. */
+  cabinet: { nom: string; contact: string | null } | null;
   equipe: { nom: string } | null;
   admin: boolean;
 };
 
+type Appartenance = { cabinet_id: string; cabinet: { name: string; contact: { nom: string } | null } | null };
+
+/**
+ * L'identité est lue dans le jeton, sur place, pour demander tout le reste en une seule attente. Le service
+ * d'identité confirme en même temps que la session n'a pas été fermée : sans son accord, rien de ce qui a été lu ne sert.
+ */
 export const identifier = cache(async (): Promise<Personne | null> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  const { data: jeton } = await supabase.auth.getClaims();
+  const id = jeton?.claims.sub;
+  if (!id) return null;
 
-  const [membre, equipe, admin] = await Promise.all([
-    supabase.from("cabinet_members").select("cabinet_id").eq("user_id", user.id).maybeSingle(),
-    supabase.from("equipe_legalgo").select("nom").eq("user_id", user.id).eq("actif", true).maybeSingle(),
-    supabase.from("platform_admins").select("user_id").eq("user_id", user.id).maybeSingle(),
+  const [session, membre, equipe, admin] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase
+      .from("cabinet_members")
+      .select("cabinet_id, cabinet:cabinets(name, contact:equipe_legalgo!cabinets_interlocuteur_fkey(nom))")
+      .eq("user_id", id)
+      .maybeSingle<Appartenance>(),
+    supabase.from("equipe_legalgo").select("nom").eq("user_id", id).eq("actif", true).maybeSingle(),
+    supabase.from("platform_admins").select("user_id").eq("user_id", id).maybeSingle(),
   ]);
+  const user = session.data.user;
+  if (user?.id !== id) return null;
   const error = membre.error ?? equipe.error ?? admin.error;
   if (error) throw new Error(`Lecture des droits impossible : ${error.message}`);
+  const cabinet = membre.data?.cabinet;
   return {
     supabase,
     user,
     cabinetId: membre.data?.cabinet_id ?? null,
+    cabinet: cabinet ? { nom: cabinet.name, contact: cabinet.contact?.nom ?? null } : null,
     equipe: equipe.data,
     admin: admin.data !== null,
   };
 });
+
+/**
+ * Vérifie les droits et lit en même temps ce que la page va montrer. La base ne rend que ce que la personne
+ * peut voir ; si ses droits manquent, la lecture est jetée et c'est leur refus qui compte.
+ */
+export async function avec<Droits, Lecture>(droits: Promise<Droits>, lecture: Promise<Lecture>): Promise<[Droits, Lecture]> {
+  const [personne, lu] = await Promise.allSettled([droits, lecture]);
+  if (personne.status === "rejected") throw personne.reason;
+  if (lu.status === "rejected") throw lu.reason;
+  return [personne.value, lu.value];
+}
 
 /*
  * Chaque page et chaque action revérifie les droits ici, sans se fier au seul proxy :

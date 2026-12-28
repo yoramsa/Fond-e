@@ -7,7 +7,8 @@ import { aRevoirLe } from "@/lib/engine/revision";
 import { EMPREINTE_REGLES } from "@/lib/engine/regles";
 import { signerOrdre } from "@/lib/ordre";
 import { contient, motsDe } from "@/lib/recherche";
-import { requireEquipe, type Personne } from "@/lib/auth/guards";
+import { avec, requireCabinetMember, requireEquipe, type CabinetContext, type EquipeContext, type Personne } from "@/lib/auth/guards";
+import { createClient } from "@/lib/supabase/server";
 
 /** À augmenter si le calcul de la prochaine action change. */
 const VERSION = `${EMPREINTE_REGLES}.3`;
@@ -37,22 +38,29 @@ export type LigneFile = {
   sans_reponse: boolean;
 };
 
+const jourDeParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+
+/** Les dossiers à recalculer. Presque toujours aucun. */
+async function lirePerimes(supabase: Personne["supabase"]) {
+  const { data, count, error } = await supabase
+    .from("suivi_dossiers")
+    .select("dossier_id, revision", { count: "exact" })
+    // Une lecture interrompue ne laisse aucune trace : on repasse aussi sur les lectures en cours.
+    .or(`perime.eq.true,version.neq.${VERSION},jour.is.null,jour.lte.${jourDeParis()},action.eq.lire`)
+    .order("priorite")
+    .limit(LOT * LOTS_MAX);
+  if (error) throw new Error(`Lecture du suivi impossible : ${error.message}`);
+  return { perimes: data, total: count ?? 0 };
+}
+
 /**
  * Recalcule le résumé des seuls dossiers où un fait a changé, ou dont une date vient d'arriver, avant d'afficher une liste.
  * L'état affiché vient donc toujours du moteur et des faits, même avec des centaines de dossiers.
  * Rend le nombre de dossiers restant à recalculer au prochain affichage.
  */
-export async function rafraichirSuivi({ supabase, user }: Personne): Promise<number> {
-  const aujourdhui = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-  const { data: perimes, count, error } = await supabase
-    .from("suivi_dossiers")
-    .select("dossier_id, revision", { count: "exact" })
-    // Une lecture interrompue ne laisse aucune trace : on repasse aussi sur les lectures en cours.
-    .or(`perime.eq.true,version.neq.${VERSION},jour.is.null,jour.lte.${aujourdhui},action.eq.lire`)
-    .order("priorite")
-    .limit(LOT * LOTS_MAX);
-  if (error) throw new Error(`Lecture du suivi impossible : ${error.message}`);
-
+async function rafraichirSuivi({ supabase, user }: Personne, { perimes, total }: Awaited<ReturnType<typeof lirePerimes>>): Promise<number> {
+  if (perimes.length === 0) return 0;
+  const aujourdhui = jourDeParis();
   const lots = Array.from({ length: Math.ceil(perimes.length / LOT) }, (_, i) => perimes.slice(i * LOT, (i + 1) * LOT));
   await Promise.all(
     lots.map(async (lot) => {
@@ -79,11 +87,22 @@ export async function rafraichirSuivi({ supabase, user }: Personne): Promise<num
       if (erreurEcriture) throw new Error(`Enregistrement du suivi impossible : ${erreurEcriture.message}`);
     })
   );
-  return Math.max(0, (count ?? 0) - perimes.length);
+  return Math.max(0, total - perimes.length);
 }
 
-/** Une seule remise à jour par affichage : le menu et la liste montrent les mêmes nombres. */
-export const suiviAJour = cache(async (): Promise<number> => rafraichirSuivi(await requireEquipe()));
+/**
+ * Vérifie les droits et remet le suivi à jour, une seule fois par affichage : le menu et la liste montrent
+ * les mêmes nombres. `aCalculer` : dossiers restant à recalculer au prochain affichage.
+ */
+export const cabinetAJour = cache(async (): Promise<CabinetContext> => {
+  const [personne, lus] = await avec(requireCabinetMember(), lirePerimes(await createClient()));
+  await rafraichirSuivi(personne, lus);
+  return personne;
+});
+export const equipeAJour = cache(async (): Promise<{ personne: EquipeContext; aCalculer: number }> => {
+  const [personne, lus] = await avec(requireEquipe(), lirePerimes(await createClient()));
+  return { personne, aCalculer: await rafraichirSuivi(personne, lus) };
+});
 
 export const PAR_PAGE = 50;
 export type Filtres = {
@@ -103,6 +122,8 @@ export type Filtres = {
   page: number;
   /** Lignes par page, si moins que d'habitude suffisent. */
   taille?: number;
+  /** `false` quand le total est déjà connu par ailleurs : la base n'a pas à le recompter. */
+  compter?: boolean;
 };
 
 /** Ordres d'affichage. Le premier critère d'abord. */
@@ -119,7 +140,7 @@ export type Tri = keyof typeof TRIS;
 /** Une page de la file. L'équipe voit tous les cabinets ; un cabinet, ses seuls dossiers. */
 export async function lireFile(
   { supabase }: Personne,
-  { attendu, action, cabinet, responsable, recherche, aVous, sansReponse, etape, client, societe, page, taille = PAR_PAGE }: Filtres,
+  { attendu, action, cabinet, responsable, recherche, aVous, sansReponse, etape, client, societe, page, taille = PAR_PAGE, compter = true }: Filtres,
   tri: Tri
 ): Promise<{ lignes: LigneFile[]; total: number }> {
   let requete = supabase
@@ -127,7 +148,7 @@ export async function lireFile(
     .select(
       `id, cabinet_id, ref, formality_type, client_full_name, company_name, created_at, responsable, responsable_nom,
        cabinet, attendu, priorite, action, libelle, nombre, etape, depuis, demandes_cabinet, activite, sans_reponse`,
-      { count: "exact" }
+      compter ? { count: "exact" } : {}
     );
   if (attendu) requete = requete.in("attendu", typeof attendu === "string" ? [attendu] : attendu);
   if (action) requete = requete.in("action", typeof action === "string" ? [action] : action);

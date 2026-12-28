@@ -1,11 +1,15 @@
 "use server";
 
 import type { DocumentActionResult } from "@/components/dossier/actions";
+import { reussirAJour } from "@/lib/a-jour";
 import { requireCabinetMember } from "@/lib/auth/guards";
 import { isUuid } from "@/lib/engine/documents";
 import { sirenValide } from "@/lib/engine/valeurs";
 import { contient, motsDe } from "@/lib/recherche";
 import type { Cible, DoublonClient } from "@/lib/repertoire";
+
+/** Une correction faite sur la page même, qui revient à jour avec la réponse. */
+const surPlace = (resultat: DocumentActionResult): DocumentActionResult => (resultat.success ? reussirAJour() : resultat);
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const refuser = (error: string): DocumentActionResult => ({ success: false, error });
@@ -82,13 +86,13 @@ export async function lierClientAction(societeId: string, clientId: string, qual
   const { error } = await supabase
     .from("clients_societes")
     .insert({ societe_id: societeId, client_id: clientId, cabinet_id: cabinetId, qualite: String(qualite).trim().slice(0, 80) || null });
-  return error?.code === "23505" ? { success: true } : traduire("lien", error);
+  return surPlace(error?.code === "23505" ? { success: true } : traduire("lien", error));
 }
 
 export async function delierClientAction(societeId: string, clientId: string): Promise<DocumentActionResult> {
   const { supabase, cabinetId } = await requireCabinetMember();
   const { error } = await supabase.from("clients_societes").delete().eq("societe_id", societeId).eq("client_id", clientId).eq("cabinet_id", cabinetId);
-  return traduire("lien retiré", error);
+  return surPlace(traduire("lien retiré", error));
 }
 
 export type Genre = "client" | "societe";
@@ -100,7 +104,7 @@ export async function reunirFichesAction(genre: Genre, garder: string, retirer: 
 
 export async function distinguerFichesAction(a: string, b: string): Promise<DocumentActionResult> {
   const { supabase } = await requireCabinetMember();
-  return traduire("distinction", (await supabase.rpc("declarer_distinctes", { p_a: a, p_b: b })).error);
+  return surPlace(traduire("distinction", (await supabase.rpc("declarer_distinctes", { p_a: a, p_b: b })).error));
 }
 
 export async function supprimerFicheAction(genre: Genre, id: string): Promise<DocumentActionResult> {
@@ -114,12 +118,12 @@ export async function noterAction({ genre, id }: Cible, note: string): Promise<D
   const contenu = String(note).trim().slice(0, 4000);
   if (!contenu) return refuser("Écrivez votre note.");
   if (!["client", "societe", "dossier"].includes(genre)) return refuser("Demande invalide. Rechargez la page.");
-  return traduire("note", (await supabase.from("notes_cabinet").insert({ cabinet_id: cabinetId, [`${genre}_id`]: id, texte: contenu })).error);
+  return surPlace(traduire("note", (await supabase.from("notes_cabinet").insert({ cabinet_id: cabinetId, [`${genre}_id`]: id, texte: contenu })).error));
 }
 
 export async function supprimerNoteAction(id: string): Promise<DocumentActionResult> {
   const { supabase, cabinetId } = await requireCabinetMember();
-  return traduire("note supprimée", (await supabase.from("notes_cabinet").delete().eq("id", id).eq("cabinet_id", cabinetId)).error);
+  return surPlace(traduire("note supprimée", (await supabase.from("notes_cabinet").delete().eq("id", id).eq("cabinet_id", cabinetId)).error));
 }
 
 export async function ajouterEcheanceAction(societeId: string, libelle: string, le: string): Promise<DocumentActionResult> {
@@ -127,23 +131,23 @@ export async function ajouterEcheanceAction(societeId: string, libelle: string, 
   const nom = String(libelle).trim().slice(0, 200);
   if (!nom) return refuser("Dites de quelle échéance il s'agit.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(le)) || Number.isNaN(Date.parse(le))) return refuser("Indiquez une date complète.");
-  return traduire("échéance", (await supabase.from("echeances").insert({ cabinet_id: cabinetId, societe_id: societeId, libelle: nom, le })).error);
+  return surPlace(traduire("échéance", (await supabase.from("echeances").insert({ cabinet_id: cabinetId, societe_id: societeId, libelle: nom, le })).error));
 }
 
 export async function cocherEcheanceAction(id: string, faite: boolean): Promise<DocumentActionResult> {
   const { supabase, cabinetId } = await requireCabinetMember();
   const { error } = await supabase.from("echeances").update({ faite_le: faite ? new Date().toISOString() : null }).eq("id", id).eq("cabinet_id", cabinetId);
-  return traduire("échéance", error);
+  return surPlace(traduire("échéance", error));
 }
 
 export async function supprimerEcheanceAction(id: string): Promise<DocumentActionResult> {
   const { supabase, cabinetId } = await requireCabinetMember();
-  return traduire("échéance supprimée", (await supabase.from("echeances").delete().eq("id", id).eq("cabinet_id", cabinetId)).error);
+  return surPlace(traduire("échéance supprimée", (await supabase.from("echeances").delete().eq("id", id).eq("cabinet_id", cabinetId)).error));
 }
 
 /** Au bout de combien de jours une demande envoyée est signalée sans réponse. */
 export async function reglerDelaiAction(jours: number): Promise<DocumentActionResult> {
   const { supabase, cabinetId } = await requireCabinetMember();
   if (!Number.isInteger(jours) || jours < 1 || jours > 60) return refuser("Choisissez un délai entre 1 et 60 jours.");
-  return traduire("délai", (await supabase.from("cabinets").update({ delai_sans_reponse: jours }).eq("id", cabinetId)).error);
+  return surPlace(traduire("délai", (await supabase.from("cabinets").update({ delai_sans_reponse: jours }).eq("id", cabinetId)).error));
 }

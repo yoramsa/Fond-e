@@ -1,9 +1,11 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { supabasePublishableKey, supabaseUrl } from "./env";
 
-export async function createClient() {
+/** Le même client pour tout un affichage : chaque morceau de la page partage ses lectures. */
+export const createClient = cache(async () => {
   const cookieStore = await cookies();
 
   return createServerClient(supabaseUrl(), supabasePublishableKey(), {
@@ -23,4 +25,4 @@ export async function createClient() {
       },
     },
   });
-}
+});

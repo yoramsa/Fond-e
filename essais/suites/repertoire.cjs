@@ -59,6 +59,7 @@ async function ecrans() {
   await preparer(p, { nom, email: `helene.${MODE}@exemple.fr`, societe, contact: "non", fichiers: [piece("A-depot.natif.pdf")] });
   await p.getByRole("button", { name: "Confier à Légalgo" }).click();
   await p.waitForURL(/\/cabinet\/dossiers\/[0-9a-f-]{36}$/);
+  await p.locator("#historique").scrollIntoViewIfNeeded();
   await p.getByText("La formalité a été confiée à Légalgo").waitFor();
   ok("historique : la formalité confiée y figure", true);
   ok("historique : le document déposé y figure", (await p.getByText("Un document déposé").count()) === 1);
@@ -111,6 +112,25 @@ async function ecrans() {
   await p.locator("main ul li").first().waitFor();
   ok("accueil : le nombre mène aux dossiers qu'il compte", enCours >= 3 && (await p.locator("main ul > li").count()) === enCours, enCours);
   await vue("formalites");
+
+  // Des appuis impatients n'ouvrent la page qu'une fois, et rien ne tourne encore au retour.
+  const depart = p.url();
+  let demandes = 0;
+  const compter = (r) => void (demandes += r.url().includes("/cabinet/dossiers/") ? 1 : 0);
+  p.on("request", compter);
+  await p.route("**/cabinet/dossiers/**", (r) => setTimeout(() => void r.continue().catch(() => undefined), 700));
+  const place = await p.locator('main ul li a[href^="/cabinet/dossiers/"]').first().boundingBox();
+  for (let i = 0; i < 3; i += 1) await p.mouse.click(place.x + 30, place.y + 15);
+  ok("appui : réaction immédiate", (await p.locator("a[data-appui]").count()) === 1);
+  await p.waitForURL(/\/cabinet\/dossiers\/[0-9a-f-]{36}$/);
+  ok("trois appuis : une seule ouverture", demandes === 1, demandes);
+  await p.unroute("**/cabinet/dossiers/**");
+  p.off("request", compter);
+  await p.goBack();
+  await p.waitForURL(depart);
+  await p.locator("main ul li").first().waitFor();
+  await p.waitForTimeout(300);
+  ok("retour : aucune barre de chargement fantôme", (await p.getByRole("progressbar").count()) === 0 && (await p.locator("a[data-appui]").count()) === 0);
   await p.selectOption('select[name="tri"]', "nom");
   await p.waitForURL("**tri=nom**");
   ok("tri et onglet gardés ensemble", p.url().includes("etat=encours"));
@@ -362,7 +382,7 @@ async function revocation() {
   };
   const d = await co("cabinet.delta");
   const dossier = (await ouvrir(d, { client_full_name: "Paul Révoqué", client_email: "revoque@exemple.fr" })).id;
-  const adresses = ["/cabinet", "/cabinet/clients", "/cabinet/documents", `/cabinet/dossiers/${dossier}`, `/fichiers/${crypto.randomUUID()}`];
+  const adresses = ["/cabinet", "/cabinet/clients", "/cabinet/documents", `/cabinet/dossiers/${dossier}`, `/cabinet/historique?genre=dossier&id=${dossier}`, `/fichiers/${crypto.randomUUID()}`];
   const ouvertes = async (ctx) => {
     const vues = [];
     for (const a of adresses) {
@@ -374,6 +394,9 @@ async function revocation() {
     return vues;
   };
   const un = await entrer();
+  const autre = (await (await co("cabinet.beta")).from("dossiers").select("id").limit(1)).data?.[0]?.id;
+  ok("historique demandé : le sien, avec ses faits", (await (await un.request.get(BASE + adresses[4])).json()).faits.length > 0);
+  if (autre) ok("historique d'un autre cabinet : vide", (await (await un.request.get(`${BASE}/cabinet/historique?genre=dossier&id=${autre}`)).json()).faits.length === 0);
   ok("avant : la session ouvre le dossier", /Révoqué/.test(await (await un.request.get(BASE + adresses[3])).text()));
   // La signature du jeton reste valable une heure : seule la vérification faite par chaque page peut refuser.
   sql(`delete from auth.sessions where user_id = '${d.uid}'`);

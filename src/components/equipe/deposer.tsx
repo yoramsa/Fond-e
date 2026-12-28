@@ -39,7 +39,9 @@ type Props = {
 
 /** Ce que Légalgo a fait d'un fichier déposé ici, tant que le document attendu n'est pas accepté. */
 function Resultat({ document: { nom, lecture, reconnu, attendu, confusion, suite } }: { document: Depose }) {
-  if (lecture === "en_cours" || lecture === "a_lire") {
+  // Sa lecture n'a jamais été demandée : la page le dit déjà, et propose de la lancer.
+  if (lecture === "a_lire") return null;
+  if (lecture === "en_cours") {
     return (
       <p className="avis" role="status">
         <span className="tourne" />

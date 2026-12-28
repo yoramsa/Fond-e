@@ -1,4 +1,4 @@
-import type { Metadata, Route } from "next";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Doublon } from "@/components/cabinet/doublon";
 import { Echeances } from "@/components/cabinet/echeances";
@@ -13,34 +13,32 @@ import { RetourListe } from "@/components/espace/zones";
 import Link from "@/components/ui/lien";
 import { Onglets } from "@/components/ui/onglets";
 import { Etiquette } from "@/components/ui/signature";
-import { requireCabinetMember } from "@/lib/auth/guards";
 import type { Trait } from "@/lib/engine/classement";
+import { isUuid } from "@/lib/engine/documents";
 import { formatSiren } from "@/lib/format";
-import { clientsDeSociete, doublonsSociete, identiteEtablie, lireDocuments, lireEcheances, lireHistorique, lireNotes, lireSociete } from "@/lib/repertoire";
-import { lireFile, rafraichirSuivi } from "@/lib/suivi";
+import { clientsDeSociete, doublonsSociete, identiteEtablie, lireDocuments, lireEcheances, lireNotes, lireSociete } from "@/lib/repertoire";
+import { cabinetAJour, lireFile } from "@/lib/suivi";
 
 export const metadata: Metadata = { title: "Société" };
 const DOCUMENTS = 5;
 const PREMIER_EXERCICE = "Fin du premier exercice";
 
-export default async function SocietePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ avant?: string }> }) {
+export default async function SocietePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { avant } = await searchParams;
-  const personne = await requireCabinetMember();
-  await rafraichirSuivi(personne);
-  const fiche = await lireSociete(personne, id);
-  if (!fiche) notFound();
+  if (!isUuid(id)) notFound();
+  const personne = await cabinetAJour();
   const cible = { genre: "societe", id } as const;
-  const [etablie, clients, formalites, documents, historique, notes, echeances, doublons] = await Promise.all([
+  const [fiche, etablie, clients, formalites, documents, notes, echeances, doublons] = await Promise.all([
+    lireSociete(personne, id),
     identiteEtablie(personne, id),
     clientsDeSociete(personne, id),
     lireFile(personne, { cabinet: personne.cabinetId, societe: id, page: 1 }, "cabinet"),
     lireDocuments(personne, { societe: id }, 1, DOCUMENTS),
-    lireHistorique(personne, cible, avant, 20),
-    lireNotes(personne, cible),
+    lireNotes(personne.supabase, cible),
     lireEcheances(personne, id),
     doublonsSociete(personne, id),
   ]);
+  if (!fiche) notFound();
   const doublon = doublons[0];
 
   // Ce que le cabinet a noté lui-même fait foi : une adresse change après la création. Une différence avec le dossier est dite.
@@ -112,7 +110,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
               ) : null}
             </section>
           ) : null}
-          {formalites.total > 0 ? <Historique {...historique} page={`/cabinet/societes/${id}` as Route} avance={Boolean(avant)} nommer={formalites.total > 1} /> : null}
+          {formalites.total > 0 ? <Historique cible={cible} nommer={formalites.total > 1} /> : null}
         </div>
         <aside>
           <section data-bloc="informations">

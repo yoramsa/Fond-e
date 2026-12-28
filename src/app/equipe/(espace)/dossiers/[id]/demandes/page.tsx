@@ -5,8 +5,7 @@ import { DemandesEnCours, type DemandeAffichee } from "@/components/equipe/deman
 import { LienDuClient } from "@/components/equipe/lien-client";
 import { Icone } from "@/components/ui/icone";
 import { adresseDossier } from "@/lib/adresses";
-import { requireEquipe } from "@/lib/auth/guards";
-import { lireDossier, type DossierEvalue } from "@/lib/dossiers";
+import { dossierEquipe, type DossierEvalue } from "@/lib/dossiers";
 import { lienActif, proposerDemande, suivreElements } from "@/lib/engine/demandes";
 import { pluriel } from "@/lib/format";
 
@@ -28,8 +27,7 @@ function lireDemandes({ dossier, evaluation }: DossierEvalue): DemandeAffichee[]
 
 export default async function DemandesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await requireEquipe();
-  const charge = await lireDossier(supabase, id);
+  const [charge] = await dossierEquipe(id);
   if (!charge) notFound();
   const { dossier, evaluation } = charge;
   const demandes = lireDemandes(charge);

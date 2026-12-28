@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CabinetContext } from "@/lib/auth/guards";
 import type { DocumentClasse, EtatDocument, Identite } from "@/lib/engine/classement";
 import { isUuid } from "@/lib/engine/documents";
@@ -168,7 +169,7 @@ export async function lireEcheances({ supabase }: CabinetContext, societe: strin
 
 export type Cible = { genre: "client" | "societe" | "dossier"; id: string };
 export type Note = { id: string; texte: string; created_at: string };
-export async function lireNotes({ supabase }: CabinetContext, { genre, id }: Cible): Promise<Note[]> {
+export async function lireNotes(supabase: SupabaseClient, { genre, id }: Cible): Promise<Note[]> {
   return verifier(await supabase.from("notes_cabinet").select("id, texte, created_at").eq(`${genre}_id`, id).order("created_at", { ascending: false }).limit(100))!;
 }
 
@@ -188,7 +189,7 @@ export type LigneHistorique = {
 };
 
 /** `avant` : « date|identifiant » du dernier fait déjà montré. */
-export async function lireHistorique({ supabase }: CabinetContext, { genre, id }: Cible, avant: string | undefined, limite = 40): Promise<{ faits: LigneHistorique[]; suite: string | null }> {
+export async function lireHistorique(supabase: SupabaseClient, { genre, id }: Cible, avant: string | undefined, limite = 40): Promise<{ faits: LigneHistorique[]; suite: string | null }> {
   const [date, dernier] = (avant ?? "").split("|");
   const curseur = date && !Number.isNaN(Date.parse(date)) && isUuid(dernier ?? "") ? { p_avant: date, p_avant_id: dernier } : {};
   const faits = verifier(await supabase.rpc("historique_cabinet", { [`p_${genre}_id`]: id, ...curseur, p_limite: limite + 1 })) as LigneHistorique[];

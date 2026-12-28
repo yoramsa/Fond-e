@@ -3,14 +3,12 @@ import { Coherence } from "@/components/dossier/coherence";
 import { Documents } from "@/components/dossier/documents";
 import styles from "@/components/dossier/fiche.module.css";
 import { DepotMembre } from "@/components/upload/upload-widget";
-import { requireEquipe } from "@/lib/auth/guards";
-import { lireDossier } from "@/lib/dossiers";
+import { dossierEquipe } from "@/lib/dossiers";
 import { pluriel } from "@/lib/format";
 
 export default async function DocumentsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await requireEquipe();
-  const charge = await lireDossier(supabase, id);
+  const [charge] = await dossierEquipe(id);
   if (!charge) notFound();
   const { dossier, evaluation } = charge;
   return (

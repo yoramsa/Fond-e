@@ -2,8 +2,7 @@ import type { Metadata, Route } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ComparaisonPlein, type CoteAffiche, type Correction } from "@/components/equipe/comparaison";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
-import { requireEquipe } from "@/lib/auth/guards";
-import { lireDossier } from "@/lib/dossiers";
+import { dossierEquipe } from "@/lib/dossiers";
 import { planifierCorrection } from "@/lib/engine/correction";
 import { cibleChamp } from "@/lib/engine/evaluation";
 import { formalite } from "@/lib/engine/formalites";
@@ -22,8 +21,7 @@ export default async function ComparaisonPage({
   searchParams: Promise<{ cible?: string }>;
 }) {
   const [{ id }, { cible }] = await Promise.all([params, searchParams]);
-  const { supabase } = await requireEquipe();
-  const charge = await lireDossier(supabase, id);
+  const [charge] = await dossierEquipe(id);
   if (!charge) notFound();
   const { dossier, evaluation } = charge;
   const comparaison = evaluation.comparaisons.find((c) => c.cible === cible);

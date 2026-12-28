@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { avec, requireCabinetMember, requireEquipe, type CabinetContext, type EquipeContext } from "@/lib/auth/guards";
+import { createClient } from "@/lib/supabase/server";
 import { suivre, type DossierSuivi, type LienClient, type Suivi } from "@/lib/engine/demandes";
 import { isUuid } from "@/lib/engine/documents";
 import {
@@ -59,30 +61,41 @@ export type DossierCharge = LigneDossier & {
   created_at: string;
   cabinet_id: string;
   responsable: string | null;
+  cabinet: { name: string } | null;
 };
-export type DossierEvalue = { dossier: DossierCharge; evaluation: EvaluationDossier; suivi: Suivi };
+export type DossierEvalue<Plus = unknown> = { dossier: DossierCharge & Plus; evaluation: EvaluationDossier; suivi: Suivi };
 
-const CHARGE = `id, ref, client_email, created_at, cabinet_id, responsable, ${EVALUATION_SELECT}`;
+const CHARGE = `id, ref, client_email, created_at, cabinet_id, responsable, cabinet:cabinets!dossiers_cabinet_id_fkey(name), ${EVALUATION_SELECT}`;
 
 /** Charge un dossier et son évaluation. `cabinetId` absent : équipe ou supervision. */
-export async function chargerDossier(
+export async function chargerDossier<Plus = unknown>(
   supabase: SupabaseClient,
   id: string,
-  cabinetId?: string
-): Promise<DossierEvalue | null> {
+  cabinetId?: string,
+  plus?: string
+): Promise<DossierEvalue<Plus> | null> {
   if (!isUuid(id)) return null;
   let requete = supabase
     .from("dossiers")
-    .select(CHARGE)
+    .select(plus ? `${CHARGE}, ${plus}` : CHARGE)
     .eq("id", id);
   if (cabinetId) requete = requete.eq("cabinet_id", cabinetId);
-  const { data, error } = await requete.maybeSingle<DossierCharge>();
+  const { data, error } = await requete.maybeSingle<DossierCharge & Plus>();
   if (error) throw new Error(`Lecture du dossier impossible : ${error.message}`);
   return data ? { dossier: data, ...evaluer(data) } : null;
 }
 
-/** Le même dossier, lu une seule fois par affichage : l'en-tête et l'onglet se le partagent. */
-export const lireDossier = cache((supabase: SupabaseClient, id: string) => chargerDossier(supabase, id));
+/** Le dossier ouvert par l'équipe, lu une seule fois par affichage : l'en-tête et l'onglet se le partagent. */
+export const dossierEquipe = cache(async (id: string): Promise<[DossierEvalue | null, EquipeContext]> => {
+  const [personne, charge] = await avec(requireEquipe(), chargerDossier(await createClient(), id));
+  return [charge, personne];
+});
+
+/** Le dossier ouvert par son cabinet. Celui d'un autre cabinet n'existe pas, même pour qui a aussi un autre rôle. */
+export async function dossierCabinet<Plus = unknown>(id: string, plus?: string): Promise<[DossierEvalue<Plus> | null, CabinetContext]> {
+  const [personne, charge] = await avec(requireCabinetMember(), chargerDossier<Plus>(await createClient(), id, undefined, plus));
+  return [charge?.dossier.cabinet_id === personne.cabinetId ? charge : null, personne];
+}
 
 /** Plusieurs dossiers d'un coup, pour dire en clair quoi faire dans chacun. */
 export async function chargerDossiers(supabase: SupabaseClient, ids: readonly string[]): Promise<Map<string, DossierEvalue>> {

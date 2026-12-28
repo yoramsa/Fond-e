@@ -7,12 +7,12 @@ import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
 import { Panneau } from "@/components/ui/signature";
 import { nomDossier } from "@/lib/adresses";
-import { requireCabinetMember } from "@/lib/auth/guards";
+import type { CabinetContext } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
 import { suivreElements } from "@/lib/engine/demandes";
 import { formaliteLabel } from "@/lib/engine/formalites";
 import { depuis, formatHeure, insecable, jourRelatif, pluriel } from "@/lib/format";
-import { compterFormalites, lireFile, rafraichirSuivi, type LigneFile } from "@/lib/suivi";
+import { cabinetAJour, compterFormalites, lireFile, type LigneFile } from "@/lib/suivi";
 import { situation } from "../../situation";
 import styles from "./page.module.css";
 
@@ -41,11 +41,19 @@ function enCours(ligne: LigneFile): FormaliteEnCours {
   };
 }
 
+/** Une seule décision : le panneau dit laquelle, sans ouvrir le dossier. */
+async function lireAttendus(personne: CabinetContext, id: string): Promise<string | null> {
+  const charge = await chargerDossier(personne.supabase, id, personne.cabinetId);
+  if (!charge) return null;
+  const elements = suivreElements(charge.dossier, charge.evaluation).filter(({ destinataire, etat }) => destinataire === "cabinet" && etat === "attendu");
+  if (elements.length === 0) return null;
+  return `${enumerer(elements.slice(0, 3))}${elements.length > 3 ? ` et ${pluriel(elements.length - 3, "autre", "autres")}` : ""}. `;
+}
+
 export default async function CabinetPage() {
-  const personne = await requireCabinetMember();
-  await rafraichirSuivi(personne);
+  const personne = await cabinetAJour();
   const lire = (filtres: Partial<Parameters<typeof lireFile>[1]>) =>
-    lireFile(personne, { cabinet: personne.cabinetId, page: 1, taille: LUES, ...filtres }, "cabinet");
+    lireFile(personne, { cabinet: personne.cabinetId, page: 1, taille: LUES, compter: false, ...filtres }, "cabinet");
   const [vous, legalgo, client, termine, compte] = await Promise.all([
     lire({ aVous: true }),
     lire({ aVous: false, attendu: ["equipe", "legalgo", "cabinet"] }),
@@ -54,14 +62,10 @@ export default async function CabinetPage() {
     compterFormalites(personne),
   ]);
   const creees = termine.lignes.filter((ligne) => recent(ligne.depuis)).slice(0, MONTREES);
-  const seul = vous.total === 1 ? vous.lignes[0] : undefined;
-  // Une seule décision : le panneau dit laquelle, sans ouvrir le dossier.
-  const charge = seul ? await chargerDossier(personne.supabase, seul.id, personne.cabinetId) : null;
-  const elements = charge
-    ? suivreElements(charge.dossier, charge.evaluation).filter(({ destinataire, etat }) => destinataire === "cabinet" && etat === "attendu")
-    : [];
-  const total = vous.total + legalgo.total + client.total;
-  const aucun = total + termine.total === 0;
+  const seul = compte.vous === 1 ? vous.lignes[0] : undefined;
+  const attendus = seul ? await lireAttendus(personne, seul.id) : null;
+  const total = compte.vous + compte.legalgo + compte.client;
+  const aucun = total + compte.termine === 0;
   // Le plus récent d'abord ; ce qui attend le cabinet passe devant.
   const lignes = [
     ...vous.lignes,
@@ -127,7 +131,7 @@ export default async function CabinetPage() {
       </div>
 
       <div className={styles.haut}>
-        {vous.total === 0 ? (
+        {compte.vous === 0 ? (
           <Panneau calme titre={insecable("Tout avance, vous n'avez rien à faire")} nom="À vous">
             <p>{total === 0 ? "Aucune formalité en cours." : "Dès que Légalgo aura besoin de votre cabinet, la demande s'affichera ici."}</p>
           </Panneau>
@@ -153,19 +157,18 @@ export default async function CabinetPage() {
             }
           >
             <p>
-              {enumerer(elements.slice(0, 3))}
-              {elements.length > 3 ? ` et ${pluriel(elements.length - 3, "autre", "autres")}` : ""}.
-              {" "}Le reste continue pendant ce temps.
+              {attendus}
+              Le reste continue pendant ce temps.
             </p>
           </Panneau>
         ) : (
           <Panneau
             nom="À vous"
-            titre={insecable(`${vous.total} dossiers ont besoin de vous`)}
+            titre={insecable(`${compte.vous} dossiers ont besoin de vous`)}
             gestes={
-              vous.total > DECISIONS ? (
+              compte.vous > DECISIONS ? (
                 <Link href={liste("vous")} className="lien">
-                  Voir les {vous.total} dossiers
+                  Voir les {compte.vous} dossiers
                 </Link>
               ) : null
             }
@@ -249,7 +252,7 @@ export default async function CabinetPage() {
         </section>
       ) : null}
 
-      {total > 0 ? <ApercuFormalites lignes={lignes} totaux={{ toutes: total, vous: vous.total, legalgo: legalgo.total, client: client.total }} /> : null}
+      {total > 0 ? <ApercuFormalites lignes={lignes} totaux={{ toutes: total, vous: compte.vous, legalgo: compte.legalgo, client: compte.client }} /> : null}
     </div>
   );
 }

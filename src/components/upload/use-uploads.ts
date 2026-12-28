@@ -113,7 +113,7 @@ export function useUploads() {
       } else {
         const result = await depot.enregistrer(item);
         if (result.success) {
-          // Le fichier est en sécurité : si la demande se perd, la fiche la refait à l'ouverture.
+          // Le fichier est en sécurité : si la demande se perd, la fiche propose de la refaire.
           await depot.lire(result.documentId).catch(() => undefined);
           patch(item.id, { status: "ok", duplicate: result.duplicate });
           return true;

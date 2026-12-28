@@ -7,11 +7,10 @@ import { ETAPES, RESTE_A_LIVRER, rangEtape } from "@/components/ui/etapes";
 import { MiniRoute } from "@/components/ui/route";
 import { Vide } from "@/components/ui/vide";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
-import { requireEquipe } from "@/lib/auth/guards";
 import type { Attendu } from "@/lib/engine/demandes";
 import { isUuid } from "@/lib/engine/documents";
 import { pluriel } from "@/lib/format";
-import { compterFile, lireFile, PAR_PAGE, suiviAJour } from "@/lib/suivi";
+import { compterFile, equipeAJour, lireFile, PAR_PAGE } from "@/lib/suivi";
 import styles from "./page.module.css";
 
 const ETATS: Record<string, { label: string; attendu: readonly Attendu[] }> = {
@@ -23,13 +22,12 @@ const ETATS: Record<string, { label: string; attendu: readonly Attendu[] }> = {
 type Parametres = { q?: string; etat?: string; cabinet?: string; page?: string };
 
 export default async function DossiersPage({ searchParams }: { searchParams: Promise<Parametres> }) {
-  const personne = await requireEquipe();
+  const { personne } = await equipeAJour();
   const parametres = await searchParams;
   const q = String(parametres.q ?? "").slice(0, 100);
   const etat = ETATS[parametres.etat ?? ""];
   const cabinet = parametres.cabinet && isUuid(parametres.cabinet) ? parametres.cabinet : undefined;
   const page = lirePage(parametres.page);
-  await suiviAJour();
   const [comptes, { lignes, total }, cabinets] = await Promise.all([
     compterFile(personne, { cabinet }),
     lireFile(personne, { attendu: etat?.attendu, cabinet, recherche: q, page }, "priorite"),

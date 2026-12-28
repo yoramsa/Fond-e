@@ -1,7 +1,8 @@
-import type { Metadata, Route as Adresse } from "next";
+import type { Metadata } from "next";
 import Link from "@/components/ui/lien";
 import { notFound } from "next/navigation";
-import { ReprendreLectures, SuiviLecture } from "@/components/dossier/suivi-lecture";
+import { LecturesOubliees } from "@/components/dossier/lectures-oubliees";
+import { SuiviLecture } from "@/components/dossier/suivi-lecture";
 import { enumerer, titreCourt } from "@/components/demande/titres";
 import { Avatar } from "@/components/ui/avatar";
 import { rangEtape } from "@/components/ui/etapes";
@@ -15,16 +16,18 @@ import { Route } from "@/components/ui/route";
 import { Badge, Panneau } from "@/components/ui/signature";
 import { DepotMembre } from "@/components/upload/upload-widget";
 import { nomDossier } from "@/lib/adresses";
-import { requireCabinetMember } from "@/lib/auth/guards";
-import { chargerDossier } from "@/lib/dossiers";
+import { avec } from "@/lib/auth/guards";
+import { dossierCabinet } from "@/lib/dossiers";
 import { classerDocuments, identiteSociete } from "@/lib/engine/classement";
 import { etapeActuelle, suivreElements } from "@/lib/engine/demandes";
+import { isUuid } from "@/lib/engine/documents";
 import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { SIGNATURE_ATTENDUE } from "@/lib/engine/statuts/preparer";
 import { formaliteLabel } from "@/lib/engine/formalites";
 import { formatDate, formatSiren, insecable, pluriel } from "@/lib/format";
 import { livraison } from "@/lib/livraison";
-import { lireHistorique, lireNotes } from "@/lib/repertoire";
+import { lireNotes } from "@/lib/repertoire";
+import { createClient } from "@/lib/supabase/server";
 import { situation } from "../../../situation";
 import { ContactClient } from "./contact";
 import styles from "./page.module.css";
@@ -32,6 +35,10 @@ import styles from "./page.module.css";
 export const metadata: Metadata = { title: "Suivi de la formalité" };
 
 const PAR = { cabinet: "par vous", equipe: "par Légalgo", client: "par votre client" } as const;
+
+/** Les fiches du répertoire auxquelles le dossier est lié. */
+const FICHES = "client_id, societe:societes(id, denomination)";
+type Fiches = { client_id: string | null; societe: { id: string; denomination: string } | null };
 
 /** Documents montrés dans la vue d'ensemble ; l'onglet les montre tous. */
 const APERCU = 5;
@@ -49,18 +56,15 @@ const TRAITS = [
  * Le cabinet suit et n'intervient que si on le lui demande. Les doutes et les
  * contradictions sont traités par l'équipe Légalgo et ne s'affichent pas ici.
  */
-export default async function SuiviPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ avant?: string }> }) {
+export default async function SuiviPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { avant } = await searchParams;
-  const personne = await requireCabinetMember();
-  const { supabase, cabinetId } = personne;
-  const charge = await chargerDossier(supabase, id, cabinetId);
+  if (!isUuid(id)) notFound();
+  const cible = { genre: "dossier", id } as const;
+  // Une seule attente : la personne, son dossier avec ses fiches, et ses notes.
+  const [[charge, { cabinetId, cabinet }], notes] = await avec(dossierCabinet<Fiches>(id, FICHES), lireNotes(await createClient(), cible));
   if (!charge) notFound();
   const { dossier, evaluation, suivi } = charge;
-  const { data: cabinet } = await supabase.from("cabinets").select("interlocuteur").eq("id", cabinetId).single();
-  const { data: interlocuteur } = cabinet?.interlocuteur
-    ? await supabase.from("equipe_legalgo").select("nom").eq("user_id", cabinet.interlocuteur).maybeSingle()
-    : { data: null };
+  const interlocuteur = cabinet?.contact;
 
   const { ton, label, titre, detail, motif } = situation(suivi);
   const remis = ton === "termine" ? livraison(evaluation) : null;
@@ -79,21 +83,15 @@ export default async function SuiviPage({ params, searchParams }: { params: Prom
       .sort()
       .at(-1) ?? dossier.created_at;
 
-  const cible = { genre: "dossier", id } as const;
-  const [historique, notes, { data: fiches }] = await Promise.all([
-    lireHistorique(personne, cible, avant),
-    lireNotes(personne, cible),
-    supabase.from("dossiers").select("client_id, societe:societes(id, denomination)").eq("id", id).maybeSingle<{ client_id: string | null; societe: { id: string; denomination: string } | null }>(),
-  ]);
   const etats = classerDocuments(dossier.formality_type, evaluation);
 
   const identite = identiteSociete(dossier, evaluation);
-  const contact = interlocuteur?.nom ?? "L'équipe Légalgo";
+  const contact = interlocuteur ?? "L'équipe Légalgo";
 
   return (
     <div className={styles.page}>
       <SuiviLecture documentIds={documentsEnLecture(evaluation)} />
-      <ReprendreLectures documentIds={evaluation.documents.filter(({ jamaisLu }) => jamaisLu).map((d) => d.id)} />
+      <LecturesOubliees documentIds={evaluation.documents.filter(({ jamaisLu }) => jamaisLu).map((d) => d.id)} />
       <Link href="/cabinet/formalites" className={styles.retour}>
         <Icone nom="arrow-left" />
         Formalités
@@ -212,14 +210,14 @@ export default async function SuiviPage({ params, searchParams }: { params: Prom
                 </ul>
               </section>
             ) : null}
-            <Historique {...historique} page={`/cabinet/dossiers/${id}` as Adresse} avance={Boolean(avant)} />
+            <Historique cible={cible} />
           </div>
 
           <aside>
             <section data-ensemble>
               <h2>Votre contact</h2>
               <p className={styles.contact}>
-                <Avatar nom={interlocuteur?.nom ?? "Équipe Légalgo"} />
+                <Avatar nom={interlocuteur ?? "Équipe Légalgo"} />
                 <span>
                   <b>{contact}</b>
                   {interlocuteur ? <small>Équipe Légalgo</small> : null}
@@ -289,15 +287,15 @@ export default async function SuiviPage({ params, searchParams }: { params: Prom
                 <div>
                   <dt>Client</dt>
                   <dd>
-                    {fiches?.client_id ? <Link href={`/cabinet/clients/${fiches.client_id}`}>{client}</Link> : client}
+                    {dossier.client_id ? <Link href={`/cabinet/clients/${dossier.client_id}`}>{client}</Link> : client}
                     <small>{dossier.client_email}</small>
                   </dd>
                 </div>
-                {fiches?.societe ? (
+                {dossier.societe ? (
                   <div>
                     <dt>Société</dt>
                     <dd>
-                      <Link href={`/cabinet/societes/${fiches.societe.id}`}>{fiches.societe.denomination}</Link>
+                      <Link href={`/cabinet/societes/${dossier.societe.id}`}>{dossier.societe.denomination}</Link>
                     </dd>
                   </div>
                 ) : null}

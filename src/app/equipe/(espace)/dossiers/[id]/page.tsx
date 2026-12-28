@@ -7,8 +7,7 @@ import { Icone } from "@/components/ui/icone";
 import { Route } from "@/components/ui/route";
 import { Apercu } from "@/components/visionneuse/apercu";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
-import { requireEquipe } from "@/lib/auth/guards";
-import { lireDossier } from "@/lib/dossiers";
+import { dossierEquipe } from "@/lib/dossiers";
 import { etapeActuelle } from "@/lib/engine/demandes";
 import { insecable, pluriel } from "@/lib/format";
 import { livraison } from "@/lib/livraison";
@@ -17,11 +16,10 @@ import styles from "./page.module.css";
 
 export default async function VueDEnsemble({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase, equipe } = await requireEquipe();
-  const charge = await lireDossier(supabase, id);
+  const [charge, { equipe }] = await dossierEquipe(id);
   if (!charge) notFound();
   const { dossier, evaluation, suivi } = charge;
-  const cabinet = (await supabase.from("cabinets").select("name").eq("id", dossier.cabinet_id).maybeSingle()).data?.name ?? "Cabinet";
+  const cabinet = dossier.cabinet?.name ?? "Cabinet";
 
   const pas = prochainPas(charge);
   const etape = etapeActuelle(dossier, evaluation);

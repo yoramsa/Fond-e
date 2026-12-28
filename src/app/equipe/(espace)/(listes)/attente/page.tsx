@@ -7,19 +7,17 @@ import { adresse, lirePage, Pagination } from "@/components/espace/pagination";
 import { Icone } from "@/components/ui/icone";
 import { Vide } from "@/components/ui/vide";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
-import { requireEquipe } from "@/lib/auth/guards";
 import { chargerDossiers } from "@/lib/dossiers";
 import { anciennete, insecable, pluriel } from "@/lib/format";
 import { attente } from "@/lib/points";
-import { compterFile, lireFile, PAR_PAGE, suiviAJour } from "@/lib/suivi";
+import { compterFile, equipeAJour, lireFile, PAR_PAGE } from "@/lib/suivi";
 import styles from "./page.module.css";
 
 export default async function EnAttentePage({ searchParams }: { searchParams: Promise<{ chez?: string; page?: string }> }) {
-  const personne = await requireEquipe();
+  const { personne } = await equipeAJour();
   const parametres = await searchParams;
   const chez = parametres.chez === "client" || parametres.chez === "cabinet" ? parametres.chez : undefined;
   const page = lirePage(parametres.page);
-  await suiviAJour();
   const [comptes, { lignes, total }] = await Promise.all([
     compterFile(personne, {}),
     lireFile(personne, { attendu: chez ?? ["client", "cabinet"], page }, "priorite"),

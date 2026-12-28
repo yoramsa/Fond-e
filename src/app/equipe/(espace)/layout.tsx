@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
 import { Cadre } from "@/components/espace/cadre";
 import { Compte } from "@/components/espace/compte";
-import { requireEquipe } from "@/lib/auth/guards";
-import { compterFile, suiviAJour } from "@/lib/suivi";
+import { compterFile, equipeAJour } from "@/lib/suivi";
 
 export const metadata: Metadata = { title: "Espace Légalgo" };
 
 export default async function EquipeLayout({ children }: { children: React.ReactNode }) {
-  const personne = await requireEquipe();
-  await suiviAJour();
+  const { personne } = await equipeAJour();
   const comptes = await compterFile(personne, {});
   const nombre = (cote: readonly string[]) =>
     comptes.filter(({ attendu }) => cote.includes(attendu)).reduce((somme, compte) => somme + compte.nombre, 0);
