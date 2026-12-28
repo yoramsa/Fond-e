@@ -14,7 +14,9 @@ type Chez = "legalgo" | "client";
 export type FormaliteEnCours = {
   id: string;
   nom: string;
-  sous: string;
+  /** Quand la société donne son nom à la formalité. */
+  client: string | null;
+  ref: string;
   type: string;
   rang: number;
   ton: Chez;
@@ -55,7 +57,7 @@ export function ApercuFormalites({ titre, lignes, totaux }: { titre: string; lig
       <div className={styles.zones}>
         <div>
           <ul className={`${liste.lignes} ${styles.lignes}`}>
-            {visibles.map(({ id, nom, sous, ton, label, motif, rang }) => (
+            {visibles.map(({ id, nom, client, ref, ton, label, motif, rang }) => (
               <li key={id}>
                 <Link
                   href={`/cabinet/dossiers/${id}`}
@@ -69,7 +71,10 @@ export function ApercuFormalites({ titre, lignes, totaux }: { titre: string; lig
                 >
                   <span className={liste.nom}>
                     <b>{nom}</b>
-                    <small className="coupe">{sous}</small>
+                    <small>
+                      {client ? `${client}, ` : null}
+                      <span className="uni">{ref}</span>
+                    </small>
                   </span>
                   <span className={`${liste.filet} ${styles.etat}`}>
                     <Badge ton={ton}>{label}</Badge>
@@ -93,7 +98,9 @@ export function ApercuFormalites({ titre, lignes, totaux }: { titre: string; lig
           <div key={ouverte.id} className={styles.apercu} role="region" aria-label={`Aperçu : ${ouverte.nom}`}>
             <Etiquette>{ouverte.ton === "client" ? "Votre client a la main" : "Légalgo s'en occupe"}</Etiquette>
             <h3>{ouverte.nom}</h3>
-            <p>{ouverte.type}</p>
+            <p>
+              {ouverte.type}, <span className="uni">{ouverte.ref}</span>
+            </p>
             <Route rang={ouverte.rang} sansNoms />
             <dl>
               <div>

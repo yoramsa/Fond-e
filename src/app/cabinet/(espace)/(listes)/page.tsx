@@ -29,7 +29,8 @@ function enCours(ligne: LigneFile): FormaliteEnCours {
   return {
     id: ligne.id,
     nom: nomDossier(ligne),
-    sous: ligne.company_name ? ligne.client_full_name : ligne.ref,
+    client: ligne.company_name ? ligne.client_full_name : null,
+    ref: ligne.ref,
     type: formaliteLabel(ligne.formality_type),
     rang: rangEtape(ligne.formality_type, ligne.etape),
     ton: ton === "client" ? "client" : "legalgo",
@@ -148,7 +149,7 @@ export default async function CabinetPage() {
                   <Icone nom="arrow-right" />
                 </Link>
                 <Link href={`/cabinet/dossiers/${seul.id}`} className="lien">
-                  Voir le dossier
+                  Voir le dossier {seul.ref}
                 </Link>
               </>
             }
@@ -174,7 +175,10 @@ export default async function CabinetPage() {
               {vous.lignes.slice(0, DECISIONS).map((ligne) => (
                 <li key={ligne.id}>
                   <Link href={`/cabinet/dossiers/${ligne.id}/repondre`}>
-                    <b className="coupe">{nomDossier(ligne)}</b>
+                    <span className={styles.qui}>
+                      <b className="coupe">{nomDossier(ligne)}</b>
+                      <small>{ligne.ref}</small>
+                    </span>
                     <span>
                       Donner {pluriel(ligne.demandes_cabinet, "élément", "éléments")}
                       <small>{depuis(ligne.depuis)}</small>
@@ -245,7 +249,9 @@ export default async function CabinetPage() {
                 <Icone nom="seal-check" />
                 <div>
                   <h2>La société {nomDossier(ligne)} est créée</h2>
-                  <p>Le Kbis et les statuts signés sont à télécharger.</p>
+                  <p>
+                    Formalité <span className="uni">{ligne.ref}</span> : le Kbis et les statuts signés sont à télécharger.
+                  </p>
                 </div>
                 <Link href={`/cabinet/dossiers/${ligne.id}`} className="btn btn2 btnp">
                   Voir les documents

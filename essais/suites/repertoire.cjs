@@ -122,6 +122,7 @@ async function ecrans() {
   await p.waitForURL("**/formalites?etat=encours");
   await p.locator("main ul li").first().waitFor();
   ok("accueil : le nombre mène aux dossiers qu'il compte", enCours >= 3 && (await p.locator("main ul > li").count()) === enCours, enCours);
+  ok("formalités : chaque ligne a sa référence", new Set((await p.locator("main ul > li").allInnerTexts()).map((l) => l.match(/LG-\d{4}-\d+/)?.[0]).filter(Boolean)).size === enCours);
   await vue("formalites");
 
   // Des appuis impatients n'ouvrent la page qu'une fois, et rien ne tourne encore au retour.
@@ -170,6 +171,9 @@ async function ecrans() {
   await p.getByRole("button", { name: "Oui, réunir" }).click();
   await p.getByRole("heading", { name: "Est-ce la même personne ?" }).waitFor({ state: "detached" });
   ok("fiches réunies : trois formalités", (await p.locator('main ul:has(> li > a[href^="/cabinet/dossiers/"] b) > li').count()) === 3);
+
+  const references = async () => (await p.locator("main").innerText()).match(/LG-\d{4}-\d+/g) ?? [];
+  ok("fiche client : chaque formalité a sa référence", new Set(await references()).size === 3, await references());
 
   // Note
   await p.getByRole("button", { name: "Écrire une note" }).click();

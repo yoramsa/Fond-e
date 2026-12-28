@@ -34,6 +34,7 @@ export default async function RepondrePage({ params }: { params: Promise<{ id: s
         cabinetId={cabinetId}
         dossierId={id}
         nom={nomDossier(dossier)}
+        reference={dossier.ref}
         elements={afficherElements(dossier.formality_type, demandes)}
         message={message}
         suite={{ etape: etape.label, rang: rangEtape(dossier.formality_type, etape.label), terminee: etape.terminee, lecture, pour: "cabinet" }}

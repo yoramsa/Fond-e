@@ -25,13 +25,14 @@ export async function lireId(params: Promise<{ id: string }>): Promise<string> {
 }
 
 /** Le cadre d'un espace : d'où l'on vient, où l'on est, et sur grand écran les trois autres à portée de main. */
-export function Espace({ dossier, cle, children }: { dossier: Parameters<typeof nomDossier>[0] & { id: string }; cle: CleEspace; children: React.ReactNode }) {
+export function Espace({ dossier, cle, children }: { dossier: Parameters<typeof nomDossier>[0] & { id: string; ref: string }; cle: CleEspace; children: React.ReactNode }) {
   return (
     <div className={`${styles.page} ${styles.espace}`}>
       <div className={styles.cote}>
         <Link href={adresseEspace(dossier.id)} className={styles.retour}>
           <Icone nom="arrow-left" />
           <span className="coupe">{nomDossier(dossier)}</span>
+          <small className="uni">{dossier.ref}</small>
         </Link>
         <nav aria-label="Contenu de la formalité">
           {ESPACES.map((espace) => (

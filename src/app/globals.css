@@ -172,6 +172,10 @@ mark {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Une référence ne se coupe pas en deux. */
+.uni {
+  white-space: nowrap;
+}
 .masque {
   position: absolute;
   width: 1px;

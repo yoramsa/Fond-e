@@ -11,11 +11,13 @@ export function ReponsesCabinet({
   cabinetId,
   dossierId,
   nom,
+  reference,
   ...reste
 }: {
   cabinetId: string;
   dossierId: string;
   nom: string;
+  reference: string;
   elements: readonly ElementAffiche[];
   message: string | null;
   suite: Suite;
@@ -23,7 +25,7 @@ export function ReponsesCabinet({
   return (
     <Parcours
       {...reste}
-      titre={nom}
+      titre={`${nom}, ${reference}`}
       accueil={
         <>
           Quelques réponses pour <mark>{nom}</mark>

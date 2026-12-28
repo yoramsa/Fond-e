@@ -32,7 +32,10 @@ export function LignesFormalites({ lignes }: { lignes: readonly LigneFile[] }) {
               <Link href={`/cabinet/dossiers/${ligne.id}`}>
                 <span className={liste.nom}>
                   <b>{nomDossier(ligne)}</b>
-                  <small>{ligne.company_name ? ligne.client_full_name : ligne.ref}</small>
+                  <small>
+                    {ligne.company_name ? `${ligne.client_full_name}, ` : null}
+                    <span className="uni">{ligne.ref}</span>
+                  </small>
                 </span>
                 <span className={`${styles.etat} ${liste.filet}`}>
                   <Badge ton={ton}>{label}</Badge>
@@ -71,7 +74,9 @@ export function FormalitesFiche({ lignes, total, nommer, recherche }: { lignes: 
               <Link href={`/cabinet/dossiers/${ligne.id}`}>
                 <span className={liste.nom}>
                   <b>{nommer ? nomDossier(ligne) : formalite}</b>
-                  <small>{nommer ? formalite : `Le ${formatDate(ligne.created_at)}`}</small>
+                  <small>
+                    {nommer ? formalite : `Le ${formatDate(ligne.created_at)}`}, <span className="uni">{ligne.ref}</span>
+                  </small>
                 </span>
                 <Badge ton={ton}>{label}</Badge>
                 <Icone nom="arrow-right" />

@@ -20,7 +20,7 @@ export default async function RelirePage({ params }: { params: Promise<{ id: str
   return (
     <RelectureStatuts
       dossierId={id}
-      nom={nomDossier(dossier)}
+      nom={`${nomDossier(dossier)}, ${dossier.ref}`}
       texte={attendu && projet.pret ? { paragraphes: projet.paragraphes, empreinte: projet.aValider } : null}
       reponse={attendu ? null : projet.validation?.remarque ? "correction" : "accord"}
     />

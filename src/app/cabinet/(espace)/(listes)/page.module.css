@@ -37,7 +37,13 @@
 .decisions b {
   font: 560 20px/1.25 var(--titre);
 }
-.decisions a > span {
+.qui {
+  min-width: 0;
+}
+.qui b {
+  display: block;
+}
+.decisions a > span:not(.qui) {
   padding-left: 20px;
   border-left: 1px solid var(--trait-fort);
 }
@@ -258,7 +264,7 @@
   .decisions b {
     white-space: normal;
   }
-  .decisions a > span {
+  .decisions a > span:not(.qui) {
     grid-row: 2;
     padding: 0;
     border: 0;
