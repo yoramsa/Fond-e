@@ -150,8 +150,9 @@ async function ecrans() {
   await p.locator("main p select").selectOption("10");
   await bientot(async () => (await p.locator("main p select").inputValue()) === "10" && (await p.locator("main p select").isEnabled()));
   await p.goto(BASE + "/cabinet");
-  ok("délai choisi par le cabinet, repris à l'accueil", await bientot(async () => /sans réponse depuis 10 jours/.test(await p.locator("main").innerText())));
+  ok("accueil : rien de compté quand rien n'attend depuis trop longtemps", !/\b0 sans réponse/.test(await p.locator("main").innerText()));
   await p.goto(BASE + "/cabinet/formalites?etat=attente");
+  ok("délai choisi par le cabinet, gardé", (await p.locator("main p select").inputValue()) === "10");
   await vue("sans-reponse");
   await p.locator("main p select").selectOption("7");
   await bientot(async () => p.locator("main p select").isEnabled());

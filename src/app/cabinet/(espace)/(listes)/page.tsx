@@ -32,7 +32,7 @@ function enCours(ligne: LigneFile): FormaliteEnCours {
     sous: ligne.company_name ? ligne.client_full_name : ligne.ref,
     type: formaliteLabel(ligne.formality_type),
     rang: rangEtape(ligne.formality_type, ligne.etape),
-    ton: ton === "termine" ? "legalgo" : ton,
+    ton: ton === "client" ? "client" : "legalgo",
     label,
     phrase: motif ?? detail,
     motif,
@@ -66,11 +66,8 @@ export default async function CabinetPage() {
   const attendus = seul ? await lireAttendus(personne, seul.id) : null;
   const total = compte.vous + compte.legalgo + compte.client;
   const aucun = total + compte.termine === 0;
-  // Le plus récent d'abord ; ce qui attend le cabinet passe devant.
-  const lignes = [
-    ...vous.lignes,
-    ...[...legalgo.lignes, ...client.lignes].sort((a, b) => b.activite.localeCompare(a.activite)),
-  ].map(enCours);
+  // Le plus récent d'abord. Ce qui attend le cabinet est déjà dans le panneau : il n'est pas répété.
+  const lignes = [...legalgo.lignes, ...client.lignes].sort((a, b) => b.activite.localeCompare(a.activite)).map(enCours);
 
   const liste = (etat: string) => adresse("/cabinet/formalites", { etat });
   const parts = [
@@ -78,8 +75,8 @@ export default async function CabinetPage() {
     { cle: "legalgo", label: "Chez Légalgo", nombre: compte.legalgo },
     { cle: "client", label: compte.client > 1 ? "Chez vos clients" : "Chez votre client", nombre: compte.client },
   ] as const;
-  const autres: { label: string; nombre: number; href: Route; alerte?: true; toujours?: true }[] = [
-    { label: `sans réponse depuis ${pluriel(compte.delai, "jour", "jours")}`, nombre: compte.sans_reponse, href: liste("attente"), alerte: true, toujours: true },
+  const autres: { label: string; nombre: number; href: Route; alerte?: true }[] = [
+    { label: `sans réponse depuis ${pluriel(compte.delai, "jour", "jours")}`, nombre: compte.sans_reponse, href: liste("attente"), alerte: true },
     { label: compte.echeances > 1 ? "échéances sous 30 jours" : "échéance sous 30 jours", nombre: compte.echeances, href: adresse("/cabinet/societes", { tri: "echeance" }), alerte: true },
     { label: "à livrer et facturer", nombre: total > 0 ? compte.termine : 0, href: liste("termine") },
   ];
@@ -224,10 +221,10 @@ export default async function CabinetPage() {
             </>
           ) : null}
           <ul className={styles.autres}>
-            {autres.map(({ label, nombre, href, alerte, toujours }) =>
-              nombre > 0 || toujours ? (
+            {autres.map(({ label, nombre, href, alerte }) =>
+              nombre > 0 ? (
                 <li key={label}>
-                  <Link href={href} className={alerte && nombre > 0 ? styles.alerte : undefined}>
+                  <Link href={href} className={alerte ? styles.alerte : undefined}>
                     <span>
                       <b>{nombre}</b> {label}
                     </span>
@@ -259,7 +256,7 @@ export default async function CabinetPage() {
         </section>
       ) : null}
 
-      {total > 0 ? <ApercuFormalites lignes={lignes} totaux={{ toutes: total, vous: compte.vous, legalgo: compte.legalgo, client: compte.client }} /> : null}
+      {lignes.length > 0 ? <ApercuFormalites titre={compte.vous > 0 ? "Vos autres formalités" : "Formalités en cours"} lignes={lignes} totaux={{ legalgo: compte.legalgo, client: compte.client }} /> : null}
     </div>
   );
 }

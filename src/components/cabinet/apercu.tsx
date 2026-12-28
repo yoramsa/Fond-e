@@ -10,7 +10,7 @@ import { MiniRoute, Route } from "@/components/ui/route";
 import { Badge, Etiquette } from "@/components/ui/signature";
 import styles from "./apercu.module.css";
 
-type Chez = "vous" | "legalgo" | "client";
+type Chez = "legalgo" | "client";
 export type FormaliteEnCours = {
   id: string;
   nom: string;
@@ -25,32 +25,32 @@ export type FormaliteEnCours = {
   responsable: string;
   activite: string;
 };
-const NOMS: Record<Chez, string> = { vous: "À vous", legalgo: "Légalgo", client: "Votre client" };
-const ETATS: Record<Chez | "toutes", string> = { toutes: "encours", vous: "vous", legalgo: "legalgo", client: "client" };
+const NOMS: Record<Chez, string> = { legalgo: "Légalgo", client: "Votre client" };
 const MONTREES = 6;
 
 /**
  * Les formalités en cours, et l'essentiel de celle qu'on choisit. Tout vient de la page : choisir ou
  * filtrer ne demande rien au serveur. Sans la place pour l'aperçu, la ligne ouvre le dossier.
  */
-export function ApercuFormalites({ lignes, totaux }: { lignes: readonly FormaliteEnCours[]; totaux: Record<Chez | "toutes", number> }) {
+export function ApercuFormalites({ titre, lignes, totaux }: { titre: string; lignes: readonly FormaliteEnCours[]; totaux: Record<Chez, number> }) {
   const [filtre, setFiltre] = useState<Chez | "toutes">("toutes");
   const [choisie, setChoisie] = useState(lignes[0]?.id);
   const visibles = lignes.filter(({ ton }) => filtre === "toutes" || ton === filtre).slice(0, MONTREES);
+  const total = filtre === "toutes" ? totaux.legalgo + totaux.client : totaux[filtre];
   const ouverte = visibles.find(({ id }) => id === choisie) ?? visibles[0];
   return (
     <section className={styles.suivi}>
       <div className={styles.titre}>
-        <h2>Formalités en cours</h2>
-        <div className={liste.onglets} role="group" aria-label="Filtrer les formalités">
-          {(["toutes", "vous", "legalgo", "client"] as const).map((cle) =>
-            cle === "toutes" || totaux[cle] > 0 ? (
+        <h2>{titre}</h2>
+        {totaux.legalgo > 0 && totaux.client > 0 ? (
+          <div className={liste.onglets} role="group" aria-label="Filtrer les formalités">
+            {(["toutes", "legalgo", "client"] as const).map((cle) => (
               <button key={cle} type="button" aria-pressed={filtre === cle} onClick={() => setFiltre(cle)}>
                 {cle === "toutes" ? "Toutes" : NOMS[cle]}
               </button>
-            ) : null
-          )}
-        </div>
+            ))}
+          </div>
+        ) : null}
       </div>
       <div className={styles.zones}>
         <div>
@@ -83,15 +83,15 @@ export function ApercuFormalites({ lignes, totaux }: { lignes: readonly Formalit
               </li>
             ))}
           </ul>
-          {totaux[filtre] > visibles.length ? (
-            <Link href={`/cabinet/formalites?etat=${ETATS[filtre]}` as Adresse} className={`lien ${styles.tout}`}>
-              Voir les {totaux[filtre]} formalités
+          {total > visibles.length ? (
+            <Link href={`/cabinet/formalites?etat=${filtre === "toutes" ? "encours" : filtre}` as Adresse} className={`lien ${styles.tout}`}>
+              {filtre === "toutes" ? "Voir toutes les formalités en cours" : `Voir les ${total} formalités`}
             </Link>
           ) : null}
         </div>
         {ouverte ? (
           <div key={ouverte.id} className={styles.apercu} role="region" aria-label={`Aperçu : ${ouverte.nom}`}>
-            <Etiquette>{ouverte.ton === "vous" ? "Votre cabinet doit répondre" : ouverte.ton === "client" ? "Votre client a la main" : "Légalgo s'en occupe"}</Etiquette>
+            <Etiquette>{ouverte.ton === "client" ? "Votre client a la main" : "Légalgo s'en occupe"}</Etiquette>
             <h3>{ouverte.nom}</h3>
             <p>{ouverte.type}</p>
             <Route rang={ouverte.rang} sansNoms />
@@ -118,11 +118,6 @@ export function ApercuFormalites({ lignes, totaux }: { lignes: readonly Formalit
                 Ouvrir le dossier
                 <Icone nom="arrow-right" />
               </Link>
-              {ouverte.ton === "vous" ? (
-                <Link href={`/cabinet/dossiers/${ouverte.id}/repondre`} className="lien">
-                  Répondre
-                </Link>
-              ) : null}
             </div>
           </div>
         ) : null}

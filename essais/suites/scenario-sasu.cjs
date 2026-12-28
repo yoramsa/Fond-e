@@ -625,7 +625,8 @@ let courante;
     await eq.getByRole("button", { name: "Lui demander de valider" }).click();
     await eq.getByText("Le cabinet doit relire ces statuts").waitFor();
     await cab.goto(BASE + "/cabinet");
-    await cab.getByRole("link", { name: "Répondre maintenant" }).click();
+    // Un autre dossier du cabinet peut attendre aussi : le panneau en montre alors la liste.
+    await cab.locator(`a[href="/cabinet/dossiers/${id}/repondre"]`).first().click();
     await cab.getByRole("heading", { name: "Relisez les statuts" }).waitFor();
   };
   await demanderRelecture();
