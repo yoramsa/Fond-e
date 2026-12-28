@@ -52,6 +52,22 @@ function withTimeout<T>(promise: Promise<T>): Promise<T> {
   });
 }
 
+const REPRISES_MS = [1000, 3000] as const;
+
+/** Tout dépôt lance la lecture. Une coupure à cet instant ne la perd pas : la demande repart seule, deux fois. */
+async function lancerLecture(lire: () => Promise<unknown>): Promise<void> {
+  for (const attente of [...REPRISES_MS, null]) {
+    try {
+      await lire();
+      return;
+    } catch {
+      // Le fichier, lui, est en sécurité : au pire, la fiche propose de lancer la lecture.
+      if (attente === null) return;
+      await new Promise((resolve) => setTimeout(resolve, attente));
+    }
+  }
+}
+
 export function useUploads() {
   const [items, setItems] = useState<UploadItem[]>([]);
   const sending = items.some((item) => item.status === "envoi");
@@ -113,8 +129,7 @@ export function useUploads() {
       } else {
         const result = await depot.enregistrer(item);
         if (result.success) {
-          // Le fichier est en sécurité : si la demande se perd, la fiche propose de la refaire.
-          await depot.lire(result.documentId).catch(() => undefined);
+          await lancerLecture(() => depot.lire(result.documentId));
           patch(item.id, { status: "ok", duplicate: result.duplicate });
           return true;
         }

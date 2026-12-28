@@ -247,6 +247,10 @@ const T = [
   await p.getByText("Attestation de dépôt des fonds").first().waitFor({ timeout: 120000 });
   ok("→ elle reprend à la demande, une fois", k === 1, k);
   const lire = (f) => fs.readFileSync(piece(f));
+  // Une coupure au moment du dépôt : la lecture démarre quand même, sans aucun geste.
+  let coupures = 0;
+  const couper = (r) => (coupures < 2 ? ((coupures += 1), r.abort()) : r.continue());
+  await p.route("**/api/lecture", couper);
   await p.getByText("Ajouter un document").click();
   await p.locator("input[type=file]").setInputFiles([
     { name: "photo-sans-type.heic", mimeType: "", buffer: lire("cni.heic") },
@@ -261,6 +265,16 @@ const T = [
         () => ok("déposé : " + f, true),
         () => ok("déposé : " + f, false),
       );
+  {
+    let lus = 0;
+    for (let i = 0; i < 40 && lus < 2; i += 1) {
+      const { data } = await d.from("documents").select("id, document_analyses(document_id)").in("original_filename", ["photo-sans-type.heic", "type-trompeur.pdf"]).order("created_at", { ascending: false }).limit(2);
+      lus = data.filter(({ document_analyses: a }) => (Array.isArray(a) ? a.length > 0 : a)).length;
+      if (lus < 2) await p.waitForTimeout(250);
+    }
+    ok("dépôt malgré une coupure : les lectures démarrent seules", coupures === 2 && lus === 2, [coupures, lus]);
+    await p.unroute("**/api/lecture");
+  }
   const ty = (
     await d
       .from("documents")

@@ -112,6 +112,8 @@ Le temps de calcul Vercel est compté et partagé par tous les projets de l'équ
 1. `npm run verifier`, puis les essais complets sur la base locale : [essais.md](essais.md).
    Jamais d'essai automatique sur le projet en ligne.
 2. Un seul envoi vers GitHub par lot de travail validé : chaque envoi crée un déploiement.
+3. Tout le travail se fait sur `developpement`, qui ne crée que des prévisualisations. `main` est la version stable : son envoi met en
+   production, et demande l'accord du propriétaire. Aucune autre branche ne se déploie (`git.deploymentEnabled` dans `vercel.json`).
 
 Vercel ignore de lui-même un envoi qui ne touche qu'à la documentation, aux tests ou aux
 migrations (`ignoreCommand` dans `vercel.json`).
