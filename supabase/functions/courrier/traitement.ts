@@ -1,5 +1,5 @@
 import { composer, type Envoi } from "./message.ts";
-import type { Prestataire } from "./prestataire.ts";
+import type { Issue, Prestataire } from "./prestataire.ts";
 import { recent, signer, verifier } from "./signature.ts";
 
 export type Reglages = {
@@ -11,6 +11,8 @@ export type Reglages = {
   adresseExpediteur: string;
   repondreA: string | null;
   prestataire: Prestataire;
+  /** Second verrou, indépendant de la base : seules ces adresses. `null` : toutes, réglage explicite du lancement. */
+  autorisees: readonly string[] | null;
 };
 
 const DUREE_MAX_MS = 90_000;
@@ -45,7 +47,8 @@ export async function envoyerTout(reglages: Reglages): Promise<number> {
     });
     if (!envoi) break;
     const { expediteur, ...message } = composer(envoi, reglages.site);
-    const issue = await prestataire
+    const permise = reglages.autorisees === null || reglages.autorisees.includes(envoi.adresse.toLowerCase());
+    const issue: Issue = !permise ? { issue: "refusee", motif: "hors_essai" } : await prestataire
       .envoyer(
         {
           id: envoi.id,

@@ -12,7 +12,7 @@ const ok = (nom, vrai, detail = "") => {
 (async () => {
   const { sql, connecter } = await import("../base.mjs");
   const { ouvrirCourrier } = await import("../courrier.mjs");
-  const courrier = await ouvrirCourrier({ url, cle: key, site: BASE });
+  const courrier = await ouvrirCourrier({ url, cle: key, site: BASE, essai: true });
   const b = await chromium.launch(navigateur);
   const errs = [];
   try {
@@ -68,6 +68,16 @@ const ok = (nom, vrai, detail = "") => {
     let t = await T(eq);
     ok("équipe : pas en service, et rien pour l'activer", t.includes("Pas en service") && (await eq.getByRole("button", { name: "Mettre en service" }).count()) === 0, t);
     await adm.goto(BASE + "/console/technique");
+    ok("supervision : sans liste, rien ne peut partir", (await T(adm)).includes("Aucune adresse autorisée"), await T(adm));
+    await adm.getByRole("button", { name: "Changer les adresses d'essai" }).click();
+    await adm.getByLabel("Adresses autorisées pendant les essais").fill("pas une adresse");
+    await adm.getByRole("button", { name: "Enregistrer" }).click();
+    await adm.getByText("20 adresses valables au plus").waitFor();
+    await adm.getByLabel("Adresses autorisées pendant les essais").fill("nour@exemple.fr\nnour.belkacem@exemple.fr, test.cabinet.epsilon@legalgo-test.local");
+    await adm.getByLabel("E-mails par jour, au plus").fill("8");
+    await adm.getByRole("button", { name: "Enregistrer" }).click();
+    await adm.getByText("3 adresses de test peuvent recevoir un e-mail, 8 par jour").waitFor();
+    ok("supervision : liste et plafond enregistrés", true);
     await adm.getByRole("button", { name: "Mettre en service" }).click();
     await adm.getByText("En service.", { exact: true }).waitFor();
     await vue(adm, "supervision réglages");
@@ -84,6 +94,7 @@ const ok = (nom, vrai, detail = "") => {
     const recus = () => courrier.messages.filter(({ destinataire }) => destinataire === "nour@exemple.fr");
     ok("double clic : un seul e-mail au client", recus().length === 1, recus().length);
     const premier = recus()[0];
+    ok("mode essai : l'e-mail le dit", premier.sujet.startsWith("[ESSAI] ") && premier.texte.startsWith("Message d'essai"), premier.sujet);
     for (const [nom, message] of [["client", premier], ["cabinet", courrier.messages.find(({ destinataire }) => destinataire.includes("epsilon"))]]) {
       if (!message) continue;
       const p = await page();
@@ -95,7 +106,7 @@ const ok = (nom, vrai, detail = "") => {
 
     await eq.goto(D + "/demandes");
     t = await T(eq);
-    ok("demandes : heure d'envoi réelle et prochaine relance", /E-mail envoyé le .+ à \d+/.test(t) && t.includes("Prochaine relance le"), t);
+    ok("demandes : heure d'envoi réelle et prochaine relance", /E-mail d'essai envoyé le .+ à \d+/.test(t) && t.includes("Prochaine relance le"), t);
     ok("demandes : « remis » n'est pas dit tant que ce n'est pas confirmé", !/, remis/.test(t));
     await vue(eq, "équipe demandes");
     await courrier.evenements([{ evenement_id: randomUUID(), communication_id: premier.id, reference: null, type: "remise", motif: null, survenu_le: new Date().toISOString() }]);
@@ -181,6 +192,16 @@ const ok = (nom, vrai, detail = "") => {
     await eq.getByRole("button", { name: "Enregistrer" }).click();
     await eq.getByText("après 2, 6 et 12 jours").waitFor();
     ok("délais : refusés s'ils ne sont pas croissants, puis enregistrés", true);
+    ok("équipe : voit le mode essai, sans pouvoir changer la liste", (await T(eq)).includes("Mode essai") && (await eq.getByRole("button", { name: "Changer les adresses d'essai" }).count()) === 0);
+    const vraiClient = await creer("Atelier Réel", "vrai.client@exemple.fr");
+    await eq.goto(`${BASE}/equipe/dossiers/${vraiClient}/demande`);
+    await eq.getByRole("button", { name: /^Valider/ }).first().click();
+    await eq.getByText("va recevoir un e-mail").waitFor();
+    await courrier.calme();
+    await eq.goto(`${BASE}/equipe/dossiers/${vraiClient}`);
+    ok("adresse hors liste : rien ne part et l'équipe le voit", (await T(eq)).includes("ne fait pas partie de la liste") && !courrier.messages.some(({ destinataire }) => destinataire === "vrai.client@exemple.fr"), await T(eq));
+    await vue(eq, "équipe hors essai");
+    await eq.goto(BASE + "/equipe/attente");
     await eq.getByRole("button", { name: "Suspendre tous les envois" }).click();
     await eq.getByText("Tout est suspendu").waitFor();
     const second = await creer("Atelier Suspendu", "attend@exemple.fr");

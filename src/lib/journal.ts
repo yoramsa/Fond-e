@@ -71,6 +71,7 @@ export const OPERATIONS: Record<string, Mots> = {
   relances_pause: { titre: "Relances en pause", icone: "clock", pourquoi: "L'équipe a suspendu les relances.", suite: "Rien ne part avant la reprise." },
   relances_reprises: { titre: "Relances reprises", icone: "clock-counter-clockwise", pourquoi: "L'équipe a levé la pause.", suite: "Une seule relance part, au prochain créneau ouvré." },
   relances_reglees: { titre: "Délais de relance changés", icone: "gear-six", pourquoi: "L'équipe règle le rythme des relances.", suite: "Les relances en cours suivent les nouveaux délais." },
+  essai_regle: { titre: "Adresses d'essai changées", icone: "gear-six", pourquoi: "L'administration choisit qui peut recevoir un e-mail pendant les essais.", suite: "Seules les adresses de la liste recevront un e-mail." },
   reponse_email_notee: { titre: "Réponse par e-mail signalée", icone: "chat-centered-text", pourquoi: "Une personne de l'équipe a lu une réponse reçue par e-mail.", suite: "Les relances sont suspendues." },
   adresse_client_corrigee: { titre: "Adresse du client corrigée", icone: "pencil-simple", pourquoi: "L'ancienne adresse n'était pas la bonne.", suite: "L'ancien lien est coupé, un nouveau part à la bonne adresse." },
   collaborateur_designe: { titre: "Destinataire du cabinet changé", icone: "user", pourquoi: "Une autre personne du cabinet suit la formalité.", suite: "Les prochains messages lui sont adressés." },

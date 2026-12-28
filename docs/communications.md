@@ -1,6 +1,6 @@
 # E-mails et relances
 
-État : développé et essayé en local. **Pas en service**, aucun prestataire réel n'est branché.
+État : développé et essayé en local, connecteur Resend compris. **Pas en service** : ni migration, ni clé, ni fonction en ligne.
 
 ## Principe
 
@@ -40,17 +40,54 @@ ou dossier), interrupteur général. Un e-mail déjà remis au prestataire ne pe
 | Équipe | | oui | oui | oui | oui | oui |
 | Cabinet | | | | | la sienne | le sien |
 
+## Le mode essai
+
+Actif dès la migration. Aucun écran ni aucune fonction ne le retire : l'ouvrir à de vrais clients demandera une migration.
+
+1. La base n'accepte que les adresses de la liste (20 au plus), vide au départ. L'administration seule la change.
+2. La fonction d'envoi vérifie une seconde liste, dans ses propres réglages (`COURRIER_DESTINATAIRES`).
+3. Le plafond du jour (10 au départ) compte chaque nouvel e-mail. Au-delà, le reste attend le prochain jour ouvré.
+4. Chaque e-mail porte `[ESSAI]` dans son objet et une phrase en tête.
+
+Une adresse absente de la liste ne reçoit rien : l'équipe en est prévenue sur le dossier.
+
+## Resend
+
+`resend.ts` appelle directement l'API, sans dépendance. Chaque envoi porte son identifiant comme clé d'idempotence.
+
+| Réponse | Suite |
+| --- | --- |
+| Acceptée | Envoyé, les délais commencent |
+| Pas de réponse, 5xx, 409 | En doute : nouvel essai avec la même clé pendant 23 heures, puis une personne décide |
+| 429, trop vite | Nouvel essai plus tard |
+| 429, quota épuisé | Toute la file attend le prochain jour ouvré |
+| 401, 403 | Clé ou domaine en cause : nouveaux essais, puis alerte. L'adresse n'est pas accusée |
+| Autre 4xx | Refusé, alerte |
+
+Un webhook reçoit les événements de tout le compte Resend. Seuls ceux qui portent notre étiquette `communication` sont
+traités ; les autres sont ignorés sans être enregistrés. Le suivi des ouvertures et des clics doit rester désactivé : il
+ferait passer le lien confidentiel par une redirection.
+
 ## Changer de prestataire
 
 Écrire un adaptateur conforme à `prestataire.ts` (envoyer, lire un événement, durée pendant laquelle un doublon est reconnu) et
 le choisir dans `index.ts`. Rien d'autre ne change. `simulateur.ts` refuse de fonctionner ailleurs que sur cette machine.
 
+## Réglages de la fonction
+
+Dans les secrets des fonctions Supabase, jamais dans le dépôt : `COURRIER_PRESTATAIRE` (`resend` ou `simulateur`, aucun choix par
+défaut), `RESEND_LEGALGO`, `COURRIER_SECRET_EVENEMENTS`, `COURRIER_SECRET` (le même que `legalgo_courrier` dans le coffre),
+`COURRIER_SITE`, `COURRIER_EXPEDITEUR`, `COURRIER_DESTINATAIRES` (adresses, ou `tous` au lancement), `COURRIER_REPONSES` (facultatif).
+
 ## Mise en service
 
 Chaque étape demande l'accord du responsable.
 
-1. Choisir le prestataire, le domaine et l'adresse publique du site. Écrire l'adaptateur et l'essayer.
-2. Appliquer `0022_communications.sql`, puis publier le site. Retour possible : `supabase/retour/avant_0022.sql`.
-3. Publier la fonction `courrier` sans vérification de session (elle vérifie ses propres signatures) avec ses variables.
-4. Créer dans le coffre `legalgo_courrier` et `legalgo_courrier_url`.
-5. Supervision, Journal technique : « Mettre en service ». Les demandes antérieures ne déclenchent aucun e-mail.
+1. Sauvegarder la base et les fichiers.
+2. Appliquer `0022_communications.sql`. Le site d'avant continue de fonctionner. Retour possible : `supabase/retour/avant_0022.sql`.
+3. Remettre `developpement` à `true` dans `vercel.json`, puis pousser : un seul déploiement.
+4. Vérifier le domaine d'envoi dans Resend, créer une clé réservée à Légalgo, limitée à l'envoi et à ce domaine.
+5. Publier la fonction `courrier` sans vérification de session (elle vérifie ses propres signatures), avec ses réglages.
+6. Créer dans le coffre `legalgo_courrier` et `legalgo_courrier_url`.
+7. Supervision, Journal technique : inscrire les adresses d'essai, puis « Mettre en service ». Les demandes antérieures ne
+   déclenchent aucun e-mail.

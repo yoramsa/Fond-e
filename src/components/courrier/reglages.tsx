@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useAction } from "@/components/dossier/use-action";
 import { ETATS_ENVOIS, type ReglagesCourrier } from "@/lib/courriers";
-import { reglerCourrierAction, reglerRelancesAction } from "./actions";
+import { reglerCourrierAction, reglerEssaiAction, reglerRelancesAction } from "./actions";
 import styles from "./courrier.module.css";
 
 /** L'interrupteur général et les délais. `administration` : elle seule met en service. */
@@ -12,7 +12,11 @@ export function ReglagesEnvois({ reglages, administration = false }: { reglages:
   const [ouvert, setOuvert] = useState(false);
   const [client, setClient] = useState(reglages.relances_client.join(", "));
   const [cabinet, setCabinet] = useState(reglages.relances_cabinet.join(", "));
-  const { mode } = reglages;
+  const [liste, setListe] = useState(false);
+  const [adresses, setAdresses] = useState(reglages.adresses_essai.join("\n"));
+  const [plafond, setPlafond] = useState(String(reglages.plafond_jour));
+  const { mode, essai, plafond_jour } = reglages;
+  const permises = reglages.adresses_essai.length;
   const { titre, texte } = ETATS_ENVOIS[mode];
   const bouton = (vers: ReglagesCourrier["mode"], label: string, style: string) => (
     <button type="button" className={style} disabled={pending} aria-busy={pending} onClick={() => void run(() => reglerCourrierAction(vers))}>
@@ -31,6 +35,45 @@ export function ReglagesEnvois({ reglages, administration = false }: { reglages:
           Relances du client après {jours(reglages.relances_client)} jours, du cabinet après {jours(reglages.relances_cabinet)} jours. Les jours ouvrés, de 9 h à 18 h.
         </p>
       )}
+      {essai ? (
+        <p className="doux">
+          <b>Mode essai.</b> {permises === 0 ? "Aucune adresse autorisée : rien ne peut partir." : `Seule${permises > 1 ? "s" : ""} ${permises} adresse${permises > 1 ? "s" : ""} de test ${permises > 1 ? "peuvent" : "peut"} recevoir un e-mail, ${plafond_jour} par jour au plus.`}
+        </p>
+      ) : null}
+      {liste ? (
+        <form
+          className={styles.formulaire}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(() => reglerEssaiAction(adresses, plafond)).then((ok) => {
+              if (ok) ensuite(() => setListe(false));
+            });
+          }}
+        >
+          <label>
+            Adresses autorisées pendant les essais (une par ligne)
+            <textarea className="champ" rows={3} spellCheck={false} value={adresses} onChange={(event) => setAdresses(event.target.value)} />
+          </label>
+          <label>
+            E-mails par jour, au plus
+            <input className="champ" inputMode="numeric" value={plafond} onChange={(event) => setPlafond(event.target.value)} />
+          </label>
+          <div className={styles.gestes}>
+            <button type="submit" className="btn btn1 btnp" disabled={pending} aria-busy={pending}>
+              Enregistrer
+            </button>
+            <button type="button" className="lien" onClick={() => setListe(false)}>
+              Annuler
+            </button>
+          </div>
+        </form>
+      ) : administration && essai ? (
+        <div className={styles.gestes}>
+          <button type="button" className="lien" onClick={() => setListe(true)}>
+            Changer les adresses d&apos;essai
+          </button>
+        </div>
+      ) : null}
       {ouvert ? (
         <form
           className={styles.formulaire}

@@ -21,6 +21,7 @@ drop function
   interne.collaborateur,
   interne.creneau,
   interne.declarer_incertaine,
+  interne.demain,
   interne.demande_annulee,
   interne.demande_creee,
   interne.elements_restants,
@@ -52,6 +53,7 @@ drop function
   public.noter_reponse_email,
   public.regler_alerte,
   public.regler_courrier,
+  public.regler_essai,
   public.regler_relances,
   public.renvoyer_demandes,
   public.suspendre_relances cascade;

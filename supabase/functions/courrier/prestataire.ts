@@ -25,14 +25,26 @@ export type Issue =
   | { issue: "inconnue" };
 
 /** Des codes, jamais le texte du prestataire : il pourrait contenir une adresse. */
-export type Motif = "adresse_invalide" | "refus_prestataire" | "prestataire_indisponible" | "trop_d_envois";
+export type Motif =
+  | "adresse_invalide"
+  | "refus_prestataire"
+  | "prestataire_indisponible"
+  | "trop_d_envois"
+  /** Plus rien ne passera avant la remise à zéro du quota : toute la file attend. */
+  | "quota_epuise"
+  /** Clé refusée ou domaine non vérifié : le réglage est en cause, pas l'adresse. */
+  | "acces_refuse"
+  /** Absente de la liste des essais. */
+  | "hors_essai";
 
 export type Evenement = {
   /** Identifiant donné par le prestataire : le même événement reçu deux fois ne compte qu'une fois. */
   evenement_id: string;
   communication_id: string | null;
   reference: string | null;
-  type: "remise" | "refusee" | "retardee" | "plainte" | "reponse" | "reponse_automatique";
+  /** `acceptee` : il confirme avoir pris l'e-mail. Lève le doute après une coupure. */
+  type: "acceptee" | "remise" | "refusee" | "retardee" | "plainte" | "reponse" | "reponse_automatique";
+  /** `adresse_refusee` : l'adresse n'existe pas. Tout autre motif laisse l'adresse hors de cause. */
   motif: string | null;
   survenu_le: string;
 };

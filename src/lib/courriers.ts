@@ -20,9 +20,11 @@ export type Courrier = {
   /** Équipe seulement. */
   adresse: string | null;
   motif: string | null;
+  /** Parti en mode essai, vers une adresse de test. */
+  essai: boolean;
 };
 export type Collaborateur = { user_id: string; nom: string; choisi: boolean };
-export type ReglagesCourrier = { mode: "manuel" | "actif" | "suspendu"; relances_client: number[]; relances_cabinet: number[] };
+export type ReglagesCourrier = { mode: "manuel" | "actif" | "suspendu"; relances_client: number[]; relances_cabinet: number[]; essai: boolean; adresses_essai: string[]; plafond_jour: number };
 
 export const ETATS_ENVOIS = {
   manuel: { titre: "Pas en service", texte: "Aucun e-mail ne part de Légalgo. L'équipe copie ses messages et les envoie elle-même." },
@@ -45,7 +47,7 @@ export async function lireCollaborateurs(supabase: SupabaseClient, dossierId: st
 export async function lireReglagesCourrier(supabase: SupabaseClient): Promise<ReglagesCourrier> {
   const { data, error } = await supabase
     .from("reglages_courrier")
-    .select("mode, relances_client, relances_cabinet")
+    .select("mode, relances_client, relances_cabinet, essai, adresses_essai, plafond_jour")
     .single<ReglagesCourrier>();
   if (error) throw new Error(`Lecture des réglages impossible : ${error.message}`);
   return data;
@@ -54,9 +56,14 @@ export async function lireReglagesCourrier(supabase: SupabaseClient): Promise<Re
 const jour = (iso: string) => `le ${formatDate(iso)}`;
 const jourHeure = (iso: string) => `${jour(iso)} à ${formatHeure(iso)}`;
 
+const ATTENTES: Record<string, string> = {
+  plafond_atteint: " Le nombre d'e-mails du jour est atteint : il partira le prochain jour ouvré.",
+  quota_epuise: " Le service d'envoi a atteint son quota : il partira le prochain jour ouvré.",
+};
+
 /** Le dernier e-mail, en une phrase. « Remis » n'est dit que si le serveur du destinataire l'a accepté. */
-export function direEnvoi({ etat, rang, envoyee_le, remise_le }: Courrier): string {
-  const quoi = rang ? `Relance n° ${rang}` : "E-mail";
+export function direEnvoi({ etat, rang, envoyee_le, remise_le, essai, motif }: Courrier): string {
+  const quoi = `${rang ? `Relance n° ${rang}` : "E-mail"}${essai ? " d'essai" : ""}`;
   const e = rang ? "e" : "";
   switch (etat) {
     case "remise":
@@ -65,7 +72,7 @@ export function direEnvoi({ etat, rang, envoyee_le, remise_le }: Courrier): stri
       return `${quoi} envoyé${e} ${jourHeure(envoyee_le!)}.`;
     case "preparee":
     case "en_cours":
-      return `${quoi} préparé${e}, pas encore envoyé${e}.`;
+      return `${quoi} préparé${e}, pas encore envoyé${e}.${(motif && ATTENTES[motif]) ?? ""}`;
     case "echec":
       return `${quoi} non remis${e}.`;
     case "incertaine":
@@ -78,6 +85,7 @@ export function direEnvoi({ etat, rang, envoyee_le, remise_le }: Courrier): stri
 const ARRETS: Record<string, string> = {
   autorisation_retiree: "Relances arrêtées : le cabinet a retiré son autorisation.",
   lien_ferme: "Relances arrêtées : le lien ne fonctionne plus.",
+  hors_essai: "Relances arrêtées : cette adresse ne fait pas partie des essais.",
   retour_au_manuel: "Relances arrêtées : les e-mails automatiques ne sont plus en service.",
 };
 

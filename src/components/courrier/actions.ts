@@ -63,3 +63,7 @@ export async function reglerRelancesAction(client: string, cabinet: string): Pro
   if (!("erreur" in resultat)) return reussirAJour();
   return { success: false, error: resultat.erreur === "Délais invalides." ? "Écrivez de 1 à 5 délais croissants, entre 1 et 60 jours." : resultat.erreur };
 }
+
+export async function reglerEssaiAction(adresses: string, plafond: string): Promise<DocumentActionResult> {
+  return faire("regler_essai", { p_adresses: String(adresses).split(/[\s,;]+/).filter(Boolean), p_plafond: Number.parseInt(String(plafond), 10) });
+}

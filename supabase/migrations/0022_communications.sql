@@ -10,6 +10,12 @@ create table public.reglages_courrier (
   mode text not null default 'manuel' check (mode in ('manuel', 'actif', 'suspendu')),
   relances_client smallint[] not null default '{3,7,14}',
   relances_cabinet smallint[] not null default '{5}',
+  -- Mode essai, vrai au départ : rien ne part vers une adresse absente de cette liste. Aucune fonction ne le retire :
+  -- ouvrir les envois à de vrais clients demandera une migration.
+  essai boolean not null default true,
+  adresses_essai text[] not null default '{}' check (cardinality(adresses_essai) <= 20),
+  -- Nouveaux e-mails par jour (UTC, comme les quotas des prestataires), essai ou non.
+  plafond_jour integer not null default 10 check (plafond_jour between 0 and 10000),
   -- Version de la clé qui sert aux nouveaux liens.
   cle_lien smallint not null default 1,
   modifie_le timestamptz not null default now()
@@ -17,7 +23,7 @@ create table public.reglages_courrier (
 insert into public.reglages_courrier default values;
 alter table public.reglages_courrier enable row level security;
 revoke all on public.reglages_courrier from anon, authenticated;
-grant select (mode, relances_client, relances_cabinet, modifie_le) on public.reglages_courrier to authenticated;
+grant select (mode, relances_client, relances_cabinet, essai, adresses_essai, plafond_jour, modifie_le) on public.reglages_courrier to authenticated;
 create policy reglages_courrier_select on public.reglages_courrier for select to authenticated
   using ((select public.est_equipe()) or (select public.is_platform_admin()));
 
@@ -200,8 +206,11 @@ create table public.communications (
   remise_le timestamptz,
   echec_le timestamptz,
   prestataire text check (prestataire ~ '^[a-z]{2,30}$'),
-  reference text check (char_length(reference) <= 200)
+  reference text check (char_length(reference) <= 200),
+  -- Partie en mode essai : écrit au moment de l'envoi, jamais changé ensuite.
+  essai boolean not null default false
 );
+create index communications_premier_essai_idx on public.communications (premier_essai_le) where premier_essai_le is not null;
 create index communications_a_envoyer_idx on public.communications (pas_avant) where etat = 'preparee';
 create index communications_en_cours_idx on public.communications (pris_le) where etat = 'en_cours';
 create index communications_problemes_idx on public.communications (preparee_le desc) where etat in ('echec', 'incertaine');
@@ -263,7 +272,7 @@ create table public.alertes_courrier (
   demande_id uuid references public.demandes (id) on delete cascade,
   destinataire text not null check (destinataire in ('client', 'cabinet')),
   genre text not null check (genre in ('adresse_refusee', 'indesirable', 'envoi_impossible', 'envoi_incertain',
-    'relances_epuisees', 'reponse_email', 'destinataire_absent')),
+    'relances_epuisees', 'reponse_email', 'destinataire_absent', 'hors_essai')),
   creee_le timestamptz not null default now(),
   reglee_le timestamptz
 );
@@ -559,7 +568,7 @@ begin
     where etat = 'en_cours' and pris_le < v_maintenant - interval '3 minutes' for update skip locked
   loop
     if v_maintenant < r.limite then
-      update public.communications set etat = 'preparee', pas_avant = v_maintenant where id = r.id;
+      update public.communications set etat = 'preparee', douteux = true, pas_avant = v_maintenant where id = r.id;
     else
       perform interne.declarer_incertaine(r.id);
     end if;
@@ -656,7 +665,14 @@ begin
 end;
 $$;
 
-alter table public.communications add column memoire_minutes integer not null default 0;
+-- douteux : un essai est resté sans réponse. Retenter n'est sûr que tant que le prestataire reconnaît l'envoi.
+alter table public.communications add column memoire_minutes integer not null default 0, add column douteux boolean not null default false;
+-- Le premier créneau ouvré après la remise à zéro des quotas, à minuit UTC.
+create function interne.demain(p timestamptz)
+returns timestamptz language sql stable set search_path = '' as $$
+  select interne.creneau(date_trunc('day', p, 'UTC') + interval '1 day 5 minutes');
+$$;
+
 create function interne.reprenable_jusqu_au(c public.communications)
 returns timestamptz language sql immutable set search_path = '' as $$
   -- Cinq minutes de marge avant que le prestataire n'oublie cet envoi.
@@ -768,10 +784,13 @@ declare
   v_prenom text;
   v_dossiers jsonb;
   v_personne record;
+  g public.reglages_courrier;
 begin
+  -- Une prise à la fois : deux appels simultanés ne peuvent pas dépasser ensemble le plafond du jour.
+  perform pg_advisory_xact_lock(hashtextextended('courrier:prise', 0));
   loop
     -- Partagé : une suspension générale attend la fin de cette prise, puis plus rien ne part.
-    perform 1 from public.reglages_courrier where mode = 'actif' for share;
+    select * into g from public.reglages_courrier where mode = 'actif' for share;
     if not found then
       return null;
     end if;
@@ -787,6 +806,11 @@ begin
     if not found then
       -- Prise par un autre appel : il s'en charge.
       v := jsonb_set(v, '{vus}', coalesce(v -> 'vus', '[]') || to_jsonb(v_id::text));
+      continue;
+    end if;
+    if c.douteux and v_maintenant >= interne.reprenable_jusqu_au(c) then
+      -- Resté en attente trop longtemps (suspension, panne) : le prestataire ne reconnaîtrait plus le doublon.
+      perform interne.declarer_incertaine(c.id);
       continue;
     end if;
     if c.genre = 'relance' and not interne.heure_ouvree(v_maintenant) then
@@ -835,11 +859,28 @@ begin
       v_prenom := split_part(trim(coalesce(v_personne.nom, '')), ' ', 1);
     end if;
 
-    update public.communications set etat = 'en_cours', adresse = v_adresse, pris_le = v_maintenant, essais = essais + 1,
+    if g.essai and not lower(v_adresse) = any (g.adresses_essai) then
+      if c.douteux then
+        perform interne.declarer_incertaine(c.id);
+        continue;
+      end if;
+      update public.communications set etat = 'annulee', motif = 'hors_essai' where id = c.id;
+      perform interne.alerter_communication(c.id, 'hors_essai');
+      continue;
+    end if;
+    -- Un envoi déjà tenté est déjà compté. Au-delà du plafond, le reste attend le lendemain.
+    if c.premier_essai_le is null and g.plafond_jour <= (
+      select count(*) from public.communications where premier_essai_le >= date_trunc('day', v_maintenant, 'UTC')
+        and premier_essai_le < date_trunc('day', v_maintenant, 'UTC') + interval '1 day') then
+      update public.communications set pas_avant = interne.demain(v_maintenant), motif = 'plafond_atteint' where id = c.id;
+      continue;
+    end if;
+
+    update public.communications set etat = 'en_cours', essai = g.essai, motif = null, adresse = v_adresse, pris_le = v_maintenant, essais = essais + 1,
       premier_essai_le = coalesce(premier_essai_le, v_maintenant), prestataire = v ->> 'prestataire',
       memoire_minutes = least(greatest(coalesce((v ->> 'memoire_minutes')::integer, 0), 0), 1440)
     where id = c.id returning * into c;
-    return jsonb_build_object('id', c.id, 'essai', c.essais, 'genre', c.genre, 'destinataire', c.destinataire, 'adresse', v_adresse,
+    return jsonb_build_object('id', c.id, 'essai', c.essais, 'test', g.essai, 'genre', c.genre, 'destinataire', c.destinataire, 'adresse', v_adresse,
       'prenom', v_prenom, 'cabinet', (select name from public.cabinets where id = c.cabinet_id), 'dossiers', v_dossiers,
       'reprise', (select max(reprise) from public.communication_demandes where communication_id = c.id),
       'jeton', case when v_lien is not null then interne.jeton_du_lien(v_lien) end);
@@ -873,18 +914,24 @@ begin
     end if;
   elsif c.etat <> 'en_cours' or c.essais <> (v ->> 'essai')::smallint then
     return c.etat;
-  elsif v_issue = 'refusee' or (v_issue = 'reportee' and c.essais >= 6) then
+  elsif v_issue = 'reportee' and v ->> 'motif' = 'quota_epuise' and not c.douteux then
+    -- Inutile d'insister aujourd'hui : cet envoi et toute la file attendent demain. Il n'est pas parti, il ne compte pas.
+    update public.communications set etat = 'preparee', essais = c.essais - 1, motif = 'quota_epuise', premier_essai_le = null where id = c.id;
+    update public.communications set pas_avant = interne.demain(v_maintenant)
+    where etat = 'preparee' and not douteux and pas_avant < interne.demain(v_maintenant);
+  elsif v_issue = 'refusee' or (v_issue = 'reportee' and c.essais >= 6 and not c.douteux) then
     update public.communications set etat = 'echec', echec_le = v_maintenant, motif = coalesce(v ->> 'motif', 'refus_prestataire') where id = c.id;
     perform interne.noter_courrier(c.id, 'courriel_echec', 'metier');
-    perform interne.alerter_communication(c.id, case v ->> 'motif' when 'adresse_invalide' then 'adresse_refusee' else 'envoi_impossible' end);
+    perform interne.alerter_communication(c.id, case v ->> 'motif' when 'adresse_invalide' then 'adresse_refusee' when 'hors_essai' then 'hors_essai' else 'envoi_impossible' end);
   else
     v_reprise := v_maintenant + (array[5, 10, 60, 240, 720])[least(c.essais, 5)] * interval '1 minute';
-    if v_issue = 'inconnue' and v_reprise > interne.reprenable_jusqu_au(c) then
+    if (v_issue = 'inconnue' or c.douteux) and (v_reprise > interne.reprenable_jusqu_au(c) or c.essais >= 6) then
       perform interne.declarer_incertaine(c.id);
     else
       -- Refus franc et passager : le prochain essai est un premier essai aux yeux du prestataire.
       update public.communications set etat = 'preparee', pas_avant = v_reprise, motif = coalesce(v ->> 'motif', 'interrompu'),
-        premier_essai_le = case when v_issue = 'reportee' and c.essais = 1 then null else premier_essai_le end
+        douteux = c.douteux or v_issue = 'inconnue',
+        premier_essai_le = case when v_issue = 'inconnue' or c.douteux then premier_essai_le end
       where id = c.id;
     end if;
   end if;
@@ -936,7 +983,7 @@ declare
   v_id uuid;
   c public.communications;
 begin
-  if v_type is null or v_type not in ('remise', 'refusee', 'retardee', 'plainte', 'reponse', 'reponse_automatique') then
+  if v_type is null or v_type not in ('acceptee', 'remise', 'refusee', 'retardee', 'plainte', 'reponse', 'reponse_automatique') then
     return 'ignore';
   end if;
   select id into v_id from public.communications
@@ -972,7 +1019,7 @@ begin
       select 1 from public.communication_demandes a join public.communication_demandes b on b.demande_id = a.demande_id and b.communication_id <> a.communication_id
       join public.communications n on n.id = b.communication_id and n.preparee_le > c.preparee_le and n.genre = 'demande' and n.etat <> 'annulee'
       where a.communication_id = c.id) then
-      perform interne.alerter_communication(c.id, 'adresse_refusee');
+      perform interne.alerter_communication(c.id, case when coalesce(v ->> 'motif', 'adresse_refusee') = 'adresse_refusee' then 'adresse_refusee' else 'envoi_impossible' end);
     end if;
   elsif v_type = 'plainte' then
     perform interne.alerter_communication(c.id, 'indesirable');
@@ -1061,6 +1108,29 @@ begin
   perform interne.programmer(demande_id) from public.relances where etat = 'active' and prochaine_le is not null;
   perform interne.journaliser(null, null, 'utilisateur', 'systeme', 'relances_reglees', 'Délais des relances modifiés.',
     jsonb_build_object('client', p_client, 'cabinet', p_cabinet));
+end;
+$$;
+
+-- À qui les essais peuvent écrire, et combien par jour. L'administration seule. Le journal ne garde que des nombres.
+create function public.regler_essai(p_adresses text[], p_plafond integer)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_adresses text[] := array(select distinct lower(trim(a)) from unnest(p_adresses) a where trim(a) <> '' order by 1);
+begin
+  if not public.is_platform_admin() then
+    raise exception 'Réservé à l''administration.' using errcode = '42501';
+  end if;
+  if cardinality(v_adresses) > 20 or p_plafond is null or p_plafond not between 0 and 100
+    or exists (select 1 from unnest(v_adresses) a where char_length(a) > 254 or a !~ '^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$') then
+    raise exception 'Écrivez 20 adresses valables au plus, et un plafond entre 0 et 100.' using errcode = '22023';
+  end if;
+  update public.reglages_courrier set adresses_essai = v_adresses, plafond_jour = p_plafond, modifie_le = now() where id;
+  perform interne.journaliser(null, null, 'utilisateur', 'systeme', 'essai_regle', 'Adresses et plafond des essais modifiés.',
+    jsonb_build_object('adresses', cardinality(v_adresses), 'plafond', p_plafond));
 end;
 $$;
 
@@ -1265,7 +1335,7 @@ $$;
 create function public.courriers_du_dossier(p_dossier_id uuid)
 returns table (
   demande_id uuid, destinataire text, etat text, rang smallint, preparee_le timestamptz, envoyee_le timestamptz, remise_le timestamptz, echec_le timestamptz,
-  repondue_le timestamptz, relances text, motif_relances text, relances_faites smallint, prochaine_le timestamptz, adresse text, motif text)
+  repondue_le timestamptz, relances text, motif_relances text, relances_faites smallint, prochaine_le timestamptz, adresse text, motif text, essai boolean)
 language sql
 stable
 security definer
@@ -1275,7 +1345,7 @@ as $$
     case when public.est_equipe() then r.motif end, r.rang,
     -- Après la dernière relance, l'échéance est une alerte interne : le cabinet ne la prend pas pour une relance.
     case when r.rang < cardinality(case r.destinataire when 'client' then g.relances_client else g.relances_cabinet end) then r.prochaine_le end,
-    case when public.est_equipe() then c.adresse end, case when public.est_equipe() then c.motif end
+    case when public.est_equipe() then c.adresse end, case when public.est_equipe() then c.motif end, coalesce(c.essai, false)
   from public.relances r
   cross join public.reglages_courrier g
   left join lateral (
@@ -1392,14 +1462,14 @@ $$;
 -- 19. Droits.
 revoke execute on function
   public.courrier_prendre(text, text), public.courrier_conclure(text, text), public.courrier_evenement(text, text),
-  public.regler_courrier(text), public.regler_relances(smallint[], smallint[]), public.suspendre_relances(uuid, uuid, boolean),
+  public.regler_courrier(text), public.regler_relances(smallint[], smallint[]), public.regler_essai(text[], integer), public.suspendre_relances(uuid, uuid, boolean),
   public.noter_reponse_email(uuid), public.regler_alerte(uuid), public.renvoyer_demandes(uuid, text, boolean),
   public.corriger_email_client(uuid, text), public.collaborateurs(uuid), public.designer_collaborateur(uuid, uuid),
   public.courriers_du_dossier(uuid)
   from public, anon, authenticated;
 grant execute on function public.courrier_prendre(text, text), public.courrier_conclure(text, text), public.courrier_evenement(text, text) to anon;
 grant execute on function
-  public.regler_courrier(text), public.regler_relances(smallint[], smallint[]), public.suspendre_relances(uuid, uuid, boolean),
+  public.regler_courrier(text), public.regler_relances(smallint[], smallint[]), public.regler_essai(text[], integer), public.suspendre_relances(uuid, uuid, boolean),
   public.noter_reponse_email(uuid), public.regler_alerte(uuid), public.renvoyer_demandes(uuid, text, boolean),
   public.corriger_email_client(uuid, text), public.collaborateurs(uuid), public.designer_collaborateur(uuid, uuid),
   public.courriers_du_dossier(uuid)

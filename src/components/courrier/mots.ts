@@ -36,4 +36,9 @@ export const MOTS_ALERTE: Record<Alerte["genre"], { titre: (qui: string) => stri
     texte: "Le collaborateur du dossier n'a plus accès. Désignez-en un autre plus bas.",
     geste: null,
   },
+  hors_essai: {
+    titre: (qui) => `L'e-mail pour ${qui} n'est pas parti`,
+    texte: "Le mode essai est actif et cette adresse ne fait pas partie de la liste. Faites-la ajouter par l'administration, ou écrivez vous-même.",
+    geste: "Envoyer maintenant",
+  },
 };

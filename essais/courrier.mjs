@@ -4,11 +4,13 @@ import { execFileSync } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { simulateur } from "../supabase/functions/courrier/simulateur.ts";
+import { resend } from "../supabase/functions/courrier/resend.ts";
 import { traiter } from "../supabase/functions/courrier/traitement.ts";
 import { CONTENEUR, exigerLocale, sql } from "./base.mjs";
 
 const SECRET = "cle-locale-du-courrier";
 const SECRET_EVENEMENTS = "cle-locale-des-evenements";
+const SECRET_RESEND = `whsec_${Buffer.from("cle-locale-de-resend-pour-essais").toString("base64")}`;
 
 const corps = async (demande) => {
   let texte = "";
@@ -21,29 +23,38 @@ const ecouter = (repondre) =>
     serveur.listen(0, "0.0.0.0", () => resolve({ serveur, port: serveur.address().port }));
   });
 
-/** Remet la base des essais comme avant : mode manuel, horloge réelle, aucune tâche programmée. */
+/** Remet la base des essais comme avant : mode manuel, file vide, horloge réelle, aucune tâche programmée. */
 export function reposerCourrier() {
   sql(`create or replace function interne.horloge() returns timestamptz language sql stable set search_path = '' as $$ select now(); $$;
     drop table if exists interne.temps_essais;
     select cron.unschedule(jobid) from cron.job where jobname like 'courrier-%';
     delete from vault.secrets where name in ('legalgo_courrier', 'legalgo_courrier_url');
-    update public.reglages_courrier set mode = 'manuel', relances_client = default, relances_cabinet = default;
+    update public.reglages_courrier set mode = 'manuel', essai = default, adresses_essai = default, plafond_jour = default, relances_client = default, relances_cabinet = default;
+    truncate public.communications, public.communication_demandes, public.relances, public.alertes_courrier, interne.evenements_courrier;
     truncate net._http_response, net.http_request_queue;`);
 }
 
-export async function ouvrirCourrier({ url, cle, site }) {
+/** `prestataire: "resend"` : le vrai connecteur, face à un faux Resend sur cette machine. */
+export async function ouvrirCourrier({ url, cle, site, prestataire = "simulateur", essai = false }) {
   exigerLocale(url);
   reposerCourrier();
+  // Hors des essais du mode essai lui-même, toutes les adresses inventées sont permises.
+  if (!essai) sql("update public.reglages_courrier set essai = false, plafond_jour = 10000");
+  const vraiConnecteur = prestataire === "resend";
   const messages = [];
   /** Comment le faux prestataire traite une adresse. Par défaut : il accepte. */
   const comportements = new Map();
   const appels = [];
   const faux = await ecouter(async (demande, reponse) => {
-    const courriel = JSON.parse(await corps(demande));
+    const recu = JSON.parse(await corps(demande));
+    const courriel = vraiConnecteur ? { ...recu, id: demande.headers["idempotency-key"], destinataire: recu.to[0], sujet: recu.subject, texte: recu.text } : recu;
     const cleEnvoi = demande.headers["idempotency-key"];
     const connu = messages.find(({ id }) => id === cleEnvoi);
     const conduite = comportements.get(courriel.destinataire);
     appels.push({ id: cleEnvoi, destinataire: courriel.destinataire });
+    if (vraiConnecteur && conduite?.statut) {
+      return reponse.writeHead(conduite.statut, { "Content-Type": "application/json" }).end(JSON.stringify({ statusCode: conduite.statut, name: conduite.nom, message: conduite.message ?? "" }));
+    }
     if (conduite === "invalide") return reponse.writeHead(400).end();
     if (conduite === "panne") return reponse.writeHead(503).end();
     if (!connu) messages.push({ ...courriel, reference: `sim-${randomUUID()}` });
@@ -51,12 +62,16 @@ export async function ouvrirCourrier({ url, cle, site }) {
     if (conduite === "coupure") return demande.socket.destroy();
     if (conduite === "lent") await new Promise((resolve) => setTimeout(resolve, 1500));
     reponse.writeHead(200, { "Content-Type": "application/json" });
-    reponse.end(JSON.stringify({ reference: messages.find(({ id }) => id === cleEnvoi).reference }));
+    const { reference } = messages.find(({ id }) => id === cleEnvoi);
+    reponse.end(JSON.stringify(vraiConnecteur ? { id: reference } : { reference }));
   });
 
   const reglages = {
     base: url, clePublique: cle, secret: SECRET, site, adresseExpediteur: "courrier@legalgo-test.local", repondreA: null,
-    prestataire: simulateur(`http://127.0.0.1:${faux.port}`, SECRET_EVENEMENTS),
+    prestataire: vraiConnecteur
+      ? resend({ cle: "cle-inventee", secretEvenements: SECRET_RESEND, adresse: `http://127.0.0.1:${faux.port}` })
+      : simulateur(`http://127.0.0.1:${faux.port}`, SECRET_EVENEMENTS),
+    autorisees: null,
   };
   const travaux = new Set();
   let reveils = 0;
@@ -109,6 +124,14 @@ export async function ouvrirCourrier({ url, cle, site }) {
         method: "POST",
         headers: { "x-simulateur-heure": heure, "x-simulateur-signature": createHmac("sha256", secret).update(`${heure}.${texte}`).digest("hex") },
         body: texte,
+      });
+    },
+    /** Un appel de Resend, signé comme les siens. */
+    evenementResend: (evenement, { id = `msg_${randomUUID()}`, heure = String(Math.floor(Date.now() / 1000)), secret = SECRET_RESEND } = {}) => {
+      const texte = JSON.stringify(evenement);
+      const signature = createHmac("sha256", Buffer.from(secret.slice(6), "base64")).update(`${id}.${heure}.${texte}`).digest("base64");
+      return fetch(`http://127.0.0.1:${fonction.port}/courrier/evenements/resend`, {
+        method: "POST", headers: { "svix-id": id, "svix-timestamp": heure, "svix-signature": `v1,${signature}` }, body: texte,
       });
     },
     async fermer() {

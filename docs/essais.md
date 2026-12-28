@@ -45,6 +45,7 @@ début du passage suivant, au cas où la machine se serait arrêtée brutalement
 | `repertoire` | Clients, sociétés, doublons, notes, échéances, documents, historique, et ce qu'un autre ne voit pas |
 | `roles` | Ce que chaque rôle ne peut pas faire |
 | `communications` | File d'envoi, relances, doublons, pannes, événements en désordre, autorisation retirée, avec un faux prestataire |
+| `resend` | Le vrai connecteur Resend face à un faux Resend : mode essai, plafond, quotas, doutes, signatures, autre projet |
 | `courrier-ecran` | Les e-mails dans les écrans, le lien confidentiel, l'interrupteur général |
 | `mot-de-passe` | Lien de réinitialisation : une seule fois, limité dans le temps, pour un seul compte |
 

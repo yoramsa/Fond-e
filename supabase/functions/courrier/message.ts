@@ -5,6 +5,8 @@
 export type Envoi = {
   id: string;
   essai: number;
+  /** Mode essai : le message le dit, dans l'objet et en tête. */
+  test: boolean;
   genre: "demande" | "relance";
   destinataire: "client" | "cabinet";
   adresse: string;
@@ -40,11 +42,13 @@ export function composer(envoi: Envoi, site: string) {
   const total = envoi.dossiers.reduce((n, { elements }) => n + elements.length, 0);
   const seul = dossiers.length === 1 ? dossiers[0]! : null;
 
-  const sujet = client
+  const objet = client
     ? `${relance ? "Rappel : il manque encore" : "Il manque"} ${nombre(total)} pour votre formalité ${seul!.ref}`
     : seul
       ? `${relance ? "Rappel, " : ""}${seul.nom}, ${seul.ref} : ${nombre(total)} à nous donner`
       : `Rappel : ${dossiers.length} formalités attendent votre réponse`;
+  const sujet = envoi.test ? `[ESSAI] ${objet}` : objet;
+  const marque = "Message d'essai de Légalgo. Aucune formalité réelle n'est concernée.";
   const intro = client
     ? relance
       ? `Il nous manque encore ${nombre(total)} pour avancer sur votre formalité.`
@@ -63,7 +67,7 @@ export function composer(envoi: Envoi, site: string) {
   const bonjour = `Bonjour${envoi.prenom ? ` ${sansSaut(envoi.prenom)}` : ""},`;
 
   const texte = [
-    bonjour, "", intro, "",
+    ...(envoi.test ? [marque, ""] : []), bonjour, "", intro, "",
     ...dossiers.flatMap(({ nom, ref, elements, lien }) => [
       ...(seul ? [] : [`${nom} (${ref})`]),
       ...elements.map((element) => `- ${element}`), "", `${bouton} : ${lien}`, "",
@@ -76,7 +80,7 @@ export function composer(envoi: Envoi, site: string) {
 <body style="margin:0;background:#ffffff"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 20px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td>
 ${paragraphe("Légalgo", "font-size:20px;font-weight:bold;margin-bottom:28px")}
-${paragraphe(html(bonjour))}${paragraphe(html(intro))}
+${envoi.test ? paragraphe(marque, "font-size:14px;color:#5f3e00;background:#fbe6b8;padding:10px 14px;border-radius:8px") : ""}${paragraphe(html(bonjour))}${paragraphe(html(intro))}
 ${dossiers
   .map(
     ({ nom, ref, elements, lien }) => `${seul ? "" : paragraphe(`<b>${html(nom)}</b>, ${html(ref)}`, "margin-top:28px")}

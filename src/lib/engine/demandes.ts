@@ -33,7 +33,7 @@ export type LienClient = { expire_le: string; revoque_le: string | null; premier
 export type Alerte = {
   id: string;
   destinataire: Destinataire;
-  genre: "adresse_refusee" | "indesirable" | "envoi_impossible" | "envoi_incertain" | "relances_epuisees" | "reponse_email" | "destinataire_absent";
+  genre: "adresse_refusee" | "indesirable" | "envoi_impossible" | "envoi_incertain" | "relances_epuisees" | "reponse_email" | "destinataire_absent" | "hors_essai";
   reglee_le: string | null;
 };
 
@@ -339,6 +339,7 @@ const JOINDRE: Record<Alerte["genre"], (qui: string) => string> = {
   relances_epuisees: (qui) => `Le ${qui} n'a pas répondu aux relances`,
   reponse_email: (qui) => `Réponse du ${qui} par e-mail à lire`,
   destinataire_absent: () => "Destinataire à désigner au cabinet",
+  hors_essai: (qui) => `E-mail au ${qui} retenu par le mode essai`,
 };
 
 /** Une seule prochaine action par dossier, la plus urgente. */
