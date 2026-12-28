@@ -22,8 +22,16 @@ export function Personnes({ societeId, personnes }: { societeId: string; personn
     setQualite("");
   };
   return (
-    <section data-bloc="clients">
-      <h2>Clients liés</h2>
+    <section>
+      <div className={styles.titre}>
+        <h2>Clients</h2>
+        {ouvert ? null : (
+          <button type="button" className="lien" aria-label="Lier un client" onClick={() => setOuvert(true)}>
+            <Icone nom="plus" />
+            Lier
+          </button>
+        )}
+      </div>
       <ul className={styles.liens}>
         {personnes.map(({ qualite: titre, fiche }) => (
           <li key={fiche.id}>
@@ -75,12 +83,7 @@ export function Personnes({ societeId, personnes }: { societeId: string; personn
             Annuler
           </button>
         </div>
-      ) : (
-        <button type="button" className="lien" onClick={() => setOuvert(true)}>
-          <Icone nom="plus" />
-          Lier un client
-        </button>
-      )}
+      ) : null}
       {error ? (
         <p role="alert" className="erreur">
           {error}

@@ -1,39 +1,37 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { AccesDocuments } from "@/components/cabinet/acces";
 import { Doublon } from "@/components/cabinet/doublon";
 import { Echeances } from "@/components/cabinet/echeances";
 import styles from "@/components/cabinet/fiche.module.css";
-import { Historique } from "@/components/cabinet/historique";
-import { FormalitesFiche, LignesDocuments } from "@/components/cabinet/lignes";
+import { Identite, type Trait } from "@/components/cabinet/identite";
+import { FormalitesFiche } from "@/components/cabinet/lignes";
 import { Notes } from "@/components/cabinet/notes";
 import { Personnes } from "@/components/cabinet/personnes";
 import { SupprimerFiche } from "@/components/cabinet/supprimer";
-import { adresse } from "@/components/espace/pagination";
 import { RetourListe } from "@/components/espace/zones";
 import Link from "@/components/ui/lien";
-import { Onglets } from "@/components/ui/onglets";
-import { Etiquette } from "@/components/ui/signature";
-import type { Trait } from "@/lib/engine/classement";
+import type { Trait as TraitEtabli } from "@/lib/engine/classement";
 import { isUuid } from "@/lib/engine/documents";
 import { formatSiren } from "@/lib/format";
-import { clientsDeSociete, doublonsSociete, identiteEtablie, lireDocuments, lireEcheances, lireNotes, lireSociete } from "@/lib/repertoire";
+import { clientsDeSociete, doublonsSociete, identiteEtablie, lireEcheances, lireNotes, lireSociete } from "@/lib/repertoire";
 import { cabinetAJour, lireFile } from "@/lib/suivi";
 
 export const metadata: Metadata = { title: "Société" };
-const DOCUMENTS = 5;
+const FORMALITES = 20;
 const PREMIER_EXERCICE = "Fin du premier exercice";
 
+/** Quelle société, où en sont ses formalités, qui la porte, ses échéances et notes. Le détail est dans chaque formalité. */
 export default async function SocietePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const personne = await cabinetAJour();
   const cible = { genre: "societe", id } as const;
-  const [fiche, etablie, clients, formalites, documents, notes, echeances, doublons] = await Promise.all([
+  const [fiche, etablie, clients, formalites, notes, echeances, doublons] = await Promise.all([
     lireSociete(personne, id),
     identiteEtablie(personne, id),
     clientsDeSociete(personne, id),
-    lireFile(personne, { cabinet: personne.cabinetId, societe: id, page: 1 }, "cabinet"),
-    lireDocuments(personne, { societe: id }, 1, DOCUMENTS),
+    lireFile(personne, { cabinet: personne.cabinetId, societe: id, page: 1, taille: FORMALITES }, "cabinet"),
     lireNotes(personne.supabase, cible),
     lireEcheances(personne, id),
     doublonsSociete(personne, id),
@@ -42,21 +40,19 @@ export default async function SocietePage({ params }: { params: Promise<{ id: st
   const doublon = doublons[0];
 
   // Ce que le cabinet a noté lui-même fait foi : une adresse change après la création. Une différence avec le dossier est dite.
-  const trait = (label: string, dossier: Trait | undefined, saisie: string | null): [string, Trait] | null => {
-    if (!saisie) return dossier ? [label, dossier] : null;
+  const trait = (label: string, dossier: TraitEtabli | undefined, saisie: string | null, ecrire = (valeur: string) => valeur): Trait[] => {
+    if (!saisie) return dossier ? [{ label, valeur: ecrire(dossier.valeur), source: dossier.source }] : [];
     const pareil = (texte: string) => texte.toLowerCase().replace(/[\s.,€]/g, "");
-    const autre = dossier && pareil(dossier.valeur) !== pareil(saisie) ? `. ${dossier.source} : ${dossier.valeur}` : "";
-    return [label, { valeur: saisie, source: dossier && !autre ? dossier.source : `Noté par votre cabinet${autre}` }];
+    const autre = dossier && pareil(dossier.valeur) !== pareil(saisie);
+    return [{ label, valeur: ecrire(saisie), source: dossier && !autre ? dossier.source : "Noté par votre cabinet", ...(autre ? { ecart: `${dossier.source} : ${ecrire(dossier.valeur)}` } : {}) }];
   };
-  const siren = trait("SIREN", etablie.siren, fiche.siren);
-  const identite = [
-    trait("Forme", etablie.forme, fiche.forme),
-    siren && ([siren[0], { ...siren[1], valeur: formatSiren(siren[1].valeur) }] as [string, Trait]),
-    trait("Siège", etablie.siege, fiche.siege),
-    trait("Capital", etablie.capital, fiche.capital),
-    trait("Président", etablie.president, null),
-    trait("Fin du premier exercice", etablie.cloture, null),
-  ].filter((ligne) => ligne !== null);
+  const essentiel = [
+    ...trait("Forme", etablie.forme, fiche.forme),
+    ...trait("SIREN", etablie.siren, fiche.siren, formatSiren),
+    ...trait("Siège", etablie.siege, fiche.siege),
+    ...trait("Président", etablie.president, null),
+  ];
+  const complement = [...trait("Capital", etablie.capital, fiche.capital), ...trait(PREMIER_EXERCICE, etablie.cloture, null)];
   const [jour, mois, annee] = etablie.cloture?.valeur.split("/") ?? [];
   const cloture = annee ? `${annee}-${mois}-${jour}` : null;
   const proposee = cloture && /^\d{4}-\d{2}-\d{2}$/.test(cloture) && !echeances.some(({ le }) => le === cloture) ? { libelle: PREMIER_EXERCICE, le: cloture, source: etablie.cloture!.source } : null;
@@ -67,7 +63,6 @@ export default async function SocietePage({ params }: { params: Promise<{ id: st
       <RetourListe page="/cabinet/societes" label="Sociétés" />
       <div className={styles.tete}>
         <div>
-          <Etiquette>Société</Etiquette>
           <h1>{fiche.denomination}</h1>
           {nomRetenu ? (
             <p>
@@ -76,6 +71,11 @@ export default async function SocietePage({ params }: { params: Promise<{ id: st
           ) : null}
         </div>
       </div>
+      <Identite essentiel={essentiel} complement={complement}>
+        <Link href={`/cabinet/societes/${id}/modifier`} className="lien">
+          {essentiel.length > 0 ? "Modifier" : "Compléter la fiche"}
+        </Link>
+      </Identite>
       {doublon ? (
         <Doublon
           genre="societe"
@@ -84,62 +84,20 @@ export default async function SocietePage({ params }: { params: Promise<{ id: st
           raison="Même nom."
         />
       ) : null}
-      <Onglets
-        onglets={[
-          { bloc: "informations", label: "Informations" },
-          { bloc: "clients", label: "Clients", nombre: clients.length },
-          { bloc: "formalites", label: "Formalités", nombre: formalites.total },
-          ...(documents.total > 0 ? [{ bloc: "documents", label: "Documents", nombre: documents.total } as const] : []),
-          ...(formalites.total > 0 ? [{ bloc: "historique", label: "Historique" } as const] : []),
-        ]}
-      >
       <div className={styles.corps}>
         <div>
-          <section data-bloc="formalites">
+          <section>
             <h2>Formalités</h2>
-            {formalites.total === 0 ? <p className="doux">Aucune formalité pour cette société.</p> : <FormalitesFiche lignes={formalites.lignes} />}
-          </section>
-          {documents.total > 0 ? (
-            <section data-bloc="documents">
-              <h2>Documents</h2>
-              <LignesDocuments lignes={documents.lignes} interne />
-              {documents.total > DOCUMENTS ? (
-                <Link href={adresse("/cabinet/documents", { societe: id })} className="lien">
-                  Voir les {documents.total} documents
-                </Link>
-              ) : null}
-            </section>
-          ) : null}
-          {formalites.total > 0 ? <Historique cible={cible} nommer={formalites.total > 1} /> : null}
-        </div>
-        <aside>
-          <section data-bloc="informations">
-            <div className={styles.titre}>
-              <h2>Identité</h2>
-              <Link href={`/cabinet/societes/${id}/modifier`} className="lien">
-                Modifier
-              </Link>
-            </div>
-            {identite.length === 0 ? <p className="doux">Rien de connu pour l&apos;instant.</p> : null}
-            <dl className={styles.identite}>
-              {identite.map(([label, { valeur, source }]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>
-                    {valeur}
-                    <small>{source}</small>
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <FormalitesFiche {...formalites} recherche={fiche.denomination} />
           </section>
           <Personnes societeId={id} personnes={clients} />
+        </div>
+        <aside>
           <Echeances societeId={id} echeances={echeances} proposee={proposee} aujourdhui={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })} />
           <Notes cible={cible} notes={notes} />
-          {formalites.total === 0 ? <SupprimerFiche genre="societe" id={id} /> : null}
+          {formalites.total > 0 ? <AccesDocuments societe={id} /> : <SupprimerFiche genre="societe" id={id} />}
         </aside>
       </div>
-      </Onglets>
     </>
   );
 }

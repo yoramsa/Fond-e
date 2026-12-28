@@ -18,6 +18,16 @@ const ACTES: ReadonlySet<PieceCode> = new Set([
 ]);
 const OFFICIELS: ReadonlySet<PieceCode> = new Set(["attestation_depot_fonds", "attestation_annonce_legale", "extrait_kbis"]);
 
+/** Dans la bibliothèque, tous dossiers mêlés, la nature se lit sur le seul type reconnu. */
+export const NATURES = {
+  officiels: { label: "Documents officiels", icone: "seal-check" },
+  actes: { label: "Actes", icone: "pen-nib" },
+  pieces: { label: "Pièces fournies", icone: "file-text" },
+  autres: { label: "Type à préciser", icone: "file" },
+} as const satisfies Record<string, { label: string; icone: NomIcone }>;
+export type Nature = keyof typeof NATURES;
+export const natureDe = (type: PieceCode | null): Nature => (!type ? "autres" : OFFICIELS.has(type) ? "officiels" : ACTES.has(type) ? "actes" : "pieces");
+
 /** La rubrique vient du type reconnu et de la signature constatée ; sans type, le document est seulement « transmis ». */
 export function rubriqueDe(document: DocumentEvalue, formalityType: string, { attentes }: Pick<EvaluationDossier, "attentes">): Rubrique {
   const piece = document.ecarte ? undefined : document.pieces[0];

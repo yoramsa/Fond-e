@@ -1,60 +1,65 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { AccesDocuments } from "@/components/cabinet/acces";
+import { Courte } from "@/components/cabinet/courte";
 import { Doublon } from "@/components/cabinet/doublon";
 import styles from "@/components/cabinet/fiche.module.css";
-import { Historique } from "@/components/cabinet/historique";
-import { FormalitesFiche, LignesDocuments } from "@/components/cabinet/lignes";
+import { Identite, type Trait } from "@/components/cabinet/identite";
+import { FormalitesFiche } from "@/components/cabinet/lignes";
 import { Notes } from "@/components/cabinet/notes";
 import { SupprimerFiche } from "@/components/cabinet/supprimer";
 import { adresse } from "@/components/espace/pagination";
 import { RetourListe } from "@/components/espace/zones";
 import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
-import { Onglets } from "@/components/ui/onglets";
-import { Etiquette } from "@/components/ui/signature";
 import { isUuid } from "@/lib/engine/documents";
 import { formatSiren } from "@/lib/format";
-import { doublonsClient, lireClient, lireDocuments, lireNotes, societesDuClient } from "@/lib/repertoire";
+import { doublonsClient, lireClient, lireNotes, societesDuClient } from "@/lib/repertoire";
 import { cabinetAJour, lireFile } from "@/lib/suivi";
 
 export const metadata: Metadata = { title: "Client" };
-const DOCUMENTS = 5;
+const FORMALITES = 20;
 
+/** Qui est ce client, où en sont ses formalités, quelles sociétés, quelles notes. Le détail est dans chaque formalité. */
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const personne = await cabinetAJour();
   const cible = { genre: "client", id } as const;
-  const [fiche, societes, formalites, documents, notes, doublons] = await Promise.all([
+  const [fiche, societes, formalites, notes, doublons] = await Promise.all([
     lireClient(personne, id),
     societesDuClient(personne, id),
-    lireFile(personne, { cabinet: personne.cabinetId, client: id, page: 1 }, "cabinet"),
-    lireDocuments(personne, { client: id }, 1, DOCUMENTS),
+    lireFile(personne, { cabinet: personne.cabinetId, client: id, page: 1, taille: FORMALITES }, "cabinet"),
     lireNotes(personne.supabase, cible),
     doublonsClient(personne, id),
   ]);
   if (!fiche) notFound();
   const doublon = doublons[0];
-  const coordonnees = [
-    { label: "Personne à contacter", valeur: fiche.interlocuteur },
-    { label: "E-mail", valeur: fiche.email, lien: `mailto:${fiche.email}` },
-    { label: "Téléphone", valeur: fiche.telephone, lien: `tel:${fiche.telephone?.replace(/[^+\d]/g, "")}` },
-    { label: "Adresse", valeur: fiche.adresse },
-  ].filter(({ valeur }) => valeur);
+  const { interlocuteur, email, telephone } = fiche;
+  const essentiel: Trait[] = [
+    ...(interlocuteur ? [{ label: "Contact", valeur: interlocuteur }] : []),
+    ...(email ? [{ label: "E-mail", valeur: email, lien: `mailto:${email}` }] : []),
+    ...(telephone ? [{ label: "Téléphone", valeur: telephone, lien: `tel:${telephone.replace(/[^+\d]/g, "")}` }] : []),
+  ];
 
   return (
     <>
       <RetourListe page="/cabinet/clients" label="Clients" />
       <div className={styles.tete}>
         <div>
-          <Etiquette>{fiche.nature === "morale" ? "Client, personne morale" : "Client du cabinet"}</Etiquette>
           <h1>{fiche.nom}</h1>
+          {fiche.nature === "morale" ? <p>Personne morale</p> : null}
         </div>
         <Link href={adresse("/cabinet/dossiers/nouveau", { client: id })} className="btn btna">
           <Icone nom="plus" />
           Confier une formalité
         </Link>
       </div>
+      <Identite essentiel={essentiel} complement={fiche.adresse ? [{ label: "Adresse", valeur: fiche.adresse }] : []}>
+        <Link href={`/cabinet/clients/${id}/modifier`} className="lien">
+          {essentiel.length > 0 ? "Modifier" : "Compléter la fiche"}
+        </Link>
+      </Identite>
       {doublon ? (
         <Doublon
           genre="client"
@@ -63,75 +68,39 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           raison={doublon.meme_nom && doublon.meme_email ? "Même nom et même e-mail." : doublon.meme_nom ? "Même nom." : "Même adresse e-mail."}
         />
       ) : null}
-      <Onglets
-        onglets={[
-          { bloc: "informations", label: "Informations" },
-          { bloc: "societes", label: "Sociétés", nombre: societes.length },
-          { bloc: "formalites", label: "Formalités", nombre: formalites.total },
-          ...(documents.total > 0 ? [{ bloc: "documents", label: "Documents", nombre: documents.total } as const] : []),
-          ...(formalites.total > 0 ? [{ bloc: "historique", label: "Historique" } as const] : []),
-        ]}
-      >
-        <div className={styles.corps}>
-          <div>
-            <section data-bloc="formalites">
-              <h2>Formalités</h2>
-              {formalites.total === 0 ? <p className="doux">Aucune formalité pour ce client.</p> : <FormalitesFiche lignes={formalites.lignes} />}
-            </section>
-            {documents.total > 0 ? (
-              <section data-bloc="documents">
-                <h2>Documents</h2>
-                <LignesDocuments lignes={documents.lignes} interne />
-                {documents.total > DOCUMENTS ? (
-                  <Link href={adresse("/cabinet/documents", { client: id })} className="lien">
-                    Voir les {documents.total} documents
-                  </Link>
-                ) : null}
-              </section>
-            ) : null}
-            {formalites.total > 0 ? <Historique cible={cible} nommer={formalites.total > 1} /> : null}
-          </div>
-          <aside>
-            <section data-bloc="informations">
-              <div className={styles.titre}>
-                <h2>Coordonnées</h2>
-                <Link href={`/cabinet/clients/${id}/modifier`} className="lien">
-                  Modifier
-                </Link>
-              </div>
-              {coordonnees.length === 0 ? <p className="doux">Aucune coordonnée notée.</p> : null}
-              <dl className={styles.identite}>
-                {coordonnees.map(({ label, valeur, lien }) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{lien ? <a href={lien}>{valeur}</a> : valeur}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-            <section data-bloc="societes">
+      <div className={styles.corps}>
+        <div>
+          <section>
+            <h2>Formalités</h2>
+            <FormalitesFiche {...formalites} nommer recherche={fiche.nom} />
+          </section>
+          <section>
+            <div className={styles.titre}>
               <h2>Sociétés</h2>
-              <ul className={styles.liens}>
-                {societes.map(({ qualite, fiche: societe }) => (
-                  <li key={societe.id}>
-                    <Link href={`/cabinet/societes/${societe.id}`}>
-                      <b>{societe.denomination}</b>
-                      <small>{[qualite, societe.forme, societe.siren ? formatSiren(societe.siren) : null].filter(Boolean).join(", ")}</small>
-                    </Link>
-                    <Icone nom="arrow-right" />
-                  </li>
-                ))}
-              </ul>
-              <Link href={adresse("/cabinet/societes/nouveau", { client: id })} className="lien">
+              <Link href={adresse("/cabinet/societes/nouveau", { client: id })} className="lien" aria-label="Ajouter une société">
                 <Icone nom="plus" />
-                Ajouter une société
+                Ajouter
               </Link>
-            </section>
-            <Notes cible={cible} notes={notes} />
-            {formalites.total === 0 ? <SupprimerFiche genre="client" id={id} /> : null}
-          </aside>
+            </div>
+            <Courte
+              className={styles.liens}
+              lignes={societes.map(({ qualite, fiche: societe }) => (
+                <li key={societe.id}>
+                  <Link href={`/cabinet/societes/${societe.id}`}>
+                    <b>{societe.denomination}</b>
+                    <small>{[qualite, societe.forme, societe.siren ? formatSiren(societe.siren) : null].filter(Boolean).join(", ")}</small>
+                  </Link>
+                  <Icone nom="arrow-right" />
+                </li>
+              ))}
+            />
+          </section>
         </div>
-      </Onglets>
+        <aside>
+          <Notes cible={cible} notes={notes} />
+          {formalites.total > 0 ? <AccesDocuments client={id} /> : <SupprimerFiche genre="client" id={id} />}
+        </aside>
+      </div>
     </>
   );
 }

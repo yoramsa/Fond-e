@@ -22,46 +22,22 @@
 .corps > aside {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 34px;
-}
-.corps section + section {
-  padding-top: 26px;
-  border-top: 1px solid var(--trait);
-}
-.corps aside {
+  gap: 26px;
   align-content: start;
 }
+.corps {
+  margin-top: 28px;
+}
 .corps h2 {
-  margin-bottom: 14px;
-  font-size: 25px;
+  font-size: 22px;
 }
-/* Étroite : ce qui identifie passe avant l'historique. */
-.corps > div,
-.corps > aside {
-  display: contents;
-}
-.corps section[data-bloc="documents"] {
-  order: 1;
-}
-.corps section[data-bloc="historique"] {
-  order: 2;
-}
-.corps section:has(> h2) {
-  padding-top: 26px;
-  border-top: 1px solid var(--trait);
+.corps section > h2 {
+  margin-bottom: 10px;
 }
 @container fiche (min-width: 860px) {
-  [data-vue=""] > .corps {
-    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  .corps {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
     gap: 60px;
-  }
-  [data-vue=""] > .corps > div,
-  [data-vue=""] > .corps > aside {
-    display: grid;
-    align-content: start;
-  }
-  [data-vue=""] > .corps section {
-    order: 0;
   }
 }
 @container fiche (max-width: 859px) {
@@ -69,33 +45,37 @@
     font-size: clamp(31px, 5.4cqi, 40px);
   }
 }
-/* Un bloc seul : pas de filet au-dessus. */
-[data-vue]:not([data-vue=""]) > .corps section {
-  max-width: 860px;
-  padding-top: 0;
-  border: 0;
-}
+/* Un titre et son geste, sur une ligne. */
 .titre {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
+  min-height: 44px;
 }
-.privees > p {
+.titre h2 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: -8px;
+  gap: 9px;
 }
-.privees > p svg {
-  width: 16px;
-  height: 16px;
+.titre h2 svg {
+  width: 18px;
+  height: 18px;
+  color: var(--mousse);
+}
+.identite {
+  margin-top: 14px;
+}
+.identite > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
 }
 .identite div {
   display: grid;
-  grid-template-columns: minmax(110px, 0.6fr) minmax(0, 1fr);
-  gap: 2px 18px;
-  padding: 7px 0;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 2px 14px;
+  padding: 4px 0;
 }
 .identite dt {
   color: var(--doux);
@@ -112,6 +92,41 @@
   display: block;
   color: var(--doux);
   font-size: 14px;
+}
+.identite dd .ecart {
+  color: var(--ambre);
+}
+
+/* Ce qui dépasse d'une liste courte. */
+.reste summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--foret);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--trait-fort);
+  text-underline-offset: 4px;
+  cursor: pointer;
+  list-style: none;
+}
+.reste summary::-webkit-details-marker,
+.reste[open] summary {
+  display: none;
+}
+.acces {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 14px;
+  min-height: 58px;
+  border-block: 1px solid var(--trait);
+  color: var(--foret);
+  font-weight: 600;
+}
+.acces svg {
+  width: 22px;
+  height: 22px;
 }
 .liens li {
   display: flex;
@@ -227,6 +242,9 @@
 .doublon p {
   margin-top: 4px;
 }
+.doublon p a {
+  display: inline;
+}
 .doublon h3 {
   font-size: 17px;
 }
@@ -234,93 +252,6 @@
   display: flex;
   flex: none;
   gap: 10px;
-}
-
-/* Historique : un fil, un point par fait. */
-.jour {
-  padding: 16px 0 4px;
-  color: var(--mousse);
-  font: 680 12.5px/1.4 var(--courant);
-  letter-spacing: 0.085em;
-  text-transform: uppercase;
-}
-.jour:first-child {
-  padding-top: 0;
-}
-.faits > li {
-  position: relative;
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
-  gap: 2px 14px;
-  padding: 11px 0;
-}
-.faits > li:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  left: 16.5px;
-  top: 44px;
-  bottom: -11px;
-  width: 1px;
-  background: var(--sauge-clair);
-}
-.faits > li > span:first-child {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--sauge-f);
-  color: var(--mousse);
-}
-.faits > li > span:first-child svg {
-  width: 18px;
-  height: 18px;
-}
-.faits time {
-  color: var(--doux);
-  font-size: 14.5px;
-}
-.faits b {
-  font-weight: 600;
-}
-.faits small {
-  display: block;
-  color: var(--doux);
-  font-size: 14.5px;
-}
-.faits details {
-  margin-top: 2px;
-  font-size: 15px;
-}
-.faits summary {
-  min-height: 32px;
-  display: inline-flex;
-  align-items: center;
-  color: var(--foret);
-  font-weight: 580;
-  text-decoration: underline;
-  text-decoration-color: var(--trait-fort);
-  text-underline-offset: 4px;
-}
-.faits details li {
-  padding: 3px 0;
-  color: var(--doux);
-}
-.faits details li a {
-  display: block;
-  overflow-wrap: anywhere;
-}
-.fichier {
-  display: inline-block;
-  padding: 4px 0;
-  font-size: 15px;
-}
-.fichier,
-.faits details a {
-  text-decoration: underline;
-  text-decoration-color: var(--trait-fort);
-  text-underline-offset: 3px;
 }
 
 /* Saisie d'une fiche */

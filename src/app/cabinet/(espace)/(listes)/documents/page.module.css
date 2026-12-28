@@ -1,0 +1,32 @@
+.page > section,
+.page > nav,
+.page > div {
+  max-width: 1000px;
+}
+.groupe {
+  margin-bottom: 26px;
+}
+.groupe h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding-bottom: 6px;
+  font-size: 21px;
+}
+.groupe h2 a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--trait-fort);
+  text-underline-offset: 4px;
+}
+.groupe h2 small {
+  color: var(--doux);
+  font: 450 14.5px var(--courant);
+}
+.groupe h3 {
+  padding: 14px 0 6px;
+  color: var(--mousse);
+  font: 680 12.5px/1.4 var(--courant);
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+}

@@ -13,7 +13,7 @@ const pdf = (name, mb) => ({
   mimeType: "application/pdf",
   buffer: Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(Math.round(mb * 1048576), 7)]),
 });
-const rows = (p) => p.locator('[class*="docRow"]');
+const rows = (p) => p.locator('li:has(> button[aria-label^="Détails de"])');
 (async () => {
   const b = await chromium.launch(navigateur);
   for (const [mode, opt, user] of [
@@ -122,7 +122,7 @@ const rows = (p) => p.locator('[class*="docRow"]');
     ok("reprise sans doublon", (await rows(p).filter({ has: p.getByRole("button", { name: "Détails de justificatif.pdf" }) }).count()) === 1, `${n} envois`);
     await p.unroute("**/storage/v1/object/documents/**");
     await p.locator("input[type=file]").setInputFiles(pdf("statuts.pdf", 0.1));
-    await p.waitForFunction(() => document.querySelectorAll('[class*="docRow"]').length === 3);
+    await p.waitForFunction(() => document.querySelectorAll('li:has(> button[aria-label^="Détails de"])').length === 3);
     ok("même nom : les deux fichiers sont gardés", (await p.getByRole("button", { name: "Détails de statuts.pdf" }).count()) === 2);
     const dt = await p.evaluateHandle(() => {
       const d = new DataTransfer();

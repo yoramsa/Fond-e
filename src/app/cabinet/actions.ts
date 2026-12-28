@@ -37,6 +37,21 @@ export async function chercherClientsAction(recherche: string): Promise<ClientTr
   return data ?? [];
 }
 
+export type FicheTrouvee = { id: string; nom: string; detail: string | null };
+/** Les fiches d'un filtre : les dernières actives, puis celles qui répondent à la recherche. */
+export async function chercherFichesAction(genre: Genre, recherche: string): Promise<FicheTrouvee[]> {
+  const { supabase, cabinetId } = await requireCabinetMember();
+  let requete =
+    genre === "client"
+      ? supabase.from("repertoire_clients").select("id, nom, detail:societes")
+      : supabase.from("repertoire_societes").select("id, nom:denomination, detail:clients");
+  requete = requete.eq("cabinet_id", cabinetId);
+  for (const mot of motsDe(String(recherche).slice(0, 100))) requete = requete.ilike("recherche", contient(mot));
+  const { data, error } = await requete.order("activite", { ascending: false }).order("id").limit(8).overrideTypes<FicheTrouvee[], { merge: false }>();
+  if (error) console.error("[répertoire] filtre", error.code);
+  return data ?? [];
+}
+
 /** Clients qui pourraient être la même personne. À confirmer par le cabinet, jamais réunis seuls. */
 export async function doublonsAction(nom: string, email: string): Promise<DoublonClient[]> {
   const { supabase } = await requireCabinetMember();

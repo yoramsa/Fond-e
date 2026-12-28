@@ -1,4 +1,5 @@
 .filtres {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -59,6 +60,11 @@
     no-repeat right 13px center;
   text-overflow: ellipsis;
 }
+/* Un filtre par fiche (choix-fiche) tient la place d'une liste. */
+.filtres > div {
+  flex: 0 1 190px;
+  min-width: 0;
+}
 .filtres .actif {
   color: var(--foret);
   background-color: var(--tendre);
@@ -81,6 +87,20 @@
   .filtres select {
     flex: 1 1 140px;
     max-width: none;
+  }
+  /* Trois filtres tiennent sur une ligne, à parts égales. */
+  .filtres:has(> div) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 8px;
+  }
+  .filtres:has(> div) > .recherche {
+    grid-column: 1 / -1;
+  }
+  .filtres > div ~ select {
+    min-width: 0;
+    padding: 0 28px 0 12px;
+    background-position: right 9px center;
   }
   .date span {
     display: none;

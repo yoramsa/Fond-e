@@ -16,6 +16,7 @@ export function Filtres({
   choix = [],
   date,
   page,
+  children,
 }: {
   valeur: string;
   placeholder: string;
@@ -26,6 +27,8 @@ export function Filtres({
   date?: string;
   /** La liste à filtrer, si une fiche est ouverte à côté d'elle. */
   page?: Route;
+  /** Filtres qui ne sont pas de simples listes. */
+  children?: React.ReactNode;
 }) {
   const router = useRouter();
   const chemin = usePathname();
@@ -73,6 +76,7 @@ export function Filtres({
           <input type="date" name="jour" aria-label="Jour" defaultValue={date} onChange={appliquer} />
         </label>
       )}
+      {children}
       {choix.map(({ nom, label, valeur: actuel, options }) => (
         <select key={nom} name={nom} aria-label={label} defaultValue={actuel} className={actuel ? styles.actif : undefined} onChange={appliquer}>
           <option value="">{label}</option>

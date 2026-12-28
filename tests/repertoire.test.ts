@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { classerDocuments, identiteSociete } from "../src/lib/engine/classement";
-import { raconterHistorique, raconterSuivi, relever } from "../src/lib/historique";
+import { essentiels, raconterHistorique, raconterSuivi, relever } from "../src/lib/historique";
 import { nomLisible, rubriqueDe } from "../src/lib/rangement";
 import { contient, motsDe } from "../src/lib/recherche";
 import type { LigneHistorique } from "../src/lib/repertoire";
@@ -98,6 +98,29 @@ test("le suivi réunit le travail courant d'une journée et garde chaque fait d'
   assert.deepEqual(suivi.map(({ texte }) => texte), ["2 documents reçus et examinés", "Votre client a donné 2 réponses", "La formalité a été confiée à Légalgo"]);
   assert.deepEqual(suivi[0]!.travaux!.flatMap(({ documents }) => documents.map(({ nom }) => nom)), ["b.pdf", "b.pdf", "a.pdf"]);
   assert.equal(suivi[0]!.travaux!.length, 3);
+});
+
+test("les cinq derniers événements qui comptent, sans rien retirer de l'historique complet", () => {
+  const jour = (n: number, plus: Partial<LigneHistorique>) => fait(String(n), { le: `2027-01-${10 + n}T10:00:00Z`, ...plus });
+  const suivi = raconterSuivi([
+    jour(9, { role: "equipe", type: "verification_humaine", document_id: "a", document: "a.pdf" }),
+    jour(8, { role: "equipe", type: "demande_annulee", destinataire: "client", elements: ["Un justificatif"] }),
+    jour(7, { type: "reponses_recues", informations: ["capital"] }),
+    jour(6, { role: "equipe", type: "demande_validee", destinataire: "client", elements: ["Un justificatif", "Le capital"] }),
+    jour(5, { role: "systeme", type: "document_lu", document_id: "a", document: "a.pdf" }),
+    jour(4, { document_id: "a", document: "a.pdf" }),
+    jour(3, { role: "equipe", type: "demande_validee", destinataire: "cabinet", elements: ["Le siège"] }),
+    jour(2, { role: "cabinet", type: "reponses_recues", informations: ["denomination"] }),
+    jour(1, { role: "cabinet", type: "dossier_cree" }),
+  ]);
+  assert.equal(suivi.length, 9);
+  assert.deepEqual(essentiels(suivi).map(({ texte }) => texte), [
+    "Votre client a donné 1 réponse",
+    "Demande préparée pour votre client : 2 éléments",
+    "Un document déposé",
+    "Légalgo vous a demandé 1 élément",
+    "Votre cabinet a donné 1 réponse",
+  ]);
 });
 
 test("l'arrivée du Kbis fait date seulement s'il est accepté", () => {

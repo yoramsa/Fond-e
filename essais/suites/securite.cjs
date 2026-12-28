@@ -197,7 +197,7 @@ const T = [
     await p.waitForURL(/dossiers\/[0-9a-f-]{36}$/);
     await p.goto(p.url() + "/documents");
   };
-  const ouvrirFichier = (nom) => p.locator('[class*="docRow"]').filter({ has: p.getByRole("button", { name: `Détails de ${nom}` }) });
+  const ouvrirFichier = (nom) => p.locator('li:has(> button[aria-label^="Détails de"])').filter({ has: p.getByRole("button", { name: `Détails de ${nom}` }) });
   await preparer(p, { nom: "Reprise lecture", contact: "non", fichiers: piece("A-depot.natif.pdf") });
   await p.getByRole("button", { name: "Confier à Légalgo" }).click();
   await documents();

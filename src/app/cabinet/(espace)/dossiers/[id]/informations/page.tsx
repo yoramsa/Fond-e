@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import fiche from "@/components/cabinet/fiche.module.css";
+import { Identite, type Trait } from "@/components/cabinet/identite";
 import { Notes } from "@/components/cabinet/notes";
-import Link from "@/components/ui/lien";
 import { avec } from "@/lib/auth/guards";
 import { dossierCabinet } from "@/lib/dossiers";
 import { identiteSociete } from "@/lib/engine/classement";
@@ -17,70 +16,36 @@ export const metadata: Metadata = { title: "Informations et notes" };
 const FICHES = "client_id, societe:societes(id, denomination)";
 type Fiches = { client_id: string | null; societe: { id: string; denomination: string } | null };
 
-const TRAITS = [
-  ["denomination", "Nom"],
+const COMPLEMENT = [
   ["forme", "Forme"],
-  ["siren", "SIREN"],
-  ["siege", "Siège"],
   ["capital", "Capital"],
-  ["president", "Président"],
   ["cloture", "Fin du premier exercice"],
 ] as const;
 
+/** La société, le client et les notes. Ce que chaque document établit se lit à la demande. */
 export default async function InformationsPage({ params }: { params: Promise<{ id: string }> }) {
   const id = await lireId(params);
   const cible = { genre: "dossier", id } as const;
   const [[charge], notes] = await avec(dossierCabinet<Fiches>(id, FICHES), lireNotes(await createClient(), cible));
   if (!charge) notFound();
   const { dossier, evaluation } = charge;
-  const identite = identiteSociete(dossier, evaluation);
+  const { societe, client_id, client_full_name, client_email, created_at } = dossier;
+  const { denomination, ...identite } = identiteSociete(dossier, evaluation);
+  const nom = denomination?.valeur ?? societe?.denomination;
+  const essentiel: Trait[] = [
+    ...(nom ? [{ label: "Société", valeur: nom, source: denomination?.source, ...(societe ? { lien: `/cabinet/societes/${societe.id}` } : {}) }] : []),
+    ...(identite.siren ? [{ label: "SIREN", valeur: formatSiren(identite.siren.valeur), source: identite.siren.source }] : []),
+    ...(identite.siege ? [{ label: "Siège", ...identite.siege }] : []),
+    ...(identite.president ? [{ label: "Président", ...identite.president }] : []),
+    { label: "Client", valeur: client_full_name, ...(client_id ? { lien: `/cabinet/clients/${client_id}` } : {}) },
+    { label: "E-mail", valeur: client_email, lien: `mailto:${client_email}` },
+    { label: "Confiée le", valeur: formatDate(created_at) },
+  ];
+  const complement = COMPLEMENT.flatMap(([cle, label]) => (identite[cle] ? [{ label, ...identite[cle] }] : []));
 
   return (
     <Espace dossier={dossier} cle="informations">
-      <section>
-        <h2>La société</h2>
-        <dl className={fiche.identite}>
-          {dossier.societe && !identite.denomination ? (
-            <div>
-              <dt>Nom</dt>
-              <dd>
-                <Link href={`/cabinet/societes/${dossier.societe.id}`}>{dossier.societe.denomination}</Link>
-              </dd>
-            </div>
-          ) : null}
-          {TRAITS.map(([cle, nom]) => {
-            const trait = identite[cle];
-            if (!trait) return null;
-            const valeur = cle === "siren" ? formatSiren(trait.valeur) : trait.valeur;
-            return (
-              <div key={cle}>
-                <dt>{nom}</dt>
-                <dd>
-                  {cle === "denomination" && dossier.societe ? <Link href={`/cabinet/societes/${dossier.societe.id}`}>{valeur}</Link> : valeur}
-                  <small>{trait.source}</small>
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      </section>
-      <section>
-        <h2>Le client</h2>
-        <dl className={fiche.identite}>
-          <div>
-            <dt>Nom</dt>
-            <dd>{dossier.client_id ? <Link href={`/cabinet/clients/${dossier.client_id}`}>{dossier.client_full_name}</Link> : dossier.client_full_name}</dd>
-          </div>
-          <div>
-            <dt>E-mail</dt>
-            <dd>{dossier.client_email}</dd>
-          </div>
-          <div>
-            <dt>Dossier confié le</dt>
-            <dd>{formatDate(dossier.created_at)}</dd>
-          </div>
-        </dl>
-      </section>
+      <Identite essentiel={essentiel} complement={complement} />
       <Notes cible={cible} notes={notes} />
     </Espace>
   );

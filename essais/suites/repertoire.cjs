@@ -164,7 +164,7 @@ async function ecrans() {
   await p.getByRole("link", { name: new RegExp(`helene.${MODE}@`) }).click();
   await p.getByRole("heading", { level: 1, name: nom }).waitFor();
   ok("fiche client : ses deux formalités", (await p.locator('main a[href^="/cabinet/dossiers/"]:has(b)').count()) === 2);
-  ok("fiche client : son document", (await p.locator('main a[href^="/fichiers/"][target]').count()) >= 1);
+  ok("fiche client : ni documents ni historique recopiés", (await p.locator('main a[href^="/fichiers/"]').count()) === 0 && !/Historique/.test(await p.locator("main").innerText()));
   await p.getByRole("heading", { name: "Est-ce la même personne ?" }).waitFor();
   await vue("client");
   await p.getByRole("button", { name: "Oui, réunir" }).click();
@@ -187,9 +187,11 @@ async function ecrans() {
   ok("fiche modifiée", true);
 
   // Société
-  await p.locator("aside").getByRole("link", { name: new RegExp(societe) }).click();
+  await p.locator('main a[href^="/cabinet/societes/"]').filter({ hasText: societe }).click();
   await p.getByRole("heading", { level: 1, name: societe }).waitFor();
-  ok("société : forme et origine de l'information", /SASU\s*Formalité confiée/.test(await p.locator("aside dl").innerText()));
+  ok("société : l'essentiel d'abord", /SASU/.test(await p.locator("main dl").innerText()) && !/Formalité confiée/.test(await p.locator("main dl").innerText()));
+  await p.getByRole("button", { name: "Toutes les informations" }).click();
+  ok("société : forme et origine de l'information", /SASU\s*Formalité confiée/.test(await p.locator("main dl").innerText()));
   await p.getByRole("button", { name: "Ajouter une échéance" }).click();
   await p.fill("input[name=libelle]", "Assemblée annuelle");
   await p.fill("input[name=le]", new Date(Date.now() + 10 * 86400000).toLocaleDateString("sv-SE"));
@@ -216,6 +218,20 @@ async function ecrans() {
   await p.goto(BASE + "/cabinet/documents?q=" + encodeURIComponent(`boreal ${MODE}`));
   ok("documents : retrouvé par le nom de la société", await bientot(async () => (await p.locator("main ul > li").count()) === 1));
   await vue("documents");
+  ok("documents : une ligne ouvre le fichier", (await p.locator('main ul > li a[href^="/fichiers/"][target]').count()) === 1);
+  await p.getByRole("button", { name: /^Détails de/ }).click();
+  ok("documents : le détail se déplie", /Déposé par\s*Votre cabinet/.test(await p.locator("main ul > li dl").innerText()));
+  // Le filtre par client ne lit rien avant son ouverture, et retrouve une fiche sans accent.
+  await p.goto(BASE + "/cabinet/documents");
+  await p.getByRole("button", { name: "Client", exact: true }).click();
+  await p.getByRole("searchbox", { name: "Chercher un client" }).fill(`helene dargent ${MODE}`);
+  await p.locator("form li button").filter({ hasText: nom }).first().click();
+  await p.waitForURL(/client=[0-9a-f-]{36}/);
+  ok("documents : filtre par client", await bientot(async () => (await p.getByRole("button", { name: `Client : ${nom}` }).count()) === 1 && (await p.locator("main ul > li a[target]").count()) >= 1));
+  await p.getByRole("button", { name: `Client : ${nom}` }).click();
+  await p.getByRole("button", { name: "Tous les clients" }).click();
+  await p.waitForURL((u) => !u.search.includes("client="));
+  ok("documents : filtre retiré", true);
   await p.goto(BASE + "/cabinet/documents?type=extrait_kbis");
   await p.getByText("Aucun document trouvé").waitFor();
   ok("documents : filtre par type", true);
@@ -394,7 +410,7 @@ async function revocation() {
   };
   const d = await co("cabinet.delta");
   const dossier = (await ouvrir(d, { client_full_name: "Paul Révoqué", client_email: "revoque@exemple.fr" })).id;
-  const adresses = ["/cabinet", "/cabinet/clients", "/cabinet/documents", `/cabinet/dossiers/${dossier}`, ...["documents", "suivi", "echanges", "informations"].map((e) => `/cabinet/dossiers/${dossier}/${e}`), `/cabinet/historique?genre=dossier&id=${dossier}`, `/fichiers/${crypto.randomUUID()}`];
+  const adresses = ["/cabinet", "/cabinet/clients", "/cabinet/documents", `/cabinet/dossiers/${dossier}`, ...["documents", "suivi", "echanges", "informations"].map((e) => `/cabinet/dossiers/${dossier}/${e}`), `/cabinet/historique?id=${dossier}`, `/fichiers/${crypto.randomUUID()}`];
   const ouvertes = async (ctx) => {
     const vues = [];
     for (const a of adresses) {
@@ -407,8 +423,8 @@ async function revocation() {
   };
   const un = await entrer();
   const autre = (await (await co("cabinet.beta")).from("dossiers").select("id").limit(1)).data?.[0]?.id;
-  ok("historique demandé : le sien, avec ses faits", (await (await un.request.get(`${BASE}/cabinet/historique?genre=dossier&id=${dossier}`)).json()).faits.length > 0);
-  if (autre) ok("historique d'un autre cabinet : vide", (await (await un.request.get(`${BASE}/cabinet/historique?genre=dossier&id=${autre}`)).json()).faits.length === 0);
+  ok("historique demandé : le sien, avec ses faits", (await (await un.request.get(`${BASE}/cabinet/historique?id=${dossier}`)).json()).faits.length > 0);
+  if (autre) ok("historique d'un autre cabinet : vide", (await (await un.request.get(`${BASE}/cabinet/historique?id=${autre}`)).json()).faits.length === 0);
   ok("avant : la session ouvre le dossier", /Révoqué/.test(await (await un.request.get(BASE + adresses[3])).text()));
   // La signature du jeton reste valable une heure : seule la vérification faite par chaque page peut refuser.
   sql(`delete from auth.sessions where user_id = '${d.uid}'`);

@@ -12,7 +12,7 @@ export function SupprimerFiche({ genre, id }: { genre: Genre; id: string }) {
   const router = useRouter();
   const [sur, setSur] = useState(false);
   return (
-    <section data-ensemble>
+    <section>
       {sur ? (
         <div className={styles.saisie}>
           <p>Supprimer cette fiche et ses notes ? Ce choix est définitif.</p>

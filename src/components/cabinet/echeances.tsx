@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ajouterEcheanceAction, cocherEcheanceAction, supprimerEcheanceAction } from "@/app/cabinet/actions";
 import { useAction } from "@/components/dossier/use-action";
 import { Icone } from "@/components/ui/icone";
-import { formatDate } from "@/lib/format";
+import { formatDate, pluriel } from "@/lib/format";
 import type { Echeance } from "@/lib/repertoire";
 import styles from "./fiche.module.css";
 
@@ -22,28 +22,43 @@ export function Echeances({
 }) {
   const { run, ensuite, pending, error } = useAction();
   const [ouvert, setOuvert] = useState(false);
+  const aFaire = echeances.filter(({ faite_le }) => !faite_le);
+  const faites = echeances.filter(({ faite_le }) => faite_le);
+  const ligne = ({ id, libelle, le, faite_le }: Echeance) => (
+    <li key={id} className={faite_le ? styles.faite : undefined}>
+      <label>
+        <input type="checkbox" checked={faite_le !== null} disabled={pending} onChange={(event) => void run(() => cocherEcheanceAction(id, event.target.checked))} />
+        <span>
+          <b>{libelle}</b>
+          <small className={!faite_le && le < aujourdhui ? styles.passee : undefined}>
+            {formatDate(le)}
+            {!faite_le && le < aujourdhui ? ", date dépassée" : ""}
+          </small>
+        </span>
+      </label>
+      <button type="button" className={styles.retirer} disabled={pending} aria-label={`Retirer l'échéance ${libelle}`} onClick={() => void run(() => supprimerEcheanceAction(id))}>
+        <Icone nom="x" />
+      </button>
+    </li>
+  );
   return (
-    <section data-bloc="informations">
-      <h2>Échéances</h2>
-      <ul className={`${styles.liens} ${styles.echeances}`}>
-        {echeances.map(({ id, libelle, le, faite_le }) => (
-          <li key={id} className={faite_le ? styles.faite : undefined}>
-            <label>
-              <input type="checkbox" checked={faite_le !== null} disabled={pending} onChange={(event) => void run(() => cocherEcheanceAction(id, event.target.checked))} />
-              <span>
-                <b>{libelle}</b>
-                <small className={!faite_le && le < aujourdhui ? styles.passee : undefined}>
-                  {formatDate(le)}
-                  {!faite_le && le < aujourdhui ? ", date dépassée" : ""}
-                </small>
-              </span>
-            </label>
-            <button type="button" className={styles.retirer} disabled={pending} aria-label={`Retirer l'échéance ${libelle}`} onClick={() => void run(() => supprimerEcheanceAction(id))}>
-              <Icone nom="x" />
-            </button>
-          </li>
-        ))}
-      </ul>
+    <section>
+      <div className={styles.titre}>
+        <h2>Échéances</h2>
+        {ouvert ? null : (
+          <button type="button" className="lien" aria-label="Ajouter une échéance" onClick={() => setOuvert(true)}>
+            <Icone nom="plus" />
+            Ajouter
+          </button>
+        )}
+      </div>
+      {aFaire.length > 0 ? <ul className={`${styles.liens} ${styles.echeances}`}>{aFaire.map(ligne)}</ul> : null}
+      {faites.length > 0 ? (
+        <details className={styles.reste}>
+          <summary>{pluriel(faites.length, "échéance faite", "échéances faites")}</summary>
+          <ul className={`${styles.liens} ${styles.echeances}`}>{faites.map(ligne)}</ul>
+        </details>
+      ) : null}
       {proposee ? (
         <p className="petit doux">
           {proposee.libelle} : {formatDate(proposee.le)} ({proposee.source.toLowerCase()}).{" "}
@@ -74,12 +89,7 @@ export function Echeances({
             </button>
           </div>
         </form>
-      ) : (
-        <button type="button" className="lien" onClick={() => setOuvert(true)}>
-          <Icone nom="plus" />
-          Ajouter une échéance
-        </button>
-      )}
+      ) : null}
       {error ? (
         <p role="alert" className="erreur">
           {error}

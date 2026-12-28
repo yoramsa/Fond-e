@@ -40,7 +40,11 @@ avoir plusieurs sociétés, une société plusieurs clients.
   version : deux modifications simultanées ne s'écrasent pas.
 - **Documents.** La bibliothèque est une vue des fichiers des dossiers, sans copie. Type et état sont
   calculés par `src/lib/engine/classement.ts` et enregistrés avec le suivi.
-- **Suivi.** `raconterSuivi` réunit le travail courant d'une journée ; chaque fait d'origine se déplie, le journal n'est pas touché.
+  La page groupe par société, ou par nature quand une seule reste ; remplacés et écartés ne sont lus que si on le demande.
+- **Fiches.** Client et société montrent l'identité, l'état des formalités, les liens, les échéances et les notes. Documents et
+  historique n'y sont ni recopiés ni lus : un lien ouvre la bibliothèque filtrée, chaque formalité garde son suivi.
+- **Suivi.** La page rend les cinq derniers événements importants (`essentiels`) ; `/cabinet/historique` ne sert que l'historique
+  complet, au clic. `raconterSuivi` réunit le travail courant d'une journée ; chaque fait d'origine se déplie, le journal n'est pas touché.
 - **Historique.** `historique_cabinet` lit le journal et n'en rend qu'une liste fermée de faits, sans
   erreur technique ni note interne. `src/lib/historique.ts` les écrit en français et réunit les faits
   semblables. Le journal complet reste réservé à la supervision.
@@ -96,7 +100,7 @@ Le temps de calcul Vercel est compté et partagé par tous les projets de l'équ
 - Une page fait le moins d'attentes possible : `avec(droits, lecture)` vérifie la personne et lit en même temps ; la base protège la
   lecture, et rien n'est montré sans l'accord de la vérification. Un dossier s'ouvre en une seule attente, une liste en deux.
 - `cabinetAJour` et `equipeAJour` vérifient la personne et remettent le suivi à jour, une fois par affichage.
-- L'historique est demandé quand il arrive à l'écran (`/cabinet/historique`), pas à l'ouverture d'une fiche.
+- Les choix de client et de société de la bibliothèque ne sont lus qu'à l'ouverture du filtre, huit au plus.
 - Une action qui corrige la page ouverte finit par `reussirAJour()` : la page revient dans la même réponse, sans second appel.
 - Aucune donnée privée n'est gardée en cache, ni entre deux personnes, ni entre deux pages.
 - Ouvrir une page ne lance jamais une lecture de document : `LecturesOubliees` propose de la demander.

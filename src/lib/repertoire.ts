@@ -35,19 +35,21 @@ export type LigneSociete = FicheSociete & Bilan & { clients: string | null; eche
 export type LigneDocument = Pick<DocumentClasse, "type" | "libelle"> & {
   id: string;
   dossier_id: string;
+  client_id: string | null;
+  societe_id: string | null;
   original_filename: string;
+  size_bytes: number | null;
   origine: "cabinet" | "equipe" | "client";
   created_at: string;
   ref: string;
   nom: string;
+  client_full_name: string;
   etat: EtatDocument;
-  rang: number | null;
-  exemplaires: number | null;
 };
 
 const CLIENT = "id, nature, nom, interlocuteur, email, telephone, adresse, created_at, updated_at";
 const SOCIETE = "id, denomination, forme, siren, siege, capital, created_at, updated_at";
-const DOCUMENT = "id, dossier_id, original_filename, origine, created_at, ref, nom, etat, type, libelle, rang, exemplaires";
+const DOCUMENT = "id, dossier_id, client_id, societe_id, original_filename, size_bytes, origine, created_at, ref, nom, client_full_name, etat, type, libelle";
 
 type Page<Ligne> = { lignes: Ligne[]; total: number };
 type Reponse = { data: unknown; count: number | null; error: { code: string; message: string } | null };
@@ -56,7 +58,7 @@ function enPage<Ligne>({ data, count, error }: Reponse): Page<Ligne> {
   if (error && error.code !== "PGRST103") throw new Error(`Lecture du répertoire impossible : ${error.message}`);
   return { lignes: (data ?? []) as Ligne[], total: count ?? 0 };
 }
-const bornes = (page: number, taille = PAR_PAGE): [number, number] => [(page - 1) * taille, page * taille - 1];
+const bornes = (page: number): [number, number] => [(page - 1) * PAR_PAGE, page * PAR_PAGE - 1];
 
 export type TriFiches = "nom" | "activite";
 export async function lireClients({ supabase, cabinetId }: CabinetContext, recherche: string, tri: TriFiches, page: number): Promise<Page<LigneClient>> {
@@ -87,21 +89,19 @@ export async function lireSocietes(
   return enPage(await requete.order("id").range(...bornes(page)));
 }
 
-export type FiltresDocuments = { recherche?: string; type?: string; etat?: EtatDocument; client?: string; societe?: string; dossier?: string };
+export type FiltresDocuments = { recherche?: string; type?: string; client?: string; societe?: string; /** Aussi les documents remplacés ou écartés. */ tous?: boolean };
 export async function lireDocuments(
   { supabase, cabinetId }: CabinetContext,
-  { recherche, type, etat, client, societe, dossier }: FiltresDocuments,
-  page: number,
-  taille = PAR_PAGE
+  { recherche, type, client, societe, tous }: FiltresDocuments,
+  page: number
 ): Promise<Page<LigneDocument>> {
   let requete = supabase.from("bibliotheque").select(DOCUMENT, { count: "exact" }).eq("cabinet_id", cabinetId);
   if (type) requete = requete.eq("type", type);
-  if (etat) requete = requete.eq("etat", etat);
+  if (!tous) requete = requete.not("etat", "in", "(remplace,ecarte)");
   if (client) requete = requete.eq("client_id", client);
   if (societe) requete = requete.eq("societe_id", societe);
-  if (dossier) requete = requete.eq("dossier_id", dossier);
   for (const mot of motsDe(recherche)) requete = requete.ilike("mots", contient(mot));
-  return enPage(await requete.order("created_at", { ascending: false }).order("id").range(...bornes(page, taille)));
+  return enPage(await requete.order("created_at", { ascending: false }).order("id").range(...bornes(page)));
 }
 
 function verifier<T>({ data, error }: { data: T; error: { message: string } | null }): T {
@@ -188,12 +188,14 @@ export type LigneHistorique = {
   informations: string[] | null;
 };
 
-/** `avant` : « date|identifiant » du dernier fait déjà montré. */
-export async function lireHistorique(supabase: SupabaseClient, { genre, id }: Cible, avant: string | undefined, limite: number): Promise<{ faits: LigneHistorique[]; suite: string | null }> {
+/** Faits lus à la fois : assez pour réunir des journées entières. */
+const FAITS = 120;
+/** L'historique d'une formalité. `avant` : « date|identifiant » du dernier fait déjà montré. */
+export async function lireHistorique(supabase: SupabaseClient, dossier: string, avant?: string): Promise<{ faits: LigneHistorique[]; suite: string | null }> {
   const [date, dernier] = (avant ?? "").split("|");
   const curseur = date && !Number.isNaN(Date.parse(date)) && isUuid(dernier ?? "") ? { p_avant: date, p_avant_id: dernier } : {};
-  const faits = verifier(await supabase.rpc("historique_cabinet", { [`p_${genre}_id`]: id, ...curseur, p_limite: limite + 1 })) as LigneHistorique[];
-  const montres = faits.slice(0, limite);
+  const faits = verifier(await supabase.rpc("historique_cabinet", { p_dossier_id: dossier, ...curseur, p_limite: FAITS + 1 })) as LigneHistorique[];
+  const montres = faits.slice(0, FAITS);
   const fin = montres.at(-1);
-  return { faits: montres, suite: faits.length > limite && fin ? `${fin.le}|${fin.id}` : null };
+  return { faits: montres, suite: faits.length > FAITS && fin ? `${fin.le}|${fin.id}` : null };
 }

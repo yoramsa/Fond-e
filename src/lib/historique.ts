@@ -48,8 +48,6 @@ const AUTEURS: Record<LigneHistorique["role"], string> = {
 
 export type Fait = {
   id: string;
-  dossierId: string;
-  nom: string;
   icone: NomIcone;
   /** Premier et dernier instants, quand plusieurs faits semblables se suivent. */
   de: string;
@@ -60,9 +58,15 @@ export type Fait = {
   suite: string | null;
   details: string[];
   documents: { id: string; nom: string }[];
+  /** Un événement qui compte pour le cabinet : le reste n'est montré que dans l'historique complet. */
+  important: boolean;
   /** Le travail courant d'une journée, réuni en une ligne : chaque fait d'origine reste lisible ici. */
   travaux?: Fait[];
 };
+
+/** Les événements montrés d'abord. */
+const RECENTS = 5;
+export const essentiels = (faits: readonly Fait[]): Fait[] => faits.filter(({ important }) => important).slice(0, RECENTS);
 
 /** Une page d'historique, et d'où reprendre pour la suivante. */
 export type SuiteHistorique = { faits: Fait[]; suite: string | null };
@@ -104,7 +108,8 @@ function raconter(faits: readonly LigneHistorique[], formalityType: string): Pic
     case "demande_validee": {
       const nombre = elements?.length ?? 0;
       return {
-        texte: nombre > 0 ? `Légalgo a préparé une demande de ${pluriel(nombre, "élément", "éléments")} pour ${qui}` : `Légalgo a préparé une demande pour ${qui}`,
+        // Une demande au cabinet lui est visible aussitôt ; au client, elle passe par son lien : rien ne dit ici qu'il l'a reçue.
+        texte: destinataire === "cabinet" ? `Légalgo vous a demandé ${nombre > 0 ? pluriel(nombre, "élément", "éléments") : "une réponse"}` : `Demande préparée pour votre client${nombre > 0 ? ` : ${pluriel(nombre, "élément", "éléments")}` : ""}`,
         suite: destinataire === "cabinet" ? "Vous pouvez y répondre depuis la formalité." : "Il peut y répondre avec son lien sécurisé, sans compte.",
         details: elements ?? [],
       };
@@ -150,14 +155,13 @@ export function raconterHistorique(lignes: readonly LigneHistorique[], formality
     const documents = new Map(groupe.flatMap(({ document_id, document }) => (document_id && document ? [[document_id, document] as const] : [])));
     return {
       id: recent.id,
-      dossierId: recent.dossier_id,
-      nom: recent.nom,
       icone: ICONES[recent.type],
       de: groupe.at(-1)!.le,
       a: recent.le,
       auteur: recent.auteur ?? AUTEURS[recent.role],
       ...raconter(groupe, formalityType),
       documents: recent.type === "verification_humaine" ? [] : [...documents].map(([id, nom]) => ({ id, nom })),
+      important: recent.type !== "demande_annulee",
     };
   });
 }
@@ -202,7 +206,7 @@ function sujet(ligne: LigneHistorique, reperes: Reperes): string | null {
 function resumer(lignes: readonly LigneHistorique[], formalityType: string): Fait {
   const travaux = raconterHistorique(lignes, formalityType);
   const [recent] = travaux as [Fait, ...Fait[]];
-  if (travaux.length === 1) return recent;
+  if (travaux.length === 1) return { ...recent, important: lignes[0]!.type === "document_depose" };
   const distincts = (...types: TypeHistorique[]) => new Set(lignes.flatMap(({ type, document_id }) => (types.includes(type) && document_id ? [document_id] : [])));
   const recus = distincts("document_depose");
   const examines = distincts("document_lu", "verification_humaine");
@@ -223,6 +227,7 @@ function resumer(lignes: readonly LigneHistorique[], formalityType: string): Fai
     suite: null,
     details: [],
     documents: [],
+    important: recus.size > 0,
     travaux,
   };
 }

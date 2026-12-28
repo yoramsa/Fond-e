@@ -57,7 +57,7 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
   /** Ce que chaque espace contient. Ce que le panneau dit déjà n'y est pas répété. */
   const apercus: Record<CleEspace, string> = {
     documents: evaluation.documents.length === 0 ? "Aucun document pour l'instant" : pluriel(evaluation.documents.length, "document", "documents"),
-    suivi: "Ce qui a été fait, jour par jour",
+    suivi: "Les derniers événements",
     echanges:
       dossier.contact_autorise === null
         ? "Dites qui s'adresse à votre client"
