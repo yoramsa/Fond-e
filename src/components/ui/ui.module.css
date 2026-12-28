@@ -247,6 +247,42 @@
     color: var(--doux);
   }
 }
+/* La présentation du service nomme toujours ses sept étapes : étroite, elle les empile. */
+@media (max-width: 860px) {
+  .modele ol {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    text-align: left;
+    font-size: 17px;
+  }
+  .modele li {
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: start;
+    align-items: center;
+    gap: 16px;
+    padding-top: 0;
+  }
+  .modele li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--cote) / 2 - 1px);
+    top: var(--cote);
+    height: 18px;
+    width: 2px;
+    background: var(--fait, var(--foret));
+  }
+  .route.modele ol::before,
+  .route.modele ol::after {
+    content: none;
+  }
+  .modele .nomEtape {
+    position: static;
+    width: auto;
+    height: auto;
+    max-width: none;
+    clip-path: none;
+  }
+}
 @media (max-width: 420px) {
   .route {
     --cote: 28px;

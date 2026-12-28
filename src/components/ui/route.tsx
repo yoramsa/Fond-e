@@ -22,7 +22,7 @@ export function MiniRoute({ rang }: { rang: number }) {
  */
 export function Route({ rang, sansNoms, modele }: { rang: number; sansNoms?: boolean; /** Présentation du service, sans dossier. */ modele?: boolean }) {
   return (
-    <div className={`${styles.route} ${sansNoms ? styles.sansNoms : ""}`} data-rang={Math.min(rang, 7)}>
+    <div className={`${styles.route} ${sansNoms ? styles.sansNoms : modele ? styles.modele : ""}`} data-rang={Math.min(rang, 7)}>
       <ol>
         {ETAPES.map((etape, i) => {
           const fait = i + 1 < rang;
@@ -38,9 +38,11 @@ export function Route({ rang, sansNoms, modele }: { rang: number; sansNoms?: boo
           );
         })}
       </ol>
-      <p className={styles.resume} aria-hidden="true">
-        Étape {rang} sur {ETAPES.length} <b>{ETAPES[rang - 1]}</b>
-      </p>
+      {modele ? null : (
+        <p className={styles.resume} aria-hidden="true">
+          Étape {rang} sur {ETAPES.length} <b>{ETAPES[rang - 1]}</b>
+        </p>
+      )}
     </div>
   );
 }
