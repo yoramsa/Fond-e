@@ -80,7 +80,7 @@ export function Fin({
 
       <section className={styles.suite} aria-label="La formalité">
         {suite.terminee ? (
-          <h2>La formalité aussi est terminée</h2>
+          <h2>Les démarches sont faites. Il reste à Légalgo la livraison du dossier.</h2>
         ) : (
           <>
             <h2>La formalité, elle, continue</h2>

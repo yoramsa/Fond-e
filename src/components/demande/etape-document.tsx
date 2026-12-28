@@ -46,7 +46,7 @@ export function EtapeDocument({
   onChoisir,
   onReessayer,
   onContinuer,
-  onPlusTard,
+  onPasser,
 }: {
   titreRef: React.Ref<HTMLHeadingElement>;
   element: ElementAffiche;
@@ -57,7 +57,7 @@ export function EtapeDocument({
   onChoisir: (fichiers: FileList | null) => void;
   onReessayer: (item: UploadItem) => void;
   onContinuer: () => void;
-  onPlusTard: () => void;
+  onPasser: () => void;
 }) {
   const appareil = useRef<HTMLInputElement>(null);
   const fichier = useRef<HTMLInputElement>(null);
@@ -200,9 +200,9 @@ export function EtapeDocument({
         <button type="button" className={styles.declencheur} onClick={() => appareil.current?.click()} aria-label="Prendre la photo">
           <Icone nom="camera" />
         </button>
-        <button type="button" onClick={ajoute ? () => setAjoute(false) : onPlusTard}>
-          <Icone nom={ajoute ? "x" : "clock"} />
-          {ajoute ? "Annuler" : "Plus tard"}
+        <button type="button" aria-label={ajoute ? undefined : "Passer ce document"} onClick={ajoute ? () => setAjoute(false) : onPasser}>
+          <Icone nom={ajoute ? "x" : "arrow-right"} />
+          {ajoute ? "Annuler" : "Passer"}
         </button>
       </div>
       <p className={styles.formats}>Photo, PDF ou Word, 20 Mo au plus.</p>

@@ -290,7 +290,7 @@ export function Parcours({
               onChoisir={(fichiers) => choisir(fichiers, element.id)}
               onReessayer={(item) => void envoyerFichier(item, element.id)}
               onContinuer={() => continuer(element.id)}
-              onPlusTard={() => {
+              onPasser={() => {
                 setPasses((avant) => [...avant, element.id]);
                 continuer(element.id, [...passes, element.id]);
               }}

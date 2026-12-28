@@ -11,6 +11,9 @@ export const ETAPES = [
   "Livraison et facturation",
 ] as const;
 
+/** Ce que le moteur appelle « Terminé » : ses six étapes sont faites, la septième reste à effectuer. */
+export const RESTE_A_LIVRER = "Livraison et facturation à effectuer";
+
 /** Place, de 1 à 7, de l'étape nommée par le moteur. */
 export function rangEtape(formalityType: string, label: string): number {
   if (label === "Terminé") return 7;

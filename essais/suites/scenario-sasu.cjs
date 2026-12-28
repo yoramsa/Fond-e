@@ -67,6 +67,7 @@ let courante;
     await geste();
     await p.waitForFunction((x) => document.querySelector("main h1")?.innerText !== x, avant);
   };
+  let questionVue = false;
   const parcourir = async (p, reponses) => {
     const vues = [];
     for (let i = 0; i < 30; i++) {
@@ -79,7 +80,13 @@ let courante;
       else {
         if (await p.locator("input[type=radio]").count())
           await (typeof v === "number" ? p.getByRole("radio").nth(v) : p.getByRole("radio", { name: v })).check();
-        else await p.locator("#reponse").fill(v);
+        else {
+          await p.locator("#reponse").fill(v);
+          if (!questionVue) {
+            questionVue = true;
+            await vue(p, "client question");
+          }
+        }
         await suivant(p, () => p.getByRole("button", { name: "Continuer" }).click());
       }
     }
@@ -253,7 +260,6 @@ let courante;
   const vues = [];
   let etape = await parcourir(cl, REPONSES);
   vues.push(...etape.vues);
-  await vue(cl, "client question");
   // On avance jusqu'au capital, puis jusqu'au document, quel que soit l'ordre des questions.
   let capital = false, photo = false;
   for (let i = 0; i < 12 && !(capital && photo); i++) {
@@ -899,6 +905,8 @@ let courante;
     const recu = await cab.request.get(BASE + (await cab.getByRole("link", { name: bouton }).getAttribute("href")));
     ok("cabinet : " + bouton, recu.status() === 200 && (recu.headers()["content-disposition"] ?? "").includes(attendu), recu.headers()["content-disposition"]);
   }
+  t = await T(cab);
+  ok("fin : livraison et facturation encore à effectuer", /Étape 7 sur 7|à effectuer/i.test(t) && t.includes("À livrer et facturer") && !/formalité (est )?terminée/i.test(t), t);
   await vue(cab, "cabinet dossier fin");
   ok("acte : fermé au cabinet", !(await (await cab.goto(D + "/actes/procuration")).text()).includes("donne pouvoir") && !/wordprocessing/.test((await cab.request.get(D + "/actes/procuration/fichier")).headers()["content-type"] ?? ""));
   ok("acte : un document sans modèle n'a pas de page", (await eq.goto(D + "/actes/kbis")).status() === 404);

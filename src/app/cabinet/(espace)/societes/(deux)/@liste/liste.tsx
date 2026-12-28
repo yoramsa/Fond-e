@@ -8,7 +8,7 @@ import Link from "@/components/ui/lien";
 import { Badge } from "@/components/ui/signature";
 import { Vide } from "@/components/ui/vide";
 import { requireCabinetMember } from "@/lib/auth/guards";
-import { anciennete, formatDate, formatSiren, pluriel } from "@/lib/format";
+import { anciennete, formatDate, formatSiren } from "@/lib/format";
 import { lireSocietes } from "@/lib/repertoire";
 import { PAR_PAGE, rafraichirSuivi } from "@/lib/suivi";
 
@@ -72,7 +72,7 @@ export async function Liste({ parametres = {} }: { parametres?: Parametres }) {
                     ) : en_cours > 0 ? (
                       <Badge ton="legalgo">{en_cours} en cours</Badge>
                     ) : terminees > 0 ? (
-                      <Badge ton="neutre">{pluriel(terminees, "terminée", "terminées")}</Badge>
+                      <Badge ton="neutre">{terminees} à livrer</Badge>
                     ) : (
                       <span className="doux petit">Aucune</span>
                     )}

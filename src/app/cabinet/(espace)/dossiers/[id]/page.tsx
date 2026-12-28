@@ -134,7 +134,7 @@ export default async function SuiviPage({ params, searchParams }: { params: Prom
         >
           <div role="status">
             {remis ? (
-              <p>{remis.siren ? `Elle est immatriculée sous le numéro ${remis.siren}. ` : ""}Vos documents sont prêts.</p>
+              <p>{remis.siren ? `Elle est immatriculée sous le numéro ${remis.siren}. ` : ""}Vos documents sont prêts. Il reste la livraison et la facturation.</p>
             ) : ton === "vous" ? (
               <>
                 <p>
@@ -165,7 +165,7 @@ export default async function SuiviPage({ params, searchParams }: { params: Prom
       </div>
 
       <section className={styles.parcours} aria-label="Avancement">
-        <Route rang={rang} terminee={etape.terminee} />
+        <Route rang={rang} />
       </section>
 
       <Onglets

@@ -78,7 +78,7 @@ export default async function VueDEnsemble({ params }: { params: Promise<{ id: s
       </section>
 
       <div className={styles.route}>
-        <Route rang={rang} terminee={etape.terminee} />
+        <Route rang={rang} />
       </div>
 
       {remis ? (

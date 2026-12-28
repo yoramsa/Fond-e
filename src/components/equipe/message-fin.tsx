@@ -18,7 +18,7 @@ La société ${societe} est créée${siren ? ` et immatriculée sous le numéro 
 Le Kbis et les statuts signés sont à télécharger dans votre espace Légalgo :
 ${site}${chemin}
 
-Vous n'avez plus rien à faire sur ce dossier.
+Vous n'avez rien à faire pour l'instant. Il nous reste la livraison et la facturation.
 
 ${auteur}
 Légalgo`;

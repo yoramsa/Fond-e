@@ -20,7 +20,7 @@ const ETATS: Record<string, { label: string; compte: (n: CompteCabinet) => numbe
   legalgo: { label: "Légalgo", compte: (n) => n.legalgo, filtre: { aVous: false, attendu: ["equipe", "legalgo", "cabinet"] } },
   client: { label: "Client", compte: (n) => n.client, filtre: { aVous: false, attendu: "client" } },
   attente: { label: "Sans réponse", compte: (n) => n.sans_reponse, filtre: { sansReponse: true }, discret: true },
-  termine: { label: "Terminées", compte: (n) => n.termine, filtre: { aVous: false, attendu: "personne" } },
+  termine: { label: "À livrer et facturer", compte: (n) => n.termine, filtre: { aVous: false, attendu: "personne" } },
 };
 const TRIS: { valeur: Tri; label: string }[] = [
   { valeur: "activite", label: "Dernière activité" },

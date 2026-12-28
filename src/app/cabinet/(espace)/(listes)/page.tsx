@@ -19,7 +19,7 @@ import styles from "./page.module.css";
 /** Assez pour remplir l'écran, même avec des centaines de dossiers. Les listes complètes sont à un clic. */
 const LUES = 6;
 const DECISIONS = 4;
-/** Les sociétés créées depuis peu sont annoncées ici ; ensuite, elles restent dans les formalités terminées. */
+/** Les sociétés créées depuis peu sont annoncées ici ; ensuite, elles restent dans les formalités à livrer. */
 const MONTREES = 3;
 const JOURS_ANNONCE = 30;
 const recent = (iso: string) => Date.now() - Date.parse(iso) < JOURS_ANNONCE * 86_400_000;
@@ -77,7 +77,7 @@ export default async function CabinetPage() {
   const autres: { label: string; nombre: number; href: Route; alerte?: true; toujours?: true }[] = [
     { label: `sans réponse depuis ${pluriel(compte.delai, "jour", "jours")}`, nombre: compte.sans_reponse, href: liste("attente"), alerte: true, toujours: true },
     { label: compte.echeances > 1 ? "échéances sous 30 jours" : "échéance sous 30 jours", nombre: compte.echeances, href: adresse("/cabinet/societes", { tri: "echeance" }), alerte: true },
-    { label: compte.termine > 1 ? "terminées" : "terminée", nombre: compte.termine, href: liste("termine") },
+    { label: "à livrer et facturer", nombre: compte.termine, href: liste("termine") },
   ];
 
   const confier = (

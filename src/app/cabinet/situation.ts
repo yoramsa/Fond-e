@@ -56,9 +56,9 @@ export function situation({
     return {
       ton: "termine",
       icone: "seal-check",
-      label: "Terminé",
-      titre: "La formalité est terminée",
-      detail: "Vous n'avez plus rien à faire.",
+      label: "À livrer et facturer",
+      titre: "Il reste la livraison et la facturation",
+      detail: "Les démarches sont faites. Vous n'avez rien à faire pour l'instant.",
       motif: null,
     };
   }

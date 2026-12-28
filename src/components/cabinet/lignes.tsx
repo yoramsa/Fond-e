@@ -29,7 +29,6 @@ export function LignesFormalites({ lignes, interne }: { lignes: readonly LigneFi
         {lignes.map((ligne) => {
           const { ton, label, motif } = situation(ligne);
           const rang = rangEtape(ligne.formality_type, ligne.etape);
-          const terminee = ton === "termine";
           return (
             <li key={ligne.id}>
               <Link href={`/cabinet/dossiers/${ligne.id}`}>
@@ -44,8 +43,8 @@ export function LignesFormalites({ lignes, interne }: { lignes: readonly LigneFi
                 {interne ? null : (
                   <>
                     <span className={styles.etape}>
-                      <MiniRoute rang={rang} terminee={terminee} />
-                      <small>{terminee ? "Terminée" : `Étape ${rang} sur ${ETAPES.length}`}</small>
+                      <MiniRoute rang={rang} />
+                      <small>Étape {rang} sur {ETAPES.length}</small>
                     </span>
                     <span className={styles.date}>
                       <span className="masque">Dernière activité : </span>
@@ -65,7 +64,7 @@ export function LignesFormalites({ lignes, interne }: { lignes: readonly LigneFi
 
 /** Les formalités d'une fiche, et le parcours de celle qui avance. */
 export function FormalitesFiche({ lignes }: { lignes: readonly LigneFile[] }) {
-  const active = lignes.find((ligne) => situation(ligne).ton !== "termine");
+  const active = lignes.find((ligne) => situation(ligne).ton !== "termine") ?? lignes[0];
   return (
     <>
       <LignesFormalites lignes={lignes} interne />

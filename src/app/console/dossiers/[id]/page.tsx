@@ -10,7 +10,7 @@ import { JournalDossier } from "@/components/supervision/evenements";
 import { Technique } from "@/components/supervision/fiche";
 import styles from "@/components/supervision/supervision.module.css";
 import { Icone } from "@/components/ui/icone";
-import { rangEtape } from "@/components/ui/etapes";
+import { RESTE_A_LIVRER, rangEtape } from "@/components/ui/etapes";
 import { Route } from "@/components/ui/route";
 import { nomDossier } from "@/lib/adresses";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
@@ -56,7 +56,7 @@ export default async function ConsoleDossierPage({ params }: { params: Promise<{
         </Link>
         <h1>{nomDossier(dossier)}</h1>
         <p className="doux">
-          {dossier.client_full_name}, {dossier.ref}. {suivi.libelle}.
+          {dossier.client_full_name}, {dossier.ref}. {suivi.action === "termine" ? RESTE_A_LIVRER : suivi.libelle}.
         </p>
         <br />
         <p className="avis">
@@ -65,7 +65,7 @@ export default async function ConsoleDossierPage({ params }: { params: Promise<{
         </p>
       </div>
       <div className="ordi">
-        <Route rang={rangEtape(dossier.formality_type, etape.label)} terminee={etape.terminee} />
+        <Route rang={rangEtape(dossier.formality_type, etape.label)} />
       </div>
       <section className={fiche.section}>
         <h2>
