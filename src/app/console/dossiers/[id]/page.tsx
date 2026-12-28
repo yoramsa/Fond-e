@@ -71,7 +71,7 @@ export default async function ConsoleDossierPage({ params }: { params: Promise<{
         <h2>
           Journal du dossier <small>{pluriel(journal.data.length, "événement", "événements")}</small>
         </h2>
-        <JournalDossier evenements={journal.data.map(lireEvenement)} />
+        <JournalDossier evenements={journal.data.map((ligne) => lireEvenement(ligne, dossier))} />
       </section>
       {signalements.data.length > 0 ? (
         <section className={fiche.section}>

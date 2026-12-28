@@ -86,6 +86,18 @@ async function filtreJournal(supabase: SupabaseClient, q: string): Promise<strin
   ].join(",");
 }
 
+/**
+ * Les dossiers cités par une page du journal, lus à part. Joints à la requête, la base les chercherait
+ * pour tout le journal avant de n'en garder qu'une page.
+ */
+async function nommer(supabase: SupabaseClient, lignes: readonly LigneJournal[]): Promise<Evenement[]> {
+  const ids = [...new Set(lignes.flatMap(({ dossier_id }) => dossier_id ?? []))];
+  const { data, error } = ids.length > 0 ? await supabase.from("dossiers").select("id, ref, client_full_name, company_name, formality_type").in("id", ids) : { data: [], error: null };
+  if (error) throw new Error(`Lecture des dossiers du journal impossible : ${error.message}`);
+  const dossiers = new Map((data as (DossierCite & { id: string })[]).map((dossier) => [dossier.id, dossier]));
+  return lignes.map((ligne) => lireEvenement(ligne, dossiers.get(ligne.dossier_id ?? "") ?? null));
+}
+
 export async function lireJournal(
   supabase: SupabaseClient,
   { q, jour, auteur, cabinet, type, echecs }: Recherche,
@@ -114,13 +126,13 @@ export async function lireJournal(
     .overrideTypes<LigneJournal[], { merge: false }>();
   if (error && error.code !== "PGRST103") throw new Error(`Lecture du journal impossible : ${error.message}`);
   const lignes = data ?? [];
-  return { evenements: lignes.slice(0, PAR_PAGE).map(lireEvenement), total: count ?? 0, suivant: lignes[PAR_PAGE]?.created_at ?? null };
+  return { evenements: await nommer(supabase, lignes.slice(0, PAR_PAGE)), total: count ?? 0, suivant: lignes[PAR_PAGE]?.created_at ?? null };
 }
 
 export async function lireUnEvenement(supabase: SupabaseClient, id: string): Promise<Evenement | null> {
   if (!isUuid(id)) return null;
   const { data } = await supabase.from("dossier_events").select(COLONNES_JOURNAL).eq("id", id).maybeSingle().overrideTypes<LigneJournal, { merge: false }>();
-  return data ? lireEvenement(data as LigneJournal) : null;
+  return data ? (await nommer(supabase, [data as LigneJournal]))[0]! : null;
 }
 
 type Cite = DossierCite & { id: string; cabinets: { name: string } | null };

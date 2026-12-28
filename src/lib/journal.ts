@@ -3,7 +3,7 @@ import { precisionEvenement } from "@/lib/engine/journal";
 
 /** Colonnes lues par la supervision, et leur mise en forme pour l'affichage. */
 export const COLONNES_JOURNAL =
-  "id, cabinet_id, dossier_id, category, actor_type, actor_role, event_type, message_human, detail, created_at, dossiers(ref, client_full_name, company_name, formality_type)";
+  "id, cabinet_id, dossier_id, category, actor_type, actor_role, event_type, message_human, detail, created_at";
 
 export type DossierCite = { ref: string; client_full_name: string; company_name: string | null; formality_type: string };
 export type LigneJournal = {
@@ -18,7 +18,6 @@ export type LigneJournal = {
   message_human: string;
   detail: Record<string, unknown> | null;
   created_at: string;
-  dossiers: DossierCite | null;
 };
 
 export const AUTEURS = {
@@ -69,13 +68,14 @@ export const OPERATIONS: Record<string, Mots> = {
 
 const AUTRE: Mots = { titre: "Événement", icone: "info", pourquoi: "Opération enregistrée par la base.", suite: "Aucune suite particulière." };
 
-export type Evenement = LigneJournal & Mots & { auteur: string; /** De quoi il s'agit, quand la base n'a retenu qu'un code. */ precision: string | null };
+export type Evenement = LigneJournal & Mots & { dossiers: DossierCite | null; auteur: string; /** De quoi il s'agit, quand la base n'a retenu qu'un code. */ precision: string | null };
 
-export function lireEvenement(ligne: LigneJournal): Evenement {
+export function lireEvenement(ligne: LigneJournal, dossiers: DossierCite | null): Evenement {
   return {
     ...ligne,
     ...(OPERATIONS[ligne.event_type] ?? AUTRE),
     auteur: AUTEURS[ligne.actor_role ?? (ligne.actor_type === "systeme" ? "systeme" : "cabinet")],
-    precision: precisionEvenement(ligne, ligne.dossiers?.formality_type ?? null),
+    dossiers,
+    precision: precisionEvenement(ligne, dossiers?.formality_type ?? null),
   };
 }
