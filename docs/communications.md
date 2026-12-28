@@ -85,7 +85,7 @@ Chaque étape demande l'accord du responsable.
 
 1. Sauvegarder la base et les fichiers.
 2. Appliquer `0022_communications.sql`. Le site d'avant continue de fonctionner. Retour possible : `supabase/retour/avant_0022.sql`.
-3. Remettre `developpement` à `true` dans `vercel.json`, puis pousser : un seul déploiement.
+3. Mettre en production la version de `developpement` depuis Vercel, en un seul déploiement. Les poussées ne publient rien : `developpement` est à `false` dans `vercel.json`.
 4. Vérifier le domaine d'envoi dans Resend, créer une clé réservée à Légalgo, limitée à l'envoi et à ce domaine.
 5. Publier la fonction `courrier` sans vérification de session (elle vérifie ses propres signatures), avec ses réglages.
 6. Créer dans le coffre `legalgo_courrier` et `legalgo_courrier_url`.

@@ -7,8 +7,8 @@
     "deploymentEnabled": {
       "**": false,
       "main": true,
-      "developpement": true
+      "developpement": false
     }
   },
-  "ignoreCommand": "test -n \"$VERCEL_GIT_PREVIOUS_SHA\" && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- src scripts next.config.ts package.json package-lock.json tsconfig.json vercel.json || exit 1"
+  "ignoreCommand": "test \"$VERCEL_ENV\" != production && test -n \"$VERCEL_GIT_PREVIOUS_SHA\" && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- src scripts next.config.ts package.json package-lock.json tsconfig.json vercel.json || exit 1"
 }
