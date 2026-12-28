@@ -14,7 +14,7 @@ export function ContactClient({ dossierId, client, autorise }: { dossierId: stri
       if (ok) ensuite(() => setOuvert(false));
     });
   return (
-    <section data-bloc="informations">
+    <section>
       <h2>Contact avec votre client</h2>
       {ouvert ? (
         <fieldset className={choix.petits} disabled={pending} aria-busy={pending}>

@@ -189,7 +189,7 @@ export type LigneHistorique = {
 };
 
 /** `avant` : « date|identifiant » du dernier fait déjà montré. */
-export async function lireHistorique(supabase: SupabaseClient, { genre, id }: Cible, avant: string | undefined, limite = 40): Promise<{ faits: LigneHistorique[]; suite: string | null }> {
+export async function lireHistorique(supabase: SupabaseClient, { genre, id }: Cible, avant: string | undefined, limite: number): Promise<{ faits: LigneHistorique[]; suite: string | null }> {
   const [date, dernier] = (avant ?? "").split("|");
   const curseur = date && !Number.isNaN(Date.parse(date)) && isUuid(dernier ?? "") ? { p_avant: date, p_avant_id: dernier } : {};
   const faits = verifier(await supabase.rpc("historique_cabinet", { [`p_${genre}_id`]: id, ...curseur, p_limite: limite + 1 })) as LigneHistorique[];

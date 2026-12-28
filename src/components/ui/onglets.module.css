@@ -22,7 +22,16 @@
   display: none;
 }
 @media (max-width: 700px) {
-  .onglets {
-    margin-block: 20px;
+  /* Tous les onglets restent visibles : ils passent à la ligne au lieu de sortir de l'écran. */
+  .onglets.onglets {
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-block: 16px;
+    overflow: visible;
+  }
+  .onglets button {
+    min-height: 40px;
+    padding: 0 13px;
+    font-size: 14.5px;
   }
 }

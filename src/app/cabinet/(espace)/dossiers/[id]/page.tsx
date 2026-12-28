@@ -1,80 +1,50 @@
 import type { Metadata } from "next";
-import Link from "@/components/ui/lien";
 import { notFound } from "next/navigation";
+import { enumerer } from "@/components/demande/titres";
 import { LecturesOubliees } from "@/components/dossier/lectures-oubliees";
 import { SuiviLecture } from "@/components/dossier/suivi-lecture";
-import { enumerer, titreCourt } from "@/components/demande/titres";
 import { Avatar } from "@/components/ui/avatar";
-import { rangEtape } from "@/components/ui/etapes";
+import { ENSUITE, rangEtape } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";
-import { Historique } from "@/components/cabinet/historique";
-import { EtatDuDocument } from "@/components/cabinet/lignes";
-import { Notes } from "@/components/cabinet/notes";
-import fiche from "@/components/cabinet/fiche.module.css";
-import { Onglets } from "@/components/ui/onglets";
+import Link from "@/components/ui/lien";
 import { Route } from "@/components/ui/route";
-import { Badge, Panneau } from "@/components/ui/signature";
-import { DepotMembre } from "@/components/upload/upload-widget";
+import { Panneau } from "@/components/ui/signature";
 import { nomDossier } from "@/lib/adresses";
-import { avec } from "@/lib/auth/guards";
 import { dossierCabinet } from "@/lib/dossiers";
-import { classerDocuments, identiteSociete } from "@/lib/engine/classement";
 import { etapeActuelle, suivreElements } from "@/lib/engine/demandes";
-import { isUuid } from "@/lib/engine/documents";
 import { documentsEnLecture } from "@/lib/engine/evaluation";
-import { SIGNATURE_ATTENDUE } from "@/lib/engine/statuts/preparer";
 import { formaliteLabel } from "@/lib/engine/formalites";
-import { formatDate, formatSiren, insecable, pluriel } from "@/lib/format";
+import { SIGNATURE_ATTENDUE } from "@/lib/engine/statuts/preparer";
+import { formatDate, insecable, pluriel } from "@/lib/format";
 import { livraison } from "@/lib/livraison";
-import { lireNotes } from "@/lib/repertoire";
-import { createClient } from "@/lib/supabase/server";
 import { situation } from "../../../situation";
-import { ContactClient } from "./contact";
+import { adresseEspace, ESPACES, lireId, type CleEspace } from "./espace";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "Suivi de la formalité" };
 
-const PAR = { cabinet: "par vous", equipe: "par Légalgo", client: "par votre client" } as const;
-
-/** Les fiches du répertoire auxquelles le dossier est lié. */
-const FICHES = "client_id, societe:societes(id, denomination)";
-type Fiches = { client_id: string | null; societe: { id: string; denomination: string } | null };
-
-/** Documents montrés dans la vue d'ensemble ; l'onglet les montre tous. */
-const APERCU = 5;
-const TRAITS = [
-  ["denomination", "Nom"],
-  ["forme", "Forme"],
-  ["siren", "SIREN"],
-  ["siege", "Siège"],
-  ["capital", "Capital"],
-  ["president", "Président"],
-  ["cloture", "Fin du premier exercice"],
-] as const;
+/** « A, b, c et 2 autres ». */
+const citer = (elements: Parameters<typeof enumerer>[0], suite = false) =>
+  `${enumerer(elements.slice(0, 3), suite)}${elements.length > 3 ? ` et ${pluriel(elements.length - 3, "autre", "autres")}` : ""}`;
 
 /**
- * Le cabinet suit et n'intervient que si on le lui demande. Les doutes et les
- * contradictions sont traités par l'équipe Légalgo et ne s'affichent pas ici.
+ * L'essentiel, en quelques secondes : où en est la formalité, ai-je quelque chose à faire, que se passe-t-il
+ * ensuite, qui s'en occupe. Tout le reste est dans quatre espaces, chargés quand on les ouvre.
  */
 export default async function SuiviPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const cible = { genre: "dossier", id } as const;
-  // Une seule attente : la personne, son dossier avec ses fiches, et ses notes.
-  const [[charge, { cabinetId, cabinet }], notes] = await avec(dossierCabinet<Fiches>(id, FICHES), lireNotes(await createClient(), cible));
+  const id = await lireId(params);
+  const [charge, { cabinet }] = await dossierCabinet(id);
   if (!charge) notFound();
   const { dossier, evaluation, suivi } = charge;
-  const interlocuteur = cabinet?.contact;
 
-  const { ton, label, titre, detail, motif } = situation(suivi);
+  const { ton, label, titre, motif } = situation(suivi);
   const remis = ton === "termine" ? livraison(evaluation) : null;
   const signature = suivi.libelle === SIGNATURE_ATTENDUE;
-  const etape = etapeActuelle(dossier, evaluation);
-  const rang = rangEtape(dossier.formality_type, etape.label);
   const lecture = evaluation.state.code === "lecture_en_cours";
-  const elements = suivreElements(dossier, evaluation);
-  const aVous = elements.filter(({ destinataire, etat }) => destinataire === "cabinet" && etat === "attendu");
-  const chezClient = elements.filter(({ destinataire, etat }) => destinataire === "client" && etat === "attendu");
+  const rang = rangEtape(dossier.formality_type, etapeActuelle(dossier, evaluation).label);
+  const attendus = suivreElements(dossier, evaluation).filter(({ etat }) => etat === "attendu");
+  const aVous = attendus.filter(({ destinataire }) => destinataire === "cabinet");
+  const chezClient = attendus.filter(({ destinataire }) => destinataire === "client");
   const client = dossier.client_full_name;
   const demandeLe =
     dossier.demandes
@@ -82,11 +52,20 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
       .map(({ created_at }) => created_at)
       .sort()
       .at(-1) ?? dossier.created_at;
+  const interlocuteur = cabinet?.contact;
 
-  const etats = classerDocuments(dossier.formality_type, evaluation);
-
-  const identite = identiteSociete(dossier, evaluation);
-  const contact = interlocuteur ?? "L'équipe Légalgo";
+  /** Ce que chaque espace contient. Ce que le panneau dit déjà n'y est pas répété. */
+  const apercus: Record<CleEspace, string> = {
+    documents: evaluation.documents.length === 0 ? "Aucun document pour l'instant" : pluriel(evaluation.documents.length, "document", "documents"),
+    suivi: "Ce qui a été fait, jour par jour",
+    echanges:
+      dossier.contact_autorise === null
+        ? "Dites qui s'adresse à votre client"
+        : ton === "vous" && chezClient.length > 0
+          ? `${pluriel(chezClient.length, "élément attendu", "éléments attendus")} de votre client`
+          : "Questions et réponses",
+    informations: "Société, client, notes du cabinet",
+  };
 
   return (
     <div className={styles.page}>
@@ -96,220 +75,97 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
         <Icone nom="arrow-left" />
         Formalités
       </Link>
-      <div className={fiche.tete}>
-        <div>
-          <h1>{nomDossier(dossier)}</h1>
-          <p>
-            {formaliteLabel(dossier.formality_type)}, {dossier.ref}
-          </p>
-        </div>
-        <Badge ton={ton}>{label}</Badge>
-      </div>
+      <header className={styles.tete}>
+        <h1>{nomDossier(dossier)}</h1>
+        <p>
+          {formaliteLabel(dossier.formality_type)}, {dossier.ref}
+        </p>
+      </header>
 
-      <div className={styles.appel}>
-        <Panneau
-          key={ton}
-          nom="En ce moment"
-          etiquette="En ce moment"
-          calme={ton !== "vous" && !remis}
-          large
-          titre={insecable(remis ? `La société ${nomDossier(dossier)} est créée` : lecture ? "Légalgo lit les documents. Vous n'avez rien à faire." : signature ? "Les statuts sont à la signature" : titre)}
-          gestes={
-            ton === "vous" ? (
-              <Link href={`/cabinet/dossiers/${id}/repondre`} className="btn btna">
-                Répondre maintenant
-                <Icone nom="arrow-right" />
-              </Link>
-            ) : remis ? (
-              remis.fichiers.map(({ id: fichier, label: nom }, i) => (
-                <a key={fichier} href={`/fichiers/${fichier}?telecharger`} className={`btn ${i === 0 ? "btna" : "btn2"}`}>
-                  <Icone nom="download-simple" />
-                  Télécharger {nom}
-                </a>
-              ))
-            ) : null
-          }
-        >
-          <div role="status">
-            {remis ? (
-              <p>{remis.siren ? `Elle est immatriculée sous le numéro ${remis.siren}. ` : ""}Vos documents sont prêts. Il reste la livraison et la facturation.</p>
-            ) : ton === "vous" ? (
-              <>
-                <p>
-                  {enumerer(aVous.slice(0, 3))}
-                  {aVous.length > 3 ? ` et ${pluriel(aVous.length - 3, "autre", "autres")}` : ""}.
-                </p>
-                <p>{detail}</p>
-              </>
-            ) : signature ? (
-              <p>{client} a reçu les statuts. Légalgo attend la version signée, puis reprend la suite.</p>
-            ) : ton === "client" ? (
-              <p>
-                {client} doit encore donner : {enumerer(chezClient.slice(0, 3), true)}
-                {chezClient.length > 3 ? ` et ${pluriel(chezClient.length - 3, "autre", "autres")}` : ""}. Demande faite le {formatDate(demandeLe)}.
-              </p>
-            ) : lecture ? (
-              <p>Cette page se met à jour toute seule.</p>
-            ) : ton === "termine" ? (
-              <p>{detail}</p>
-            ) : (
-              <p>
-                {detail}
-                {motif ? ` En cours : ${motif.charAt(0).toLowerCase()}${motif.slice(1)}.` : ""}
-              </p>
-            )}
-          </div>
-        </Panneau>
-      </div>
+      <Panneau
+        key={ton}
+        nom="En ce moment"
+        etiquette={label}
+        calme={ton !== "vous" && !remis}
+        large
+        titre={insecable(
+          remis
+            ? "La société est créée"
+            : lecture
+              ? "Légalgo lit les documents. Vous n'avez rien à faire."
+              : signature
+                ? "Les statuts sont à la signature. Vous n'avez rien à faire."
+                : ton === "termine"
+                  ? "Vous n'avez rien à faire."
+                  : titre
+        )}
+        gestes={
+          ton === "vous" ? (
+            <Link href={`/cabinet/dossiers/${id}/repondre`} className="btn btna">
+              Répondre maintenant
+              <Icone nom="arrow-right" />
+            </Link>
+          ) : remis ? (
+            remis.fichiers.map(({ id: fichier, label: nom }, i) => (
+              <a key={fichier} href={`/fichiers/${fichier}?telecharger`} className={`btn ${i === 0 ? "btna" : "btn2"}`}>
+                <Icone nom="download-simple" />
+                Télécharger {nom}
+              </a>
+            ))
+          ) : null
+        }
+      >
+        <div role="status">
+          {remis ? (
+            <p>{remis.siren ? `Elle est immatriculée sous le numéro ${remis.siren}. ` : ""}Vous n&apos;avez rien d&apos;autre à faire que récupérer vos documents.</p>
+          ) : ton === "vous" ? (
+            <p>{citer(aVous)}. Légalgo prend ensuite le relais.</p>
+          ) : signature ? (
+            <p>{client} a reçu les statuts. Légalgo attend la version signée.</p>
+          ) : ton === "client" ? (
+            <p>
+              {client} doit encore donner : {citer(chezClient, true)}. Demande faite le {formatDate(demandeLe)}.
+            </p>
+          ) : lecture ? (
+            <p>Cette page se met à jour toute seule.</p>
+          ) : ton === "termine" ? (
+            <p>Les démarches sont faites.</p>
+          ) : (
+            <p>
+              {motif ? `En cours : ${motif.charAt(0).toLowerCase()}${motif.slice(1)}. ` : ""}Si nous avons besoin de vous, ce sera affiché ici.
+            </p>
+          )}
+        </div>
+      </Panneau>
 
       <section className={styles.parcours} aria-label="Avancement">
         <Route rang={rang} />
       </section>
 
-      <Onglets
-        onglets={[
-          { bloc: "documents", label: "Documents", nombre: evaluation.documents.length },
-          ...(elements.length > 0 ? [{ bloc: "demandes", label: "Demandes", nombre: elements.length } as const] : []),
-          { bloc: "informations", label: "Informations" },
-          { bloc: "historique", label: "Historique" },
-        ]}
-      >
-        <div className={fiche.corps}>
-          <div>
-            {dossier.demandes.length === 0 && ton === "legalgo" ? (
-              <section data-ensemble>
-                <h2>La suite</h2>
-                <ol className={styles.suite}>
-                  <li>Légalgo vérifie ce que vous avez déposé et prépare la liste de ce qui manque.</li>
-                  <li>
-                    {dossier.contact_autorise
-                      ? "Légalgo demande directement à votre client ce que lui seul possède."
-                      : "Légalgo vous adresse la liste ici : vous voyez avec votre client."}
-                  </li>
-                  <li>Si une réponse doit venir de vous, la question s&apos;affiche ici.</li>
-                </ol>
-              </section>
-            ) : null}
-            {elements.length > 0 ? (
-              <section data-bloc="demandes" data-reserve>
-                <h2>Demandes</h2>
-                <ul className={fiche.liens}>
-                  {elements.map((element) => (
-                    <li key={element.id}>
-                      <span>
-                        <b>{titreCourt(element)}</b>
-                        <small>{element.destinataire === "cabinet" ? "Demandé à votre cabinet" : `Demandé à ${client}`}</small>
-                      </span>
-                      {element.etat === "attendu" ? (
-                        <Badge ton={element.destinataire === "cabinet" ? "vous" : "client"}>{element.destinataire === "cabinet" ? "À vous" : "Attendu"}</Badge>
-                      ) : (
-                        <Badge ton={element.etat === "accepte" ? "termine" : "neutre"}>{element.etat === "accepte" ? "Accepté" : "Reçu, en vérification"}</Badge>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-            <Historique cible={cible} />
-          </div>
-
-          <aside>
-            <section data-ensemble>
-              <h2>Votre contact</h2>
-              <p className={styles.contact}>
-                <Avatar nom={interlocuteur ?? "Équipe Légalgo"} />
-                <span>
-                  <b>{contact}</b>
-                  {interlocuteur ? <small>Équipe Légalgo</small> : null}
-                </span>
-              </p>
-            </section>
-            <section id="documents" data-bloc="documents">
-              <h2>Documents</h2>
-              <p className="doux">
-                {evaluation.documents.length === 0 ? "Aucun document pour l'instant" : `${pluriel(evaluation.documents.length, "document", "documents")} dans le dossier`}
-              </p>
-              <ul className={styles.documents}>
-                {evaluation.documents.map((document) => {
-                  const fichier = dossier.documents.find((item) => item.id === document.id)!;
-                  return (
-                    <li key={document.id} className={styles.docRow}>
-                      <a href={`/fichiers/${document.id}`} target="_blank" rel="noreferrer">
-                        <b>{document.nom}</b>
-                        <small>
-                          {document.pieces.length > 0 ? `${document.pieces.map((p) => p.label).join(", ")}, ` : ""}
-                          déposé {PAR[fichier.origine]} le {formatDate(fichier.created_at)}
-                        </small>
-                        <EtatDuDocument etat={etats[document.id]!.etat} />
-                      </a>
-                      <a href={`/fichiers/${document.id}?telecharger`} aria-label={`Télécharger ${document.nom}`}>
-                        <Icone nom="download-simple" />
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-              {evaluation.documents.length > APERCU ? (
-                <a href="#documents" className="lien" data-ensemble>
-                  Voir les {evaluation.documents.length} documents
-                </a>
-              ) : null}
-              <details className={styles.ajouter}>
-                <summary className="lien">
-                  <Icone nom="plus" />
-                  Ajouter un document
-                </summary>
-                <DepotMembre cabinetId={cabinetId} dossierId={id} />
-              </details>
-            </section>
-            {Object.keys(identite).length > 0 ? (
-              <section data-bloc="informations" data-reserve>
-                <h2>La société</h2>
-                <dl className={fiche.identite}>
-                  {TRAITS.map(([cle, nom]) => {
-                    const trait = identite[cle];
-                    return trait ? (
-                      <div key={cle}>
-                        <dt>{nom}</dt>
-                        <dd>
-                          {cle === "siren" ? formatSiren(trait.valeur) : trait.valeur}
-                          <small>{trait.source}</small>
-                        </dd>
-                      </div>
-                    ) : null;
-                  })}
-                </dl>
-              </section>
-            ) : null}
-            <section data-bloc="informations">
-              <h2>Dossier</h2>
-              <dl className={fiche.identite}>
-                <div>
-                  <dt>Client</dt>
-                  <dd>
-                    {dossier.client_id ? <Link href={`/cabinet/clients/${dossier.client_id}`}>{client}</Link> : client}
-                    <small>{dossier.client_email}</small>
-                  </dd>
-                </div>
-                {dossier.societe ? (
-                  <div>
-                    <dt>Société</dt>
-                    <dd>
-                      <Link href={`/cabinet/societes/${dossier.societe.id}`}>{dossier.societe.denomination}</Link>
-                    </dd>
-                  </div>
-                ) : null}
-                <div>
-                  <dt>Confié le</dt>
-                  <dd>{formatDate(dossier.created_at)}</dd>
-                </div>
-              </dl>
-            </section>
-            <ContactClient dossierId={id} client={client} autorise={dossier.contact_autorise} />
-            <Notes cible={cible} notes={notes} />
-          </aside>
+      <dl className={styles.reperes}>
+        <div>
+          <dt>{rang < 7 ? "Prochaine étape" : "Dernière étape"}</dt>
+          <dd>{ENSUITE[rang - 1]}</dd>
         </div>
-      </Onglets>
+        <div className={styles.contact}>
+          <Avatar nom={interlocuteur ?? "Équipe Légalgo"} />
+          <dt>Votre interlocuteur</dt>
+          <dd>{interlocuteur ? `${interlocuteur}, Légalgo` : "L'équipe Légalgo"}</dd>
+        </div>
+      </dl>
+
+      <nav className={styles.entrees} aria-label="Contenu de la formalité">
+        {ESPACES.map(({ cle, label: nom, icone }) => (
+          <Link key={cle} href={adresseEspace(id, cle)}>
+            <Icone nom={icone} />
+            <span>
+              <b>{nom}</b>
+              <small>{apercus[cle]}</small>
+            </span>
+            <Icone nom="arrow-right" />
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

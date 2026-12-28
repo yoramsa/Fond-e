@@ -130,17 +130,17 @@ let courante;
   await cab.getByRole("button", { name: "Confier à Légalgo" }).click();
   await cab.waitForURL(/dossiers\/[0-9a-f-]{36}$/, { timeout: 60000 });
   const id = cab.url().split("/").pop();
-  await cab.getByText("En ce moment").waitFor();
+  await cab.getByRole("region", { name: "En ce moment" }).waitFor();
   await vue(cab, "cabinet lecture");
   await lu(cab);
   let t = await T(cab);
-  ok("cabinet : rien à faire, Légalgo s'en occupe", t.includes("Légalgo s'en occupe") && !/À vous/.test(t), t);
+  ok("cabinet : rien à faire, Légalgo s'en occupe", /Légalgo s'en occupe/i.test(t) && !/À vous/i.test(t), t);
   ok(
     "cabinet : ni règle, ni contradiction, ni contrôle affiché",
     !/à vérifier|contradiction|règle|confiance|journal/i.test(t),
     t,
   );
-  ok("cabinet : la suite est expliquée", t.includes("prépare la liste") && t.includes("directement à votre client"), t);
+  ok("cabinet : la suite est expliquée", t.includes("Prochaine étape") && t.includes("Légalgo rédige le projet de statuts"), t);
   ok("cabinet : interlocuteur affiché", t.includes("Léa Morel"));
   await vue(cab, "cabinet suit");
   ok(
@@ -384,6 +384,12 @@ let courante;
   t = await T(cab);
   ok("cabinet : aucun doute affiché", !/Jaurès|contradiction|Incertain/.test(t) && t.includes("Nous avons besoin de vous"), t);
   await vue(cab, "cabinet dossier a vous");
+  await cab.getByRole("link", { name: /^Demandes et échanges/ }).click();
+  await cab.getByRole("heading", { name: "Votre réponse est attendue" }).waitFor();
+  t = await T(cab);
+  ok("échanges : ce qui est attendu est séparé de ce qui est traité", !/total/i.test(t) && (await cab.locator("main section li").count()) >= 4, t);
+  await vue(cab, "cabinet echanges");
+  await cab.goto(BASE + "/cabinet/dossiers/" + id);
   await cab.getByRole("link", { name: "Répondre maintenant" }).click();
   await cab.getByRole("button", { name: "Commencer" }).waitFor();
   const cabBrut = await cab.locator("main").textContent();
@@ -400,8 +406,8 @@ let courante;
   await cab.getByRole("heading", { name: "Vos réponses sont envoyées" }).waitFor();
   await vue(cab, "cabinet a repondu");
   await cab.getByRole("link", { name: "Revenir au dossier" }).last().click();
-  await cab.getByText("En ce moment").waitFor();
-  ok("cabinet : plus rien à faire", /n'avez rien à faire/.test(await T(cab)) && !/À vous :/.test(await T(cab)), await T(cab));
+  await cab.getByRole("region", { name: "En ce moment" }).waitFor();
+  ok("cabinet : plus rien à faire", /n'avez rien à faire/.test(await T(cab)) && !/À vous :/i.test(await T(cab)), await T(cab));
 
   // 5. L'équipe tranche et redemande une fois
   // Lecture corrigée depuis la comparaison, dans un sens puis dans l'autre : le fichier, lui, ne change pas.
@@ -906,8 +912,19 @@ let courante;
     ok("cabinet : " + bouton, recu.status() === 200 && (recu.headers()["content-disposition"] ?? "").includes(attendu), recu.headers()["content-disposition"]);
   }
   t = await T(cab);
-  ok("fin : livraison et facturation encore à effectuer", /Étape 7 sur 7|à effectuer/i.test(t) && t.includes("À livrer et facturer") && !/formalité (est )?terminée/i.test(t), t);
+  ok("fin : livraison et facturation encore à effectuer", /Étape 7 sur 7|à effectuer/i.test(t) && /À livrer et facturer/i.test(t) && !/formalité (est )?terminée/i.test(t), t);
   await vue(cab, "cabinet dossier fin");
+  await cab.goto(suiviCab + "/documents");
+  t = await T(cab);
+  ok("documents : rangés, les livrables sous leur nom", /actes préparés/i.test(t) && /documents signés/i.test(t) && /documents officiels/i.test(t) && t.includes("Statuts signés") && t.includes("Kbis"), t);
+  await vue(cab, "cabinet documents fin");
+  await cab.goto(suiviCab + "/suivi");
+  await cab.getByText("la société est immatriculée").waitFor();
+  t = await T(cab);
+  ok("suivi : les étapes clés ressortent, le courant est réuni", t.includes("Les statuts signés sont arrivés") && !/Légalgo a lu/.test(t), t);
+  const suiviBrut = (await (await cab.request.get(`${BASE}/cabinet/historique?genre=dossier&id=${id}`)).json()).faits;
+  ok("suivi : les faits d'origine se déplient", suiviBrut.some(({ travaux }) => (travaux ?? []).length > 1));
+  await vue(cab, "cabinet suivi fin");
   ok("acte : fermé au cabinet", !(await (await cab.goto(D + "/actes/procuration")).text()).includes("donne pouvoir") && !/wordprocessing/.test((await cab.request.get(D + "/actes/procuration/fichier")).headers()["content-type"] ?? ""));
   ok("acte : un document sans modèle n'a pas de page", (await eq.goto(D + "/actes/kbis")).status() === 404);
   // 8. Sécurité du lien
@@ -917,7 +934,7 @@ let courante;
   await intrus.goto(BASE + "/portail/abc");
   ok("lien absurde refusé", (await T(intrus)).includes("Lien non valable"));
   const choisir = async (label, phrase) => {
-    await cab.goto(BASE + "/cabinet/dossiers/" + id);
+    await cab.goto(BASE + "/cabinet/dossiers/" + id + "/echanges");
     await cab.getByRole("button", { name: "Changer" }).click();
     await cab.getByRole("radio", { name: label }).click();
     await cab.getByText(phrase).waitFor();

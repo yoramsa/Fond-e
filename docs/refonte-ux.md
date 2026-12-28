@@ -7,7 +7,7 @@ réponds-moi en français, en mots simples, et montre-moi des images plutôt que
 
 ## Point de départ
 
-- Dépôt `yoramsa/Fond-e`. **Tout le code est sur la branche `claude/festive-goodall-5hl9vy`.** `main` est
+- Dépôt `yoramsa/Fond-e`. **Tout le code est sur la branche `developpement`.** `main` est
   presque vide : pars de cette branche, travaille sur la tienne, ne touche pas à `main`.
 - Lis d'abord `AGENTS.md`, `docs/architecture.md`, `docs/phase-3-communication.md`, `docs/parcours-sasu.md`
   et `docs/essais.md`.

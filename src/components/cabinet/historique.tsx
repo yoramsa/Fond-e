@@ -19,7 +19,7 @@ async function demander({ genre, id }: Cible, avant?: string): Promise<SuiteHist
  * Ce qui s'est réellement passé, du plus récent au plus ancien. Il n'est demandé que lorsqu'il arrive à l'écran :
  * ouvrir une fiche ne l'attend pas. `nommer` : plusieurs formalités se mêlent.
  */
-export function Historique({ cible, nommer }: { cible: Cible; nommer?: boolean }) {
+export function Historique({ cible, nommer, sansTitre }: { cible: Cible; nommer?: boolean; /** La page porte déjà le titre. */ sansTitre?: boolean }) {
   const section = useRef<HTMLElement>(null);
   const [vu, setVu] = useState(false);
   const [lu, setLu] = useState<SuiteHistorique | null>(null);
@@ -64,14 +64,14 @@ export function Historique({ cible, nommer }: { cible: Cible; nommer?: boolean }
   for (const fait of lu?.faits ?? []) jours.set(jourRelatif(fait.a), [...(jours.get(jourRelatif(fait.a)) ?? []), fait]);
   return (
     <section ref={section} id="historique" data-bloc="historique" aria-busy={vu && etat === "attente"}>
-      <h2>Historique</h2>
+      <h2 className={sansTitre ? "masque" : undefined}>Historique</h2>
       {lu?.faits.length === 0 ? <p className="doux">Rien à signaler pour l&apos;instant.</p> : null}
       {!lu && etat === "attente" ? <p className="doux">Lecture de l&apos;historique</p> : null}
       {[...jours].map(([jour, liste]) => (
         <div key={jour}>
           <h3 className={styles.jour}>{jour}</h3>
           <ol className={styles.faits}>
-            {liste.map(({ id, dossierId, nom, icone, de, a, texte, auteur, suite: consequence, details, documents }) => (
+            {liste.map(({ id, dossierId, nom, icone, de, a, texte, auteur, suite: consequence, details, documents, travaux }) => (
               <li key={id}>
                 <span>
                   <Icone nom={icone} />
@@ -82,12 +82,32 @@ export function Historique({ cible, nommer }: { cible: Cible; nommer?: boolean }
                     {auteur}
                     {nommer ? (
                       <>
-                        , <Link href={`/cabinet/dossiers/${dossierId}`}>{nom}</Link>
+                        {auteur ? ", " : ""}
+                        <Link href={`/cabinet/dossiers/${dossierId}`}>{nom}</Link>
                       </>
                     ) : null}
                     {consequence ? `. ${consequence}` : ""}
                   </small>
-                  {documents.length === 1 ? (
+                  {travaux ? (
+                    <details>
+                      <summary>Voir le détail</summary>
+                      <ul>
+                        {travaux.map((fait) => (
+                          <li key={fait.id}>
+                            {formatHeure(fait.a)}, {fait.texte.charAt(0).toLowerCase() + fait.texte.slice(1)}
+                            {fait.documents.map((document) => (
+                              <a key={document.id} href={`/fichiers/${document.id}`} target="_blank" rel="noreferrer">
+                                {document.nom}
+                              </a>
+                            ))}
+                            {fait.details.map((detail, i) => (
+                              <small key={i}>{detail}</small>
+                            ))}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : documents.length === 1 ? (
                     <a href={`/fichiers/${documents[0]!.id}`} target="_blank" rel="noreferrer" className={styles.fichier}>
                       {documents[0]!.nom}
                     </a>

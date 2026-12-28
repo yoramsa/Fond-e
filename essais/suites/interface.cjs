@@ -76,8 +76,19 @@ const rows = (p) => p.locator('[class*="docRow"]');
     ok("coupure à la création : message et saisie conservée", (await p.getByText("statuts.pdf").isVisible()) && /nouveau$/.test(p.url()));
     await p.getByRole("button", { name: "Confier à Légalgo" }).dblclick();
     await p.waitForURL(/dossiers\/[0-9a-f-]{36}$/, { timeout: 90000 });
-    await p.getByText("En ce moment").waitFor();
-    const deplier = () => p.locator("#documents details").evaluateAll((l) => l.forEach((d) => (d.open = true)));
+    await p.getByRole("region", { name: "En ce moment" }).waitFor();
+    ok("fiche : l'essentiel tient en moins de deux écrans", await p.evaluate(() => document.documentElement.scrollHeight <= 1200), await p.evaluate(() => document.documentElement.scrollHeight / innerHeight));
+    await fits("fiche dossier");
+    await shot("fiche");
+    const fiche = p.url();
+    await p.getByRole("link", { name: /^Documents \d/ }).click();
+    await p.waitForURL(fiche + "/documents");
+    // Le nom du fichier est dans les détails, montrés à la demande.
+    const deplier = async () => {
+      await rows(p).first().waitFor();
+      for (const bouton of await rows(p).getByRole("button").all()) if ((await bouton.getAttribute("aria-expanded")) === "false") await bouton.click();
+      await p.locator("main details").evaluateAll((l) => l.forEach((d) => (d.open = true)));
+    };
     await deplier();
     ok(
       "fichier de 12 Mo déposé depuis le formulaire",
@@ -106,37 +117,33 @@ const rows = (p) => p.locator('[class*="docRow"]');
     await p.getByRole("button", { name: "Réessayer" }).waitFor();
     ok("reçu mais réponse perdue : bouton Réessayer", true);
     await p.getByRole("button", { name: "Réessayer" }).click();
-    await rows(p).filter({ hasText: "justificatif.pdf" }).first().waitFor();
+    await rows(p).filter({ has: p.getByRole("button", { name: "Détails de justificatif.pdf" }) }).first().waitFor();
     await p.waitForTimeout(1500);
-    ok("reprise sans doublon", (await rows(p).filter({ hasText: "justificatif.pdf" }).count()) === 1, `${n} envois`);
+    ok("reprise sans doublon", (await rows(p).filter({ has: p.getByRole("button", { name: "Détails de justificatif.pdf" }) }).count()) === 1, `${n} envois`);
     await p.unroute("**/storage/v1/object/documents/**");
     await p.locator("input[type=file]").setInputFiles(pdf("statuts.pdf", 0.1));
-    await p.waitForFunction(() => document.body.innerText.includes("3 documents dans le dossier"));
-    ok("même nom : les deux fichiers sont gardés", (await rows(p).filter({ hasText: "statuts.pdf" }).count()) === 2);
+    await p.waitForFunction(() => document.querySelectorAll('[class*="docRow"]').length === 3);
+    ok("même nom : les deux fichiers sont gardés", (await p.getByRole("button", { name: "Détails de statuts.pdf" }).count()) === 2);
     const dt = await p.evaluateHandle(() => {
       const d = new DataTransfer();
       d.items.add(new File(["%PDF-1.4 x"], "glisse.pdf", { type: "application/pdf" }));
       return d;
     });
     await p.locator('[class*="zone"]').dispatchEvent("drop", { dataTransfer: dt });
-    await rows(p).filter({ hasText: "glisse.pdf" }).waitFor();
+    await rows(p).filter({ has: p.getByRole("button", { name: "Détails de glisse.pdf" }) }).waitFor();
     ok("glisser-déposer", true);
     await p.reload();
     await deplier();
     const t = await p.locator("main").innerText();
     await p.waitForFunction(() => !/Lecture en cours|Légalgo lit les documents/.test(document.body.innerText), null, { timeout: 60000 });
     const tf = await p.locator("main").innerText();
-    ok(
-      "cabinet : 4 documents, rien à faire",
-      tf.includes("4 documents dans le dossier") && tf.includes("Légalgo s'en occupe"),
-      tf.slice(0, 600),
-    );
+    ok("cabinet : ses 4 documents, rangés", (await rows(p).count()) === 4 && tf.toUpperCase().includes("DOCUMENTS TRANSMIS"), tf.slice(0, 600));
     ok("aucun journal côté cabinet", !/journal|détail technique|métier|système/i.test(t));
-    await fits("fiche dossier");
-    await shot("fiche");
+    await fits("documents du dossier");
+    await shot("fiche-documents");
     const [dl] = await Promise.all([
       p.waitForEvent("download"),
-      rows(p).filter({ hasText: "statuts.pdf" }).last().getByRole("link", { name: /^Télécharger/ }).click(),
+      p.getByRole("link", { name: "Télécharger statuts.pdf" }).last().click(),
     ]);
     const sz = fs.statSync(await dl.path()).size;
     ok(
@@ -155,11 +162,15 @@ const rows = (p) => p.locator('[class*="docRow"]');
     const r = await p.goto(BASE + "/cabinet/dossiers/" + dossierAlpha);
     ok("dossier d'un autre cabinet : 404", r.status() === 404 && !(await p.content()).includes("Camille Durantin"));
     await shot("404");
+    for (const espace of ["documents", "suivi", "echanges", "informations"]) {
+      const refus = await p.goto(`${BASE}/cabinet/dossiers/${dossierAlpha}/${espace}`);
+      ok(`${espace} d'un autre cabinet : 404`, refus.status() === 404 && !(await p.content()).includes("Camille Durantin"));
+    }
     ok("identifiant invalide : 404", (await p.goto(BASE + "/cabinet/dossiers/abc")).status() === 404);
     ok("statuts d'un autre cabinet : 404", (await p.goto(BASE + "/cabinet/dossiers/" + dossierAlpha + "/statuts")).status() === 404);
     await p.goto(BASE + "/console");
     ok("console interdite", p.url().endsWith("/cabinet"));
-    await p.goto(BASE + "/console/dossiers/" + url.split("/").pop());
+    await p.goto(BASE + "/console/dossiers/" + url.split("/").at(-2));
     ok("journal de son propre dossier interdit", p.url().endsWith("/cabinet"));
     await sortir(p);
     await p.goto(url);

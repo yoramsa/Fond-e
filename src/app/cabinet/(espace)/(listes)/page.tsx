@@ -81,7 +81,7 @@ export default async function CabinetPage() {
   const autres: { label: string; nombre: number; href: Route; alerte?: true; toujours?: true }[] = [
     { label: `sans réponse depuis ${pluriel(compte.delai, "jour", "jours")}`, nombre: compte.sans_reponse, href: liste("attente"), alerte: true, toujours: true },
     { label: compte.echeances > 1 ? "échéances sous 30 jours" : "échéance sous 30 jours", nombre: compte.echeances, href: adresse("/cabinet/societes", { tri: "echeance" }), alerte: true },
-    { label: "à livrer et facturer", nombre: compte.termine, href: liste("termine") },
+    { label: "à livrer et facturer", nombre: total > 0 ? compte.termine : 0, href: liste("termine") },
   ];
 
   const confier = (
@@ -132,8 +132,8 @@ export default async function CabinetPage() {
 
       <div className={styles.haut}>
         {compte.vous === 0 ? (
-          <Panneau calme titre={insecable("Tout avance, vous n'avez rien à faire")} nom="À vous">
-            <p>{total === 0 ? "Aucune formalité en cours." : "Dès que Légalgo aura besoin de votre cabinet, la demande s'affichera ici."}</p>
+          <Panneau calme titre={insecable(total === 0 ? "Vous n'avez rien à faire" : "Tout avance, vous n'avez rien à faire")} nom="À vous">
+            <p>{total === 0 ? "Les démarches sont faites. Légalgo termine la livraison et la facturation." : "Dès que Légalgo aura besoin de votre cabinet, la demande s'affichera ici."}</p>
           </Panneau>
         ) : seul ? (
           <Panneau
@@ -191,10 +191,17 @@ export default async function CabinetPage() {
         )}
 
         <nav className={styles.reperes} aria-label="Vos formalités en nombres">
-          <Link href={liste("encours")} className={styles.total}>
-            <b>{compte.toutes - compte.termine}</b>
-            <span>{compte.toutes - compte.termine > 1 ? "formalités" : "formalité"} en cours</span>
-          </Link>
+          {total > 0 ? (
+            <Link href={liste("encours")} className={styles.total}>
+              <b>{total}</b>
+              <span>{total > 1 ? "formalités" : "formalité"} en cours</span>
+            </Link>
+          ) : (
+            <Link href={liste("termine")} className={styles.total}>
+              <b>{compte.termine}</b>
+              <span>{compte.termine > 1 ? "formalités" : "formalité"} à livrer et facturer</span>
+            </Link>
+          )}
           {total > 0 ? (
             <>
               <svg className={styles.part} viewBox={`0 0 ${total} 1`} preserveAspectRatio="none" aria-hidden="true">

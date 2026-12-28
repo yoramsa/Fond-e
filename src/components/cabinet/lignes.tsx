@@ -79,7 +79,7 @@ export function FormalitesFiche({ lignes }: { lignes: readonly LigneFile[] }) {
 }
 
 const TON_DOCUMENT = { lecture: "neutre", verification: "neutre", valide: "termine", a_remplacer: "alerte", remplace: "neutre", ecarte: "neutre" } as const;
-export const EtatDuDocument = ({ etat }: { etat: EtatDocument }) => <Badge ton={TON_DOCUMENT[etat]}>{ETATS_DOCUMENT[etat]}</Badge>;
+const EtatDuDocument = ({ etat }: { etat: EtatDocument }) => <Badge ton={TON_DOCUMENT[etat]}>{ETATS_DOCUMENT[etat]}</Badge>;
 
 const PAR = { cabinet: "Déposé par votre cabinet", equipe: "Ajouté par Légalgo", client: "Envoyé par votre client" } as const;
 

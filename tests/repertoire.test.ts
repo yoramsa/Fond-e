@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { classerDocuments, identiteSociete } from "../src/lib/engine/classement";
-import { raconterHistorique } from "../src/lib/historique";
+import { raconterHistorique, raconterSuivi, relever } from "../src/lib/historique";
+import { nomLisible, rubriqueDe } from "../src/lib/rangement";
 import { contient, motsDe } from "../src/lib/recherche";
 import type { LigneHistorique } from "../src/lib/repertoire";
 import { CLIENT, monter } from "./dossier-type";
@@ -80,4 +81,39 @@ test("une réponse du client montre les questions, jamais les codes du moteur", 
   assert.equal(client!.details.length, 2);
   assert.ok(client!.details.every((detail) => !/^[a-z_]+$/.test(detail)));
   assert.deepEqual(equipe!.details, []);
+});
+
+test("le suivi réunit le travail courant d'une journée et garde chaque fait d'origine", () => {
+  const doc = (id: string) => ({ document_id: id, document: `${id}.pdf` });
+  const lignes = [
+    fait("7", { le: "2027-01-20T12:00:00Z", role: "equipe", type: "verification_humaine", ...doc("a") }),
+    fait("6", { le: "2027-01-20T11:00:00Z", type: "reponses_recues", informations: ["capital"] }),
+    fait("5", { le: "2027-01-20T10:50:00Z", type: "reponses_recues", informations: ["denomination"] }),
+    fait("4", { le: "2027-01-20T10:06:00Z", role: "systeme", type: "document_lu", ...doc("b") }),
+    fait("3", { le: "2027-01-20T10:05:00Z", ...doc("b") }),
+    fait("2", { le: "2027-01-20T10:04:00Z", ...doc("a") }),
+    fait("1", { le: "2027-01-20T09:00:00Z", role: "cabinet", type: "dossier_cree" }),
+  ];
+  const suivi = raconterSuivi(lignes);
+  assert.deepEqual(suivi.map(({ texte }) => texte), ["2 documents reçus et examinés", "Votre client a donné 2 réponses", "La formalité a été confiée à Légalgo"]);
+  assert.deepEqual(suivi[0]!.travaux!.flatMap(({ documents }) => documents.map(({ nom }) => nom)), ["b.pdf", "b.pdf", "a.pdf"]);
+  assert.equal(suivi[0]!.travaux!.length, 3);
+});
+
+test("l'arrivée du Kbis fait date seulement s'il est accepté", () => {
+  const { dossier, evaluation, suivi } = monter(CLIENT, "non", { kbis: KBIS });
+  const reperes = relever({ dossier, evaluation, suivi } as unknown as Parameters<typeof relever>[0]);
+  const depot = fait("1", { document_id: "kbis", document: "kbis.pdf" });
+  assert.match(raconterSuivi([depot], reperes)[0]!.texte, /immatriculée/);
+  const sans = monter(CLIENT);
+  assert.equal(relever({ ...sans } as unknown as Parameters<typeof relever>[0]).size, 0);
+  assert.equal(raconterSuivi([depot])[0]!.texte, "Un document déposé");
+});
+
+test("chaque document est rangé d'après ce qu'il est, sous un nom compréhensible", () => {
+  const { dossier, evaluation } = monter(CLIENT, "non", { kbis: KBIS });
+  const rubrique = (id: string) => rubriqueDe(evaluation.documents.find((d) => d.id === id)!, dossier.formality_type, evaluation);
+  assert.deepEqual([rubrique("cni"), rubrique("kbis")], ["transmis", "officiels"]);
+  assert.equal(nomLisible({ type: "statuts", libelle: "Statuts" }, "prepares", "v3_final.pdf"), "Projet de statuts");
+  assert.equal(nomLisible({ type: null, libelle: null }, "transmis", "scan.pdf"), "scan.pdf");
 });

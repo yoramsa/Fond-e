@@ -18,6 +18,8 @@ puis lit après avoir répondu. Si la demande se perd, la fiche la refait à l'o
 - `(listes)` : pages de liste. Aucun `loading.tsx` : React garde un écran de chargement au moins 300 ms, même si la page est déjà
   là, et il ferait répondre 200 au lieu de 404 pour le dossier d'un autre cabinet. Le lien touché et `Progression` répondent à l'appui.
 - `(plein)` : tâches en plein écran, sans menu (vérifier, comparer, préparer une demande, répondre).
+- La fiche d'une formalité côté cabinet ne dit que l'essentiel : la situation, l'étape, la suite, l'interlocuteur. Documents, suivi,
+  demandes et informations ont chacun leur page (`dossiers/[id]/documents`, `suivi`, `echanges`, `informations`), lue à l'ouverture.
 - Le client et le cabinet répondent avec le même parcours, `src/components/demande`.
 - `src/components/visionneuse` affiche les fichiers dans le navigateur. L'afficheur PDF est copié dans
   `public/visionneuse` à la construction (`scripts/copier-visionneuse.ts`), il n'est pas dans le dépôt.
@@ -38,6 +40,7 @@ avoir plusieurs sociétés, une société plusieurs clients.
   version : deux modifications simultanées ne s'écrasent pas.
 - **Documents.** La bibliothèque est une vue des fichiers des dossiers, sans copie. Type et état sont
   calculés par `src/lib/engine/classement.ts` et enregistrés avec le suivi.
+- **Suivi.** `raconterSuivi` réunit le travail courant d'une journée ; chaque fait d'origine se déplie, le journal n'est pas touché.
 - **Historique.** `historique_cabinet` lit le journal et n'en rend qu'une liste fermée de faits, sans
   erreur technique ni note interne. `src/lib/historique.ts` les écrit en français et réunit les faits
   semblables. Le journal complet reste réservé à la supervision.

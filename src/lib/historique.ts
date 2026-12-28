@@ -1,3 +1,6 @@
+import { ETAPES, rangEtape } from "@/components/ui/etapes";
+import type { DossierEvalue } from "@/lib/dossiers";
+import { etapeActuelle } from "@/lib/engine/demandes";
 import { codeValidation, formalite } from "@/lib/engine/formalites";
 import type { NomIcone } from "@/components/ui/noms";
 import { pluriel } from "@/lib/format";
@@ -57,6 +60,8 @@ export type Fait = {
   suite: string | null;
   details: string[];
   documents: { id: string; nom: string }[];
+  /** Le travail courant d'une journée, réuni en une ligne : chaque fait d'origine reste lisible ici. */
+  travaux?: Fait[];
 };
 
 /** Une page d'historique, et d'où reprendre pour la suivante. */
@@ -154,5 +159,96 @@ export function raconterHistorique(lignes: readonly LigneHistorique[], formality
       ...raconter(groupe, formalityType),
       documents: recent.type === "verification_humaine" ? [] : [...documents].map(([id, nom]) => ({ id, nom })),
     };
+  });
+}
+
+/** Les pièces dont l'arrivée fait date. Le fait raconté est leur dépôt, à son heure ; rien n'est supposé au-delà. */
+const REPERES: Record<string, string> = {
+  projet_statuts: "Le projet de statuts est dans le dossier",
+  depot_fonds: "L'attestation de dépôt du capital est arrivée",
+  statuts_signes: "Les statuts signés sont arrivés",
+  annonce_legale: "L'attestation de parution de l'annonce légale est arrivée",
+  kbis: "Le Kbis est arrivé : la société est immatriculée",
+};
+export type Reperes = ReadonlyMap<string, { texte: string; suite: string | null }>;
+
+/** Documents acceptés par le moteur pour une étape clé, avec l'étape que chacun a fait franchir. */
+export function relever({ dossier, evaluation }: DossierEvalue): Reperes {
+  const rang = rangEtape(dossier.formality_type, etapeActuelle(dossier, evaluation).label);
+  const etapes = formalite(dossier.formality_type)?.etapes ?? [];
+  return new Map(
+    Object.entries(REPERES).flatMap(([code, texte]) => {
+      const document = evaluation.attentes.find((attente) => attente.code === code && attente.statut === "trouvee")?.documentId;
+      const seule = etapes.findIndex(({ attentes }) => attentes.length === 1 && attentes[0] === code);
+      return document ? [[document, { texte, suite: seule >= 0 && seule + 1 < rang ? `Étape franchie : ${ETAPES[seule]}.` : null }] as const] : [];
+    })
+  );
+}
+
+const porte = ({ informations }: LigneHistorique, code: string) => (informations ?? []).includes(code);
+/** Ce qui mérite sa ligne, et ce qui s'y réunit dans la même journée. `null` : du travail courant. */
+function sujet(ligne: LigneHistorique, reperes: Reperes): string | null {
+  const { id, type, role, destinataire, document_id } = ligne;
+  if (type === "dossier_cree") return id;
+  if (type === "document_depose") return reperes.has(document_id ?? "") ? id : null;
+  if (type === "demande_validee" || type === "demande_annulee") return `${type}|${destinataire}`;
+  if (type !== "reponses_recues") return null;
+  if (porte(ligne, "signature_envoi")) return "signature";
+  // Une réponse saisie par l'équipe est son travail ; celle du client ou du cabinet est attendue.
+  return role === "client" || role === "cabinet" ? `${porte(ligne, "statuts_valides") ? "statuts" : "reponses"}|${role}` : null;
+}
+
+/** Une journée de travail courant, en une ligne. */
+function resumer(lignes: readonly LigneHistorique[], formalityType: string): Fait {
+  const travaux = raconterHistorique(lignes, formalityType);
+  const [recent] = travaux as [Fait, ...Fait[]];
+  if (travaux.length === 1) return recent;
+  const distincts = (...types: TypeHistorique[]) => new Set(lignes.flatMap(({ type, document_id }) => (types.includes(type) && document_id ? [document_id] : [])));
+  const recus = distincts("document_depose");
+  const examines = distincts("document_lu", "verification_humaine");
+  const depots = new Set(lignes.filter(({ type }) => type === "document_depose").map(({ role, auteur }) => auteur ?? AUTEURS[role]));
+  const tous = [...recus].every((id) => examines.has(id));
+  const texte =
+    recus.size > 0
+      ? `${pluriel(recus.size, "document reçu", "documents reçus")}${examines.size === 0 ? "" : tous ? (recus.size > 1 ? " et examinés" : " et examiné") : `, ${pluriel(examines.size, "examiné", "examinés")}`}`
+      : examines.size > 0
+        ? `${pluriel(examines.size, "document examiné", "documents examinés")} par Légalgo`
+        : "Légalgo a mis à jour le suivi du dossier";
+  return {
+    ...recent,
+    icone: recus.size + examines.size > 0 ? "files" : recent.icone,
+    de: travaux.at(-1)!.de,
+    texte,
+    auteur: depots.size === 1 ? [...depots][0]! : "",
+    suite: null,
+    details: [],
+    documents: [],
+    travaux,
+  };
+}
+
+/**
+ * Le suivi que lit le cabinet : demandes, réponses et étapes clés, réunies par journée ; le reste du travail en une
+ * seule ligne. Aucun fait n'est retiré, il se déplie.
+ */
+export function raconterSuivi(lignes: readonly LigneHistorique[], reperes: Reperes = new Map(), formalityType = "creation_sasu"): Fait[] {
+  const groupes = new Map<string, LigneHistorique[]>();
+  for (const ligne of lignes) {
+    const cle = `${ligne.dossier_id}|${jour(ligne.le)}|${sujet(ligne, reperes) ?? "courant"}`;
+    groupes.set(cle, [...(groupes.get(cle) ?? []), ligne]);
+  }
+  return [...groupes.values()].map((groupe) => {
+    const [recent] = groupe as [LigneHistorique, ...LigneHistorique[]];
+    if (sujet(recent, reperes) === null) return { ...resumer(groupe, formalityType), suite: null };
+    const [fait] = raconterHistorique([recent], formalityType) as [Fait, ...Fait[]];
+    const repere = recent.type === "document_depose" ? reperes.get(recent.document_id ?? "") : undefined;
+    if (repere) return { ...fait, ...repere, icone: "seal-check" as const };
+    const seul = { ...fait, suite: null };
+    if (groupe.length === 1) return seul;
+    // Les mêmes demandes ou réponses de la journée : une ligne, et le détail de chacune.
+    const elements = groupe.flatMap(({ elements: demandes }) => demandes ?? []);
+    const informations = [...new Set(groupe.flatMap(({ informations: codes }) => codes ?? []))];
+    const [ensemble] = raconterHistorique([{ ...recent, elements, informations }], formalityType) as [Fait, ...Fait[]];
+    return { ...ensemble, suite: null, de: groupe.at(-1)!.le, details: [], travaux: raconterHistorique(groupe, formalityType) };
   });
 }

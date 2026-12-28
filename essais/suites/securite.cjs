@@ -193,13 +193,15 @@ const T = [
   // reprise d'une lecture jamais demandée : la page est fermée entre l'envoi et la lecture
   await p.route("**/api/lecture", (r) => r.abort());
   await p.goto(BASE + "/cabinet/dossiers/nouveau");
-  // Les documents du cabinet sont rangés sous un volet : on l'ouvre pour les regarder.
-  const deplier = () => p.locator("#documents details").first().evaluate((d) => (d.open = true));
+  const documents = async () => {
+    await p.waitForURL(/dossiers\/[0-9a-f-]{36}$/);
+    await p.goto(p.url() + "/documents");
+  };
+  const ouvrirFichier = (nom) => p.locator('[class*="docRow"]').filter({ has: p.getByRole("button", { name: `Détails de ${nom}` }) });
   await preparer(p, { nom: "Reprise lecture", contact: "non", fichiers: piece("A-depot.natif.pdf") });
   await p.getByRole("button", { name: "Confier à Légalgo" }).click();
-  await p.waitForURL(/dossiers\/[0-9a-f-]{36}$/);
-  await deplier();
-  await p.getByRole("link", { name: /^A-depot.natif.pdf .*déposé/ }).waitFor();
+  await documents();
+  await ouvrirFichier("A-depot.natif.pdf").waitFor();
   ok("demande perdue : document conservé", true);
   const ce = await b.newContext({ locale: "fr-FR" });
   const pe = await ce.newPage();
@@ -209,7 +211,7 @@ const T = [
   await pe.fill("#password", pw);
   await pe.click("button[type=submit]");
   await pe.waitForURL("**/equipe");
-  await pe.goto(p.url().replace("/cabinet/", "/equipe/") + "/documents");
+  await pe.goto(p.url().replace("/cabinet/", "/equipe/"));
   await pe.getByText("Pas encore lu").waitFor();
   ok("équipe : « Pas encore lu »", true);
   ok("et bouton « Lire ce document »", await pe.getByRole("button", { name: "Lire ce document" }).isVisible());
@@ -230,9 +232,8 @@ const T = [
   await p.goto(BASE + "/cabinet/dossiers/nouveau");
   await preparer(p, { nom: "Reprise lecture 2", contact: "non", fichiers: piece("A-depot.natif.pdf") });
   await p.getByRole("button", { name: "Confier à Légalgo" }).click();
-  await p.waitForURL(/dossiers\/[0-9a-f-]{36}$/);
-  await deplier();
-  await p.getByRole("link", { name: /^A-depot.natif.pdf .*déposé/ }).waitFor();
+  await documents();
+  await ouvrirFichier("A-depot.natif.pdf").waitFor();
   await p.waitForTimeout(1500);
   await p.unroute("**/api/lecture");
   let k = 0;
@@ -240,7 +241,6 @@ const T = [
     if (r.url().endsWith("/api/lecture")) k++;
   });
   await p.reload();
-  await deplier();
   await p.waitForTimeout(1500);
   ok("à la réouverture, consulter ne lance aucune lecture", k === 0, k);
   await p.getByRole("button", { name: "Lancer la lecture" }).click();
@@ -257,9 +257,7 @@ const T = [
     { name: "type-trompeur.pdf", mimeType: "text/html", buffer: lire("A-statuts.natif.pdf") },
   ]);
   for (const f of ["photo-sans-type.heic", "type-trompeur.pdf"])
-    await p
-      .locator('[class*="docRow"]')
-      .filter({ hasText: f })
+    await ouvrirFichier(f)
       .waitFor({ timeout: 40000 })
       .then(
         () => ok("déposé : " + f, true),
@@ -294,7 +292,7 @@ const T = [
   for (const x of ["/cabinet", "/cabinet/dossiers/nouveau", u]) await p.goto(x.startsWith("http") ? x : BASE + x);
   const [pop] = await Promise.all([
     ctx.waitForEvent("page"),
-    deplier().then(() => p.getByRole("link", { name: /^A-depot.natif.pdf .*déposé/ }).click()),
+    ouvrirFichier("A-depot.natif.pdf").getByRole("link").first().click(),
   ]).catch(() => [null]);
   ok("ouverture du fichier dans un onglet", !!pop);
   const h = (await p.goto(BASE + "/cabinet")).headers();
