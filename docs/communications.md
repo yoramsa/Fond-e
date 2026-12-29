@@ -1,6 +1,6 @@
 # E-mails et relances
 
-État : en service, en mode essai. Le code du client (0023) est développé et essayé en local, **pas encore en ligne**.
+État : en service, en mode essai. Le code du client (0023) est en ligne depuis le 29 décembre 2026.
 
 ## Principe
 
