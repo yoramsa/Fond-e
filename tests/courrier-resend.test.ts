@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { afterEach, test } from "node:test";
-import { composer, type Envoi } from "../supabase/functions/courrier/message";
+import { composer, composerCode, type Envoi } from "../supabase/functions/courrier/message";
 import { resend } from "../supabase/functions/courrier/resend";
 
 const SECRET = `whsec_${Buffer.from("un-secret-invente-pour-les-essais").toString("base64")}`;
@@ -105,4 +105,12 @@ test("Mode essai : le message le dit dans l'objet et en tête, jamais autrement"
   assert.match(essai.html, /Message d'essai/);
   const normal = composer({ ...envoi, test: false }, "https://exemple.fr");
   assert.doesNotMatch(normal.sujet + normal.texte + normal.html, /essai de Légalgo|\[ESSAI\]/);
+});
+
+test("Code du client : ni dans l'objet, ni lien, et les noms ne deviennent jamais du HTML", () => {
+  const { sujet, texte, html } = composerCode({ id: ID, test: true, adresse: "test@exemple.fr", prenom: "<b>Inès", cabinet: "Dupont\r\nBcc: x", code: "012345" });
+  assert.equal(sujet, "[ESSAI] Votre code pour ouvrir votre formalité");
+  assert.match(texte, /^012 345$/m);
+  assert.match(html, />012 345</);
+  assert.doesNotMatch(texte + html, /https?:|href|<b>Inès<|\nBcc/);
 });

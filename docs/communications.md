@@ -1,6 +1,6 @@
 # E-mails et relances
 
-État : développé et essayé en local, connecteur Resend compris. **Pas en service** : ni migration, ni clé, ni fonction en ligne.
+État : en service, en mode essai. Le code du client (0023) est développé et essayé en local, **pas encore en ligne**.
 
 ## Principe
 
@@ -51,6 +51,24 @@ Actif dès la migration. Aucun écran ni aucune fonction ne le retire : l'ouvrir
 
 Une adresse absente de la liste ne reçoit rien : l'équipe en est prévenue sur le dossier.
 
+## Le code du client
+
+Le lien seul s'ouvre chez n'importe qui le reçoit. Avant d'afficher le dossier, la page demande donc un code envoyé à l'adresse du client.
+
+| Règle | Valeur |
+| --- | --- |
+| Envoi | Sur un geste du client, à toute heure, jamais à la simple ouverture du lien |
+| Durée | 15 minutes, 5 essais |
+| Nouveau code | Après 1 minute ; il annule le précédent. 5 par heure et 10 par jour pour un lien |
+| Navigateur | Le code ne vaut que là où il a été demandé. Ce navigateur est ensuite reconnu tant que le lien vaut |
+| Conservé | Ni le code, ni le secret du navigateur : une graine et une empreinte. Rien dans le journal |
+| Envois suspendus | Aucun code ne part. Les navigateurs déjà reconnus continuent |
+| Mode manuel | Aucun e-mail n'est possible : le lien suffit |
+
+Le mode essai et ses deux listes s'appliquent. Le plafond du jour aussi, compté à part. Un envoi refusé est dit au client et
+signalé à l'équipe. Un envoi douteux n'est jamais refait seul : le client demande un autre code.
+La limite : une personne qui a aussi accès à la boîte e-mail du client peut ouvrir le dossier.
+
 ## Resend
 
 `resend.ts` appelle directement l'API, sans dépendance. Chaque envoi porte son identifiant comme clé d'idempotence.
@@ -91,3 +109,14 @@ Chaque étape demande l'accord du responsable.
 6. Créer dans le coffre `legalgo_courrier` et `legalgo_courrier_url`.
 7. Supervision, Journal technique : inscrire les adresses d'essai, puis « Mettre en service ». Les demandes antérieures ne
    déclenchent aucun e-mail.
+
+### Ajouter le code du client (0023)
+
+Dans cet ordre, sans pause entre 3 et 4, pour qu'aucune page ne casse :
+
+1. Sauvegarder la base.
+2. Mettre le site en production, en un seul déploiement. Il fonctionne aussi avec la base d'avant.
+3. Appliquer `0023_code_client.sql`. Tous les navigateurs devront demander un code, même ceux qui avaient déjà ouvert un lien.
+4. Publier la fonction `courrier`.
+
+Retour possible : `supabase/retour/avant_0023.sql`, puis la fonction, puis le site d'avant.

@@ -4,8 +4,8 @@ import { cookies } from "next/headers";
 import type { RegisterResult, ResultatReponses } from "@/components/dossier/actions";
 import { lireReponses } from "@/lib/engine/demandes";
 import { buildStoragePath, isAllowedFile, isUuid } from "@/lib/engine/documents";
-import { accesDuLien, biscuit } from "@/lib/acces-portail";
-import { ouvrirPortail, portail } from "@/lib/portail";
+import { accesDuLien, biscuit, jetonDe, marquerAppareil } from "@/lib/acces-portail";
+import { ouvrirPortail, portail, type SuiviCode } from "@/lib/portail";
 
 /** Le lien vient d'être ouvert : le secret passe dans un cookie, et l'adresse suivante ne le contient plus. Rien n'est écrit en base. */
 export async function entrerAction(jeton: string): Promise<string> {
@@ -20,6 +20,31 @@ export async function entrerAction(jeton: string): Promise<string> {
  * qu'il est valable et que l'élément lui a bien été demandé.
  */
 const LIEN_FERME = "Ce lien ne fonctionne plus. Demandez-en un nouveau à votre interlocuteur.";
+
+export type CodeDemande = { resultat: "demande" | "attendre" } & SuiviCode | { resultat: "ouvert" | "ferme" | "indisponible" | "erreur" };
+
+/** Envoie un code à l'adresse du dossier. L'adresse n'est jamais choisie ici : la base la connaît. */
+export async function demanderCodeAction(acces: string): Promise<CodeDemande> {
+  if (!(await jetonDe(String(acces)))) return { resultat: "ferme" };
+  await marquerAppareil(acces);
+  const { data, error } = await portail<CodeDemande>("portail_demander_code", acces);
+  if (error) console.error("[portail] code non demandé", error.message);
+  return data ?? { resultat: "erreur" };
+}
+
+export async function suivreCodeAction(acces: string): Promise<SuiviCode | null> {
+  const ouvert = await ouvrirPortail(String(acces));
+  return ouvert.etat === "code" ? { attendu: ouvert.attendu, echec: ouvert.echec, attente: ouvert.attente } : null;
+}
+
+export type CodeVerifie = { resultat: "faux"; reste: number } | { resultat: "ouvert" | "ferme" | "expire" | "erreur" };
+
+export async function verifierCodeAction(acces: string, saisie: string): Promise<CodeVerifie> {
+  const code = String(saisie).replace(/\D/g, "").slice(0, 12);
+  const { data, error } = await portail<CodeVerifie>("portail_verifier_code", String(acces), { code });
+  if (error) console.error("[portail] code non vérifié", error.message);
+  return data ?? { resultat: "erreur" };
+}
 
 export async function visiterAction(acces: string): Promise<void> {
   const { error } = await portail("portail_visite", String(acces));

@@ -41,6 +41,7 @@ dossier ou les règles changent. Il n'existe aucun nombre de tâches fixé d'ava
 
 - Un seul dossier, impossible à deviner, 30 jours, un seul lien valable à la fois. Seule son empreinte est enregistrée : il n'est affiché qu'une fois.
 - Il s'écrit `/portail#secret`. Le secret, après le `#`, n'est jamais envoyé avec l'adresse : la page l'échange contre un cookie que ses scripts ne peuvent pas lire, puis affiche `/portail/<16 caractères>`, qui ne donne aucun accès. Les anciens liens restent valables.
+- Quand les envois sont en service, le lien ne suffit pas : à la première ouverture dans un navigateur, le client demande un code, envoyé à l'adresse du dossier. Règles détaillées dans [communications.md](communications.md#le-code-du-client).
 - Un outil qui ouvre le lien d'un e-mail ne modifie rien : la visite n'est notée qu'au premier geste du client.
 - Coupé par l'équipe, remplacé par un nouveau, ou suspendu dès que le cabinet retire son autorisation.
 - La page ne montre ni les documents déjà déposés, ni ce qui y a été lu, ni les réponses déjà données.

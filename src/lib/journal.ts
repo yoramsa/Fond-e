@@ -47,6 +47,8 @@ export const OPERATIONS: Record<string, Mots> = {
   lien_client_cree: { titre: "Lien du client créé", icone: "link-simple", pourquoi: "Le client répond sans compte, avec un lien secret.", suite: "Un seul lien fonctionne à la fois, 30 jours au plus." },
   lien_client_coupe: { titre: "Lien du client coupé", icone: "link-break", pourquoi: "L'équipe a désactivé le lien.", suite: "Le client ne peut plus répondre en ligne jusqu'au prochain lien." },
   lien_client_ouvert: { titre: "Lien ouvert pour la première fois", icone: "eye", pourquoi: "Le client a ouvert sa page.", suite: "Il peut répondre et déposer ses documents." },
+  code_client_accepte: { titre: "Client confirmé par un code", icone: "seal-check", pourquoi: "Un code envoyé à son adresse e-mail a été saisi.", suite: "Ce navigateur est reconnu tant que le lien vaut." },
+  code_client_bloque: { titre: "Codes faux sur le lien du client", icone: "warning-circle", pourquoi: "Cinq codes faux de suite ont été saisis.", suite: "Ce code ne fonctionne plus. En cas de doute, créez un nouveau lien." },
   reponses_recues: { titre: "Réponses reçues", icone: "chat-centered-text", pourquoi: "Des informations demandées ont été renseignées.", suite: "Elles sont comparées aux documents du dossier." },
   dossier_affecte: { titre: "Responsable désigné", icone: "user", pourquoi: "Chaque dossier est suivi par une personne de l'équipe.", suite: "Le dossier apparaît dans sa file." },
   interlocuteur_designe: { titre: "Interlocuteur désigné", icone: "handshake", pourquoi: "Chaque cabinet a un contact dans l'équipe.", suite: "Il reçoit les nouveaux dossiers du cabinet." },

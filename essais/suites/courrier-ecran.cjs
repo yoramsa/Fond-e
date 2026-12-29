@@ -130,6 +130,14 @@ const ok = (nom, vrai, detail = "") => {
     await tel.goto(lien);
     await tel.waitForURL(/\/portail\/[0-9a-f]{16}$/);
     await T(tel);
+    await vue(tel, "client avant le code");
+    await tel.getByRole("button", { name: "Recevoir mon code" }).click();
+    await tel.getByLabel("Code à 6 chiffres").waitFor();
+    await courrier.calme();
+    await tel.getByLabel("Code à 6 chiffres").fill(courrier.messages.at(-1).texte.match(/^\d{3} \d{3}$/m)[0]);
+    await tel.getByRole("button", { name: "Ouvrir ma formalité" }).click();
+    await tel.getByLabel("Code à 6 chiffres").waitFor({ state: "detached" });
+    await T(tel);
     await vue(tel, "client arrive");
     await tel.locator("main button.btn").first().click();
     await tel.waitForFunction(() => document.querySelector("main form #question, main input[type=file]"));

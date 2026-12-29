@@ -1,19 +1,21 @@
 import "server-only";
 import type { DossierCharge } from "@/lib/dossiers";
-import { estAcces, jetonDe } from "@/lib/acces-portail";
+import { appareilDe, estAcces, jetonDe } from "@/lib/acces-portail";
 import { signerOrdre } from "@/lib/ordre";
 import { clientAnonyme } from "@/lib/supabase/anonyme";
 
 /**
  * Opérations du client, reconnu par son seul lien. `acces` : le nom public de ce lien ; le secret est dans son cookie. La base vérifie à chaque fois la signature
- * de ce serveur, la validité du lien et l'autorisation du cabinet.
+ * de ce serveur, la validité du lien, le navigateur reconnu par un code et l'autorisation du cabinet.
  */
 type PortailOuvert = {
   etat: "ouvert";
   cabinet: string;
   dossier: DossierCharge;
 };
-export type Portail = PortailOuvert | { etat: "introuvable" | "expire" | "suspendu" | "perdu" };
+/** Où en est le code de ce navigateur. `attente` : secondes avant de pouvoir en redemander un. */
+export type SuiviCode = { attendu: boolean; echec: boolean; attente: number };
+export type Portail = PortailOuvert | ({ etat: "code"; adresse: string } & SuiviCode) | { etat: "introuvable" | "expire" | "suspendu" | "perdu" };
 
 type Operation = Extract<Parameters<typeof signerOrdre>[0], `portail_${string}`>;
 
@@ -24,7 +26,7 @@ export async function portail<T>(
 ): Promise<{ data: T; error: null } | { data: null; error: { message: string } }> {
   const jeton = await jetonDe(acces);
   if (!jeton) return { data: null, error: { message: "Lien invalide." } };
-  const { data, error } = await clientAnonyme().rpc(operation, signerOrdre(operation, null, { ...contenu, jeton }));
+  const { data, error } = await clientAnonyme().rpc(operation, signerOrdre(operation, null, { ...contenu, jeton, appareil: await appareilDe(acces) }));
   return error ? { data: null, error } : { data: data as T, error: null };
 }
 

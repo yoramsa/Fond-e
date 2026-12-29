@@ -1,4 +1,4 @@
-import { composer, type Envoi } from "./message.ts";
+import { composer, composerCode, type Envoi, type EnvoiCode } from "./message.ts";
 import type { Issue, Prestataire } from "./prestataire.ts";
 import { recent, signer, verifier } from "./signature.ts";
 
@@ -32,35 +32,36 @@ async function appeler<T>(reglages: Reglages, operation: string, contenu: Record
   return (await reponse.json()) as T;
 }
 
+type Compose = { sujet: string; texte: string; html: string; expediteur: string };
+
+async function remettre({ prestataire, autorisees, adresseExpediteur, repondreA }: Reglages, id: string, adresse: string, { expediteur, ...message }: Compose): Promise<Issue> {
+  if (autorisees !== null && !autorisees.includes(adresse.toLowerCase())) return { issue: "refusee", motif: "hors_essai" };
+  return prestataire
+    .envoyer({ id, destinataire: adresse, expediteur: { nom: expediteur, adresse: adresseExpediteur }, repondreA, ...message }, AbortSignal.timeout(DELAI_ENVOI_MS))
+    .catch(() => ({ issue: "inconnue" as const }));
+}
+
 /**
  * Un e-mail à la fois, du choix à la conclusion : une interruption n'en laisse jamais plus d'un en suspens,
- * et la base sait lequel.
+ * et la base sait lequel. Un code passe avant le reste : quelqu'un l'attend devant sa page.
  */
 export async function envoyerTout(reglages: Reglages): Promise<number> {
   const { prestataire } = reglages;
   const debut = Date.now();
   let nombre = 0;
   while (Date.now() - debut < DUREE_MAX_MS) {
+    const code = await appeler<EnvoiCode | null>(reglages, "courrier_prendre_code", {});
+    if (code) {
+      await appeler(reglages, "courrier_conclure_code", { id: code.id, ...(await remettre(reglages, code.id, code.adresse, composerCode(code))) });
+      nombre += 1;
+      continue;
+    }
     const envoi = await appeler<Envoi | null>(reglages, "courrier_prendre", {
       prestataire: prestataire.nom,
       memoire_minutes: prestataire.memoireMinutes,
     });
     if (!envoi) break;
-    const { expediteur, ...message } = composer(envoi, reglages.site);
-    const permise = reglages.autorisees === null || reglages.autorisees.includes(envoi.adresse.toLowerCase());
-    const issue: Issue = !permise ? { issue: "refusee", motif: "hors_essai" } : await prestataire
-      .envoyer(
-        {
-          id: envoi.id,
-          destinataire: envoi.adresse,
-          expediteur: { nom: expediteur, adresse: reglages.adresseExpediteur },
-          repondreA: reglages.repondreA,
-          ...message,
-        },
-        AbortSignal.timeout(DELAI_ENVOI_MS)
-      )
-      .catch(() => ({ issue: "inconnue" as const }));
-    await appeler(reglages, "courrier_conclure", { id: envoi.id, essai: envoi.essai, ...issue });
+    await appeler(reglages, "courrier_conclure", { id: envoi.id, essai: envoi.essai, ...(await remettre(reglages, envoi.id, envoi.adresse, composer(envoi, reglages.site))) });
     nombre += 1;
   }
   return nombre;

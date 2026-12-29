@@ -5,6 +5,7 @@ import { rangEtape } from "@/components/ui/etapes";
 import { evaluer } from "@/lib/dossiers";
 import { afficherElements, etapeActuelle, suivreElements } from "@/lib/engine/demandes";
 import { ouvrirPortail, type Portail } from "@/lib/portail";
+import { CodeRecu } from "./code";
 import { ParcoursClient } from "./formulaire";
 
 export const metadata: Metadata = {
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
   referrer: "same-origin",
 };
 
-const FERME: Record<Exclude<Portail["etat"], "ouvert">, { titre: string; texte: string }> = {
+const FERME: Record<Exclude<Portail["etat"], "ouvert" | "code">, { titre: string; texte: string }> = {
   introuvable: { titre: "Lien non valable", texte: "Ce lien n'existe pas ou a été remplacé par un plus récent." },
   expire: { titre: "Lien expiré", texte: "Ce lien a plus de 30 jours. Vos réponses déjà envoyées sont gardées." },
   perdu: { titre: "Rouvrez votre lien", texte: "Pour votre sécurité, cette page s'ouvre avec le lien reçu, sur l'appareil où vous l'avez ouvert." },
@@ -23,6 +24,13 @@ const FERME: Record<Exclude<Portail["etat"], "ouvert">, { titre: string; texte: 
 export default async function PortailPage({ params }: { params: Promise<{ acces: string }> }) {
   const { acces } = await params;
   const ouvert = await ouvrirPortail(acces);
+  if (ouvert.etat === "code") {
+    return (
+      <PageSimple icone="seal-check" titre="Confirmez que c'est vous">
+        <CodeRecu acces={acces} adresse={ouvert.adresse} attendu={ouvert.attendu} echec={ouvert.echec} attente={ouvert.attente} />
+      </PageSimple>
+    );
+  }
   if (ouvert.etat !== "ouvert") {
     const { titre, texte } = FERME[ouvert.etat];
     return (

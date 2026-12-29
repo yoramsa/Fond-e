@@ -47,6 +47,7 @@ début du passage suivant, au cas où la machine se serait arrêtée brutalement
 | `communications` | File d'envoi, relances, doublons, pannes, événements en désordre, autorisation retirée, avec un faux prestataire |
 | `resend` | Le vrai connecteur Resend face à un faux Resend : mode essai, plafond, quotas, doutes, signatures, autre projet |
 | `courrier-ecran` | Les e-mails dans les écrans, le lien confidentiel, l'interrupteur général |
+| `code-client` | Le code reçu par e-mail : expiration, renvoi, essais limités, lien transféré, arrêt des envois, écrans |
 | `mot-de-passe` | Lien de réinitialisation : une seule fois, limité dans le temps, pour un seul compte |
 
 `tests/` contient les tests du moteur, sans base ni navigateur (`npm test`).

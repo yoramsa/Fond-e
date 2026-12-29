@@ -54,7 +54,12 @@ const ok = (nom, vrai, detail = "") => {
     };
     const { createClient } = require("@supabase/supabase-js");
     const anonyme = createClient(url, key, { auth: { persistSession: false } });
-    const portail = async (operation, contenu) => anonyme.rpc(operation, signer(operation, contenu));
+    // Le code reçu par e-mail a sa propre suite : ici, le navigateur du client est déjà reconnu.
+    const appareil = "c".repeat(64);
+    const portail = async (operation, contenu) => {
+      sql(`insert into interne.appareils_portail select id, interne.empreinte('${appareil}'), now() from public.liens_client where empreinte = interne.empreinte('${contenu.jeton}') on conflict do nothing`);
+      return anonyme.rpc(operation, signer(operation, { ...contenu, appareil }));
+    };
     const refuse = ({ error }) => {
       // Un droit refusé ou une saisie refusée, pas une erreur de programmation.
       if (error && !/^(42501|22023|P0001)$/.test(error.code)) console.log(`INATTENDU ${error.code} ${error.message}`);

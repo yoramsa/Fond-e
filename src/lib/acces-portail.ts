@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 
 /**
@@ -15,13 +15,10 @@ export const accesDuLien = (jeton: string): string | null =>
 
 const nom = (acces: string) => `portail_${acces}`;
 
+const REGLES = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: TRENTE_JOURS } as const;
+
 /** Un cookie par lien : deux dossiers ouverts côte à côte ne se mélangent jamais. */
-export const biscuit = (acces: string, jeton: string) =>
-  [
-    nom(acces),
-    jeton,
-    { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: TRENTE_JOURS },
-  ] as const;
+export const biscuit = (acces: string, jeton: string) => [nom(acces), jeton, REGLES] as const;
 
 export const estAcces = (texte: string) => ACCES.test(texte);
 
@@ -29,4 +26,17 @@ export async function jetonDe(acces: string): Promise<string | null> {
   if (!estAcces(acces)) return null;
   const jeton = (await cookies()).get(nom(acces))?.value ?? "";
   return accesDuLien(jeton) === acces ? jeton : null;
+}
+
+/** Ce navigateur, pour ce lien : un second secret, tiré au premier code demandé. Le lien transféré ne l'emporte pas. */
+const nomAppareil = (acces: string) => `appareil_${acces}`;
+
+export async function appareilDe(acces: string): Promise<string | null> {
+  const appareil = (await cookies()).get(nomAppareil(acces))?.value ?? "";
+  return JETON.test(appareil) ? appareil : null;
+}
+
+export async function marquerAppareil(acces: string): Promise<void> {
+  if (await appareilDe(acces)) return;
+  (await cookies()).set(nomAppareil(acces), randomBytes(32).toString("hex"), REGLES);
 }

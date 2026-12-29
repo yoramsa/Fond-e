@@ -16,7 +16,9 @@ type Operation =
   | "portail_repondre"
   | "portail_autoriser_depot"
   | "portail_deposer"
-  | "portail_document";
+  | "portail_document"
+  | "portail_demander_code"
+  | "portail_verifier_code";
 
 /** `utilisateur` : null pour le client, qui n'a pas de compte. */
 export function signerOrdre(

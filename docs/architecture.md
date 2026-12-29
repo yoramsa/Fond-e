@@ -127,6 +127,7 @@ migrations (`ignoreCommand` dans `vercel.json`).
 
 ## Sécurité
 
+- Portail client : lien secret, puis code reçu par e-mail (migration 0023). La base vérifie le navigateur à chaque opération.
 - Cloisonnement par cabinet dans la base (RLS), et droits limités à ce que l'application utilise :
   toute nouvelle table naît fermée, sa migration doit dire qui y accède.
 - Journal d'audit : ni modification, ni suppression, ni vidage. Lecture réservée à la supervision.
