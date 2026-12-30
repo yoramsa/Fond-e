@@ -14,9 +14,9 @@ export const RUBRIQUES = {
 export type Rubrique = keyof typeof RUBRIQUES;
 
 const ACTES: ReadonlySet<PieceCode> = new Set([
-  "statuts", "liste_souscripteurs", "declaration_non_condamnation", "acte_nomination", "procuration", "liste_beneficiaires_effectifs", "texte_annonce_legale",
+  "statuts", "liste_souscripteurs", "declaration_non_condamnation", "acte_nomination", "procuration", "liste_beneficiaires_effectifs", "texte_annonce_legale", "lettre_mission",
 ]);
-const OFFICIELS: ReadonlySet<PieceCode> = new Set(["attestation_depot_fonds", "attestation_annonce_legale", "extrait_kbis"]);
+const OFFICIELS: ReadonlySet<PieceCode> = new Set(["attestation_depot_fonds", "attestation_annonce_legale", "extrait_kbis", "preuve_depot", "statuts_enregistres", "justificatif_beneficiaires"]);
 
 /** Dans la bibliothèque, tous dossiers mêlés, la nature se lit sur le seul type reconnu. */
 export const NATURES = {

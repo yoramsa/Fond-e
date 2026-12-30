@@ -15,10 +15,10 @@ export function MessageFin({ societe, siren, chemin, auteur }: Props) {
 
 La société ${societe} est créée${siren ? ` et immatriculée sous le numéro ${siren}` : ""}.
 
-Le Kbis et les statuts signés sont à télécharger dans votre espace Légalgo :
+Les documents officiels sont à télécharger dans votre espace Légalgo :
 ${site}${chemin}
 
-Vous n'avez rien à faire pour l'instant. Il nous reste la livraison et la facturation.
+Vous n'avez plus rien à faire : la formalité est terminée.
 
 ${auteur}
 Légalgo`;

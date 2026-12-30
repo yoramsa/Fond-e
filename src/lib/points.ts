@@ -1,16 +1,19 @@
+import { ACCORD_A_OBTENIR, PARUTION_ATTENDUE, SIGNATURE_ATTENDUE, type Action } from "@/lib/engine/parcours";
+import { demandeDuGreffe } from "@/lib/engine/depot";
+import { etatEnvoi } from "@/lib/engine/statuts/envois";
 import type { Route } from "next";
 import type { NomIcone } from "@/components/ui/noms";
 import { FICHES } from "@/lib/fiches-documents";
 import { adresseDossier } from "@/lib/adresses";
 import type { DossierEvalue } from "@/lib/dossiers";
 import { MOTS_ALERTE } from "@/components/courrier/mots";
-import { alertesOuvertes, compterDoutes, lienActif, suivreElements, type Action, type ElementSuivi } from "@/lib/engine/demandes";
+import { alertesOuvertes, compterDoutes, lienActif, suivreElements, type ElementSuivi } from "@/lib/engine/demandes";
 import { cibleChamp, type ComparaisonEvaluee, type ControleEvalue, type DocumentEvalue, type PieceEvaluee } from "@/lib/engine/evaluation";
 import { NE_SAIT_PAS } from "@/lib/engine/informations";
 import { estActe } from "@/lib/engine/statuts/actes";
-import { preparerStatuts, SIGNATURE_ATTENDUE, validationStatuts } from "@/lib/engine/statuts/preparer";
-import { champDefinition, type PieceCode } from "@/lib/engine/pieces";
-import { formatDate, pluriel } from "@/lib/format";
+import { validationStatuts } from "@/lib/engine/statuts/preparer";
+import { RECONNUES_A_LA_MAIN, champDefinition, type PieceCode } from "@/lib/engine/pieces";
+import { formatDate, formatDateTime, pluriel } from "@/lib/format";
 
 /**
  * Mise en mots de ce que le moteur a établi : une question par point, et l'endroit où y répondre.
@@ -19,7 +22,7 @@ import { formatDate, pluriel } from "@/lib/format";
 
 /** Type lu par Légalgo, seulement s'il contredit celui choisi par une personne. */
 function typeContredit({ corrige, reconnus, pieces }: DocumentEvalue): PieceCode | null {
-  if (!corrige || pieces.some(({ type }) => reconnus.includes(type))) return null;
+  if (!corrige || pieces.some(({ type }) => RECONNUES_A_LA_MAIN.has(type)) || pieces.some(({ type }) => reconnus.includes(type))) return null;
   return reconnus[0] ?? null;
 }
 
@@ -212,8 +215,8 @@ export function pointsDuDossier(charge: DossierEvalue): Point[] {
 
 export type Pas = Omit<Point, "href" | "bouton"> & { bloque: boolean; lien: { href: Route; label: string } | null; texte: string };
 
-/** Dossiers arrêtés tant que l'équipe n'a rien fait : une contradiction, ou un client sans lien valable. */
-export const BLOQUANTES: readonly Action[] = ["trancher", "transmettre", "joindre"];
+/** Dossiers arrêtés tant que l'équipe n'a rien fait : une demande du greffe, une contradiction, ou un client sans lien valable. */
+export const BLOQUANTES: readonly Action[] = ["regulariser", "trancher", "transmettre", "joindre"];
 
 /** Ce que Légalgo fera seul. `null` : aucune relance automatique en cours pour cette personne. */
 function relanceAuto({ relances }: DossierEvalue["dossier"], chez: "client" | "cabinet"): string | null {
@@ -308,15 +311,31 @@ export function prochainPas(charge: DossierEvalue): Pas {
         );
       };
       const validation = validationStatuts(dossier.informations);
-      if (validation?.remarque && evaluation.attentes.some(({ code, statut }) => code === "statuts_signes" && statut !== "trouvee")) {
-        return pas(
-          "chat-centered-text",
-          "Corriger les statuts",
-          "Le cabinet les a relus",
-          `Il demande : « ${validation.remarque.length > 160 ? `${validation.remarque.slice(0, 160)}…` : validation.remarque} »`,
-          { href: vers("/statuts"), label: "Voir les statuts" },
-          { constat: "Le cabinet demande une correction des statuts" }
-        );
+      const aComparer = evaluation.attentes.find((attente) => attente.aComparer);
+      if (suivi.libelle === ACCORD_A_OBTENIR) {
+        const quiValide = validation?.par === "client" ? "Le client" : "Le cabinet";
+        if (validation?.remarque) {
+          return pas(
+            "chat-centered-text",
+            "Corriger les statuts",
+            `${quiValide} les a relus`,
+            `Correction demandée : « ${validation.remarque.length > 160 ? `${validation.remarque.slice(0, 160)}…` : validation.remarque} »`,
+            { href: vers("/statuts"), label: "Voir les statuts" },
+            { constat: `${quiValide} demande une correction des statuts` }
+          );
+        }
+        return validation
+          ? pas("pen-nib", "Refaire valider les statuts", "Le texte a changé depuis l'accord", "L'accord portait sur un autre texte. Relisez les statuts, puis demandez un nouvel accord.", { href: vers("/statuts"), label: "Voir les statuts" })
+          : pas("chat-centered-text", "Faire valider les statuts", "Il faut l'accord du cabinet ou du client", "Demandez au cabinet, ou au client s'il est joignable, de relire le projet. Rien ne part à la signature sans cet accord.", {
+              href: vers("/statuts"),
+              label: "Demander l'accord",
+            });
+      }
+      if (aComparer?.aComparer) {
+        return pas("scales", "Comparer les statuts signés", "Avant de les utiliser", "Vérifiez que le fichier signé est bien le texte accepté, mot pour mot, avec sa date et sa signature.", {
+          href: vers("/statuts"),
+          label: "Comparer",
+        });
       }
       // La première étape est finie et aucun projet n'est là : c'est à Légalgo de le rédiger.
       if (evaluation.attentes.some(({ code, statut }) => code === "projet_statuts" && statut === "a_venir")) {
@@ -329,34 +348,26 @@ export function prochainPas(charge: DossierEvalue): Pas {
           { constat: "Le projet de statuts est à préparer" }
         );
       }
-      if (suivi.etape === "Signatures" && evaluation.attentes.some(({ code, statut }) => code === "statuts_signes" && statut !== "trouvee")) {
-        const { etat } = preparerStatuts(dossier, evaluation).signature;
-        if (etat === "a_renvoyer") {
-          return pas("pen-nib", "Renvoyer les statuts à la signature", "Le texte a changé depuis l'envoi", "Annulez la signature en cours, puis envoyez le nouveau texte.", {
-            href: vers("/statuts"),
-            label: "Voir les statuts",
-          });
-        }
-        if (etat === "envoyee") return autre();
-        return validation
-          ? pas("pen-nib", suivi.libelle, "Le texte est validé", "Téléchargez la version à signer et envoyez-la chez le prestataire de signature, puis notez l'envoi.", {
-              href: vers("/statuts"),
-              label: "Faire signer les statuts",
-            })
-          : pas(
-              "pen-nib",
-              suivi.libelle,
-              "Le capital est déposé",
-              "Quand l'expert-comptable a validé le texte, passez les statuts en définitif et téléchargez-les pour les faire signer.",
-              { href: vers("/statuts"), label: "Préparer la version à signer" }
-            );
+      const aRenvoyer = suivi.libelle.startsWith("À renvoyer") && evaluation.attentes.find(({ code }) => etatEnvoi(code, dossier, evaluation) === "a_renvoyer");
+      if (aRenvoyer) {
+        return pas("pen-nib", suivi.libelle, "Le texte a changé depuis l'envoi", "Annulez l'envoi en cours, puis envoyez le nouveau texte.", {
+          href: vers(aRenvoyer.code === "statuts_signes" ? "/statuts" : `/actes/${aRenvoyer.code}`),
+          label: "Voir le document",
+        });
+      }
+      if (suivi.libelle.endsWith(" : statuts datés et signés")) {
+        return pas("pen-nib", suivi.libelle, "Le texte est accepté", "Téléchargez la version à signer, envoyez-la chez le prestataire de signature, puis notez l'envoi.", {
+          href: vers("/statuts"),
+          label: "Faire signer les statuts",
+        });
       }
       return autre();
     }
     case "attendre_client":
       if (suivi.libelle === SIGNATURE_ATTENDUE) {
-        return pas("hourglass", "Attendre la signature des statuts", suivi.libelle, "Quand ils sont signés, déposez le fichier dans le dossier. Légalgo ne reçoit rien tout seul.", {
-          href: vers("/statuts"),
+        const premier = evaluation.attentes.find(({ code }) => etatEnvoi(code, dossier, evaluation) === "envoyee");
+        return pas("hourglass", suivi.nombre > 1 ? `Attendre ${suivi.nombre} documents signés` : "Attendre la signature", suivi.libelle, "Quand un document est signé, déposez le fichier dans le dossier. Légalgo ne reçoit rien tout seul.", {
+          href: vers(premier && premier.code !== "statuts_signes" ? `/actes/${premier.code}` : "/statuts"),
           label: "Suivre la signature",
         });
       }
@@ -369,8 +380,37 @@ export function prochainPas(charge: DossierEvalue): Pas {
         href: vers("/demandes"),
         label: "Voir la demande",
       });
+    case "attendre_organisme":
+      return suivi.libelle === PARUTION_ATTENDUE
+        ? pas("hourglass", "Attendre la parution de l'annonce", suivi.libelle, "Le journal remet une attestation. Déposez-la dans le dossier dès que vous l'avez.", { href: vers("/actes/annonce_legale"), label: "Suivre l'annonce" })
+        : pas("hourglass", "Attendre la décision du greffe", suivi.libelle, "Regardez le Guichet unique chaque jour : Légalgo n'y est pas relié. Notez ici la décision, ou la correction demandée.", { href: vers("/depot"), label: "Suivre le dépôt" });
+    case "regulariser": {
+      const { objectif_le } = demandeDuGreffe(dossier)!;
+      const autres = pointsDuDossier(charge).length;
+      const depasse = Date.parse(objectif_le) < Date.now();
+      return pas(
+        "warning-circle",
+        "Répondre au greffe",
+        depasse ? "Le délai de 48 heures est dépassé" : `À faire avant le ${formatDateTime(objectif_le)}`,
+        `${depasse ? `Il fallait répondre avant le ${formatDateTime(objectif_le)}.` : `Objectif : répondre avant le ${formatDateTime(objectif_le)}.`}${autres > 0 ? ` ${pluriel(autres, "point est aussi à régler", "points sont aussi à régler")} dans les documents.` : ""}`,
+        { href: vers("/depot"), label: "Voir la demande" },
+        { constat: "Le greffe demande une correction" }
+      );
+    }
+    case "deposer": {
+      const rejete = dossier.depots?.some(({ etat }) => etat === "rejete");
+      return pas(
+        "bank",
+        rejete ? "Déposer de nouveau à l'INPI" : "Déposer la formalité à l'INPI",
+        rejete ? "Le greffe a rejeté le premier dépôt" : "Toutes les pièces sont réunies",
+        "Déposez vous-même sur le Guichet unique : Légalgo n'y est pas relié. Notez ensuite la référence et ajoutez la preuve du dépôt.",
+        { href: vers("/depot"), label: "Préparer le dépôt" }
+      );
+    }
+    case "cloturer":
+      return pas("seal-check", "Remettre le dossier au cabinet", "Tout est réuni", "Vérifiez les documents ci-dessous, puis remettez-les. Le cabinet les trouve dans son espace, et le dossier est clos.", null);
     case "termine":
-      return pas("seal-check", "Livraison et facturation à effectuer", "", "Les démarches sont faites. Prévenez le cabinet avec le message prêt ci-dessous. Aucun e-mail ne part d'ici.", null);
+      return pas("seal-check", "La formalité est terminée", "", "Les documents sont remis au cabinet et le dossier est clos. La facturation se fait hors de Légalgo.", null);
     case "lire":
     case "a_calculer":
       return pas("waveform", "Légalgo lit les documents", "Quelques secondes", "La page se met à jour toute seule.", null);

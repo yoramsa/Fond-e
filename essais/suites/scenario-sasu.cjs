@@ -199,7 +199,7 @@ let courante;
   const nCab = await compte(pourCabinet);
   ok(
     "demande répartie : qui répond, et où",
-    (await compte(pourClient)) > 0 && nCab === 4 && /sans lien|dans son espace/i.test(await pourCabinet.innerText()),
+    (await compte(pourClient)) > 0 && nCab === 5 && /sans lien|dans son espace/i.test(await pourCabinet.innerText()),
     prop,
   );
   await pourClient.getByLabel(/^Options : .*père du président/).click();
@@ -384,7 +384,7 @@ let courante;
   ok("contradiction en tête de file", /Atelier Boréal|Camille Durantin/.test(await T(eq)), await T(eq));
   await cab.goto(BASE + "/cabinet/formalites");
   t = await T(cab);
-  ok("cabinet : seulement ses 4 éléments", t.includes("À vous : 4 éléments") && !/contradiction/i.test(t), t);
+  ok("cabinet : seulement ses 5 éléments", t.includes("À vous : 5 éléments") && !/contradiction/i.test(t), t);
   await vue(cab, "cabinet liste");
   await cab.goto(BASE + "/cabinet");
   await vue(cab, "cabinet accueil");
@@ -403,13 +403,24 @@ let courante;
   const cabBrut = await cab.locator("main").textContent();
   await vue(cab, "cabinet commence");
   await cab.getByRole("button", { name: "Commencer" }).click();
-  await cab.locator("form #question").waitFor();
-  const fin = await parcourir(cab, [
+  await cab.getByRole("heading", { name: "Lettre de mission signée" }).waitFor();
+  const DU_CABINET = [
     ["premier exercice", "2027-12-31"],
     ["régime fiscal", "Impôt sur les sociétés"],
     ["TVA", "Réel simplifié"],
     ["rémunéré", "Non"],
-  ]);
+  ];
+  // La lettre de mission vient du cabinet, déjà signée : Légalgo la garde, sans la rédiger.
+  let fin = await parcourir(cab, DU_CABINET);
+  ok("cabinet : sa lettre de mission lui est demandée", fin.arret.includes("Lettre de mission signée"), fin.arret);
+  await cab.getByLabel("Choisir un fichier", { exact: true }).and(cab.locator("input")).setInputFiles({
+    name: "lettre-de-mission.pdf", mimeType: "application/pdf", buffer: await navigateurPdf("LETTRE DE MISSION\nEntre le cabinet Lumière et Madame Camille DURANTIN\nPour la création de sa société."),
+  });
+  await cab.getByRole("heading", { name: /C'est bien reçu|C'est bon/ }).waitFor({ timeout: 60000 });
+  await vue(cab, "cabinet lettre de mission");
+  await suivant(cab, () => cab.getByRole("button", { name: /Continuer|Terminer/ }).click());
+  const reste = await parcourir(cab, DU_CABINET);
+  fin = { vues: [...fin.vues, ...reste.vues], arret: reste.arret };
   ok("questions du cabinet seulement", fin.vues.length === 4 && !/banque/.test(cabBrut + fin.vues), fin.vues.join(" / ") + fin.arret);
   await cab.getByRole("heading", { name: "Vos réponses sont envoyées" }).waitFor();
   await vue(cab, "cabinet a repondu");
@@ -418,6 +429,19 @@ let courante;
   ok("cabinet : plus rien à faire", /n'avez rien à faire/.test(await T(cab)) && !/À vous :/i.test(await T(cab)), await T(cab));
 
   // 5. L'équipe tranche et redemande une fois
+  // La lettre n'a pas de règle de lecture : une personne l'ouvre et dit que c'est elle.
+  await eq.goto(D);
+  await lu(eq);
+  await eq.goto(D + "/documents");
+  await eq.locator("main").getByRole("link", { name: /lettre-de-mission/ }).first().click();
+  await eq.waitForURL(/documents\/[0-9a-f-]{36}/);
+  await eq.getByRole("heading", { name: "Quel est ce document ?" }).waitFor();
+  await vue(eq, "equipe lettre de mission");
+  await eq.getByRole("button", { name: "Lettre de mission", exact: true }).first().click();
+  await eq.waitForTimeout(1500);
+  await lu(eq);
+  await eq.goto(D + "/documents");
+  ok("lettre de mission : reconnue par une personne, gardée dans le dossier", (await T(eq)).includes("Lettre de mission"), await T(eq));
   // Lecture corrigée depuis la comparaison, dans un sens puis dans l'autre : le fichier, lui, ne change pas.
   const corriger = async () => {
     await eq.getByRole("button", { name: "Corriger", exact: true }).click();
@@ -630,7 +654,7 @@ let courante;
   await cab.goto(BASE + "/cabinet/dossiers/" + id + "/statuts");
   ok("cabinet : pas de relecture tant qu'elle n'est pas demandée", !cab.url().endsWith("/statuts"), cab.url());
   const demanderRelecture = async () => {
-    await eq.getByRole("button", { name: "Lui demander de valider" }).click();
+    await eq.getByRole("button", { name: "Demander au cabinet" }).click();
     await eq.getByText("Le cabinet doit relire ces statuts").waitFor();
     await cab.goto(BASE + "/cabinet");
     // Un autre dossier du cabinet peut attendre aussi : le panneau en montre alors la liste.
@@ -667,12 +691,17 @@ let courante;
   await eq.getByRole("button", { name: "Revenir au projet provisoire" }).click();
   await eq.getByRole("heading", { name: "Le projet de statuts est prêt, relisez-le" }).waitFor();
   const definitif = eq.getByRole("button", { name: "Passer en définitif" });
-  ok("définitif : impossible sans la validation de l'expert-comptable", await definitif.isDisabled());
+  ok("définitif : impossible sans l'accord du cabinet ou du client", await definitif.isDisabled());
+  const noterAccord = async () => {
+    await eq.getByLabel("Le cabinet ou le client a accepté ce texte exact").check();
+    ok("accord reçu ailleurs : il faut dire de qui", await definitif.isDisabled());
+    await eq.getByLabel("Qui a donné son accord, et comment ?").fill("Léa Morel, du cabinet Lumière, par e-mail");
+    await definitif.click();
+  };
   await eq.getByLabel("Ville de signature").fill("Lyon");
   await eq.getByLabel("Date de signature").fill("2027-02-01");
-  await eq.getByLabel("L'expert-comptable a relu et validé ce texte").check();
   await vue(eq, "equipe statuts a valider");
-  await definitif.click();
+  await noterAccord();
   await eq.getByRole("heading", { name: "Les statuts sont prêts à signer" }).waitFor();
   t = (await eq.getByRole("region", { name: "Statuts à signer" }).innerText()).replace(/[\u00a0\u202f]/g, " ");
   ok("définitif : plus aucune mention provisoire, ville et date écrites", !/provisoire|projet de statuts|à remplir/i.test(t) && t.includes("à Lyon, le 1er février 2027"), t.slice(0, 400) + t.slice(-900));
@@ -697,13 +726,12 @@ let courante;
   await eq.locator("#case-mandat_president").fill("4");
   await eq.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await eq.getByText("Le dossier a changé depuis la validation").waitFor();
-  ok("signature : l'envoi périmé est signalé", (await T(eq)).includes("Le texte a changé depuis l'envoi à la signature"));
+  ok("signature : l'envoi périmé est signalé", (await T(eq)).includes("Le texte a changé depuis l'envoi"));
   await vue(eq, "equipe signature a renvoyer");
   await eq.getByRole("button", { name: "C'est annulé" }).click();
-  await eq.getByText("Le texte a changé depuis l'envoi à la signature").waitFor({ state: "detached" });
+  await eq.getByText("Le texte a changé depuis l'envoi").waitFor({ state: "detached" });
   ok("définitif : perdu dès que le texte change", (await eq.getByRole("region", { name: "Projet de statuts" }).innerText()).includes("PROJET DE STATUTS"));
-  await eq.getByLabel("L'expert-comptable a relu et validé ce texte").check();
-  await definitif.click();
+  await noterAccord();
   await eq.getByRole("button", { name: "Revenir au projet provisoire" }).click();
   await eq.getByRole("heading", { name: "Le projet de statuts est prêt, relisez-le" }).waitFor();
   ok("définitif : retour au provisoire possible", (await definitif.count()) === 1);
@@ -768,8 +796,7 @@ let courante;
 
   // Du texte validé jusqu'aux statuts signés.
   await eq.goto(D + "/statuts");
-  await eq.getByLabel("L'expert-comptable a relu et validé ce texte").check();
-  await definitif.click();
+  await noterAccord();
   await eq.getByLabel("Où faites-vous signer ?").selectOption("Universign");
   await eq.getByRole("button", { name: "Je les ai envoyés" }).click();
   await eq.getByRole("heading", { name: "Les statuts sont à la signature" }).waitFor();
@@ -785,6 +812,20 @@ let courante;
   await eq.goto(D);
   await lu(eq);
   await eq.goto(D + "/statuts");
+  // Un fichier signé ne suffit pas : une personne le compare au texte accepté.
+  const comparer = eq.getByRole("region", { name: "Comparer les statuts signés" });
+  await comparer.waitFor();
+  ok("statuts signés : pas encore comptés avant la comparaison", !(await T(eq)).includes("Les statuts sont signés"));
+  ok("statuts signés : impossible à confirmer sans tout vérifier", await comparer.getByRole("button", { name: "C'est le bon texte" }).isDisabled());
+  await vue(eq, "equipe statuts a comparer");
+  for (const point of [/mot pour mot/, /ville et la date/, /signature est présente/]) await comparer.getByLabel(point).check();
+  await comparer.getByRole("button", { name: "C'est le bon texte" }).click();
+  await eq.getByText("Les statuts sont signés").first().waitFor();
+  await eq.getByText("Versions et réponses").click();
+  t = await T(eq);
+  ok("statuts : chaque version et chaque accord restent consultables", /version 1/.test(t) && t.includes("Le cabinet a accepté") && t.includes("Accord reçu : Léa Morel"), t.slice(-1500));
+  const ancienne = await eq.request.get(BASE + (await eq.getByRole("link", { name: "Projet, version 1", exact: true }).getAttribute("href")));
+  ok("statuts : la version 1 est relue mot pour mot", ancienne.status() === 200 && (await ancienne.text()).includes("PROJET DE STATUTS"));
   t = await T(eq);
   ok("signature : terminée quand le fichier signé est accepté", t.includes("Les statuts sont signés"), t.slice(0, 900));
   await vue(eq, "equipe signature faite");
@@ -799,7 +840,7 @@ let courante;
     await eq.goto(D + "/informations");
     await eq.evaluate(() => document.querySelectorAll("main details").forEach((d) => (d.open = true)));
     const ligne = eq.locator("main li").filter({ hasText: question }).last();
-    await ligne.getByRole("button", { name: /Légalgo dépose/.test(question) ? "Oui" : "Non", exact: true }).click();
+    await ligne.getByRole("button", { name: "Non", exact: true }).click();
     await eq.waitForTimeout(800);
     await eq.goto(D);
   }
@@ -826,6 +867,10 @@ let courante;
   acte = await feuille();
   ok("acte validé : la mention provisoire disparaît", !/provisoire/i.test(acte) && /LISTE DES SOUSCRIPTEURS/.test(acte), acte);
   await vue(eq, "equipe acte definitif");
+  await eq.getByLabel("Où faites-vous signer ?").selectOption("Yousign");
+  await eq.getByRole("button", { name: "Je l'ai envoyée" }).click();
+  await eq.getByText(/Yousign, envoi noté le/).waitFor();
+  ok("acte : l'envoi à la signature est suivi", true);
   await eq.getByRole("link", { name: "Déposer la liste signée" }).click();
   await eq.waitForURL(/deposer\/souscripteurs/);
   await deposer("liste.pdf", await navigateurPdf(acte));
@@ -878,9 +923,21 @@ let courante;
   acte = await feuille();
   ok("annonce : texte complet, à la date des statuts signés", /Par acte sous seing privé en date du \d/.test(acte) && !acte.includes("à compléter"), acte);
   await vue(eq, "equipe acte annonce");
+  await eq.getByLabel("L'expert-comptable a relu et validé ce texte").check();
+  await eq.getByRole("button", { name: "Passer en définitif" }).click();
+  await eq.getByLabel("À quel journal ou à quel site ?").fill("Le Courrier fictif");
+  await eq.getByRole("button", { name: "Je l'ai envoyée" }).click();
+  await eq.getByText(/Le Courrier fictif, envoi noté le/).waitFor();
+  await eq.getByLabel("Date de parution").fill("2027-02-03");
+  await eq.getByLabel("Référence de l'annonce").fill("CF-2027-88");
+  await eq.getByRole("button", { name: "Enregistrer la parution" }).click();
+  await eq.waitForTimeout(1200);
+  await eq.reload();
+  ok("annonce : support, date et référence gardés", (await eq.getByLabel("Référence de l'annonce").inputValue()) === "CF-2027-88" && (await eq.getByLabel("Date de parution").inputValue()) === "2027-02-03");
+  await vue(eq, "equipe annonce envoyee");
   await eq.goto(D);
   t = await T(eq);
-  ok("après les signatures : l'annonce, sans fausse contradiction", t.includes("annonce légale") && !/contredisent/i.test(t), t);
+  ok("après les signatures : l'annonce, sans fausse contradiction", /l'annonce/.test(t) && !/contredisent/i.test(t), t);
   // Le texte de l'annonce n'est pas la preuve de sa parution, même si une personne le choisit.
   const fichierAnnonce = await navigateurPdf(acte);
   await eq.goto(D + "/deposer/annonce_legale");
@@ -904,10 +961,106 @@ let courante;
   const suiviCab = BASE + "/cabinet/dossiers/" + id;
   await cab.goto(suiviCab);
   ok("cabinet, avant le Kbis : aucune création annoncée", !/est créée/.test(await T(cab)));
+
+  // Le dépôt : toutes les pièces, la preuve, puis la référence.
+  const repondreQuestions = async () => {
+    for (let i = 0; i < 6; i++) {
+      await eq.goto(D);
+      await lu(eq);
+      if (!(await eq.locator("[aria-label=Maintenant] a", { hasText: "Répondre" }).count())) return;
+      const question = (await eq.locator("[aria-label=Maintenant] h2").first().innerText()).replace(/\u2060/g, "").slice(0, 24);
+      await eq.goto(D + "/informations");
+      await eq.evaluate(() => document.querySelectorAll("main details").forEach((d) => (d.open = true)));
+      await eq.locator("main li").filter({ hasText: question }).last().getByRole("button", { name: "Non", exact: true }).click();
+      await eq.waitForTimeout(800);
+    }
+  };
+  await repondreQuestions();
+  t = await T(eq);
+  ok("dépôt : proposé quand toutes les pièces sont là", t.includes("Déposer la formalité à l'INPI"), t);
+  await eq.getByRole("link", { name: "Préparer le dépôt" }).click();
+  await eq.waitForURL(/\/depot$/);
+  t = await T(eq);
+  ok("dépôt : les pièces à joindre sont réunies", t.includes("Les pièces à joindre") && t.includes("Procuration") && !/À obtenir|À faire signer/.test(t), t);
+  await eq.getByLabel("Référence du dépôt").fill("J00987654");
+  ok("dépôt : rien ne se note sans la preuve", await eq.getByRole("button", { name: "Noter le dépôt" }).isDisabled());
+  await vue(eq, "equipe depot a faire");
+  const preuve = async (nomFichier) => {
+    await eq.goto(D + "/deposer/preuve_depot");
+    await deposer(nomFichier, await navigateurPdf("Récépissé fictif " + nomFichier));
+    await eq.getByRole("button", { name: "C'est bien ce document" }).click({ timeout: 60000 });
+    await convient();
+    await eq.getByRole("link", { name: "Voir la suite" }).click();
+    await eq.waitForURL(/\/depot$/);
+  };
+  const noterDepot = async (reference) => {
+    await eq.getByLabel("Référence du dépôt").fill(reference);
+    await eq.getByRole("button", { name: "Noter le dépôt" }).click();
+    await eq.getByRole("heading", { name: "Qu'a répondu le greffe ?" }).waitFor();
+  };
+  await preuve("preuve-1.pdf");
+  await noterDepot("J00987654");
+  await vue(eq, "equipe depot note");
+  await cab.goto(suiviCab);
+  t = await T(cab);
+  ok("cabinet : voit que le greffe étudie le dossier, sans rien à faire", /Étape 6 sur 7/i.test(await cab.locator("main").textContent()) && /n'avez rien à faire/.test(t), t);
+
+  // Le greffe demande une correction : 48 heures, puis il reprend la main.
+  await eq.getByLabel("Il demande une correction").check();
+  ok("greffe : une demande sans motif ne s'enregistre pas", await eq.getByRole("button", { name: "Enregistrer", exact: true }).isDisabled());
+  await eq.getByLabel("Que demande-t-il ?").fill("Préciser l'adresse du siège.");
+  await eq.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await eq.getByRole("region", { name: "Demande du greffe" }).waitFor();
+  await vue(eq, "equipe greffe demande");
+  await eq.goto(BASE + "/equipe?q=boréal+durantin");
+  ok("greffe : sa demande est en tête, avec l'échéance", /Répondre au greffe/.test(await T(eq)) && /À faire avant le/.test(await T(eq)), await T(eq));
+  await cab.goto(suiviCab);
+  t = await T(cab);
+  ok("cabinet : informé simplement, jamais du motif interne", t.includes("éponse au greffe") && !t.includes("Préciser l'adresse"), t);
+  await eq.goto(D + "/depot");
+  await eq.getByLabel("Qu'avez-vous répondu sur le Guichet unique ?").fill("Adresse complétée.");
+  await eq.getByRole("button", { name: "J'ai répondu au greffe" }).click();
+  await eq.getByRole("heading", { name: "Qu'a répondu le greffe ?" }).waitFor();
+
+  // Un rejet : on dépose de nouveau, avec une nouvelle preuve.
+  await eq.getByLabel("Il rejette le dépôt").check();
+  await eq.getByLabel("Pourquoi ?").fill("Pièce illisible.");
+  await eq.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await eq.getByRole("heading", { name: "Déposer de nouveau" }).waitFor();
+  await eq.getByLabel("Référence du dépôt").fill("J00987999");
+  ok("rejet : l'ancienne preuve ne sert pas deux fois", await eq.getByRole("button", { name: "Noter le dépôt" }).isDisabled(), await T(eq));
+  await vue(eq, "equipe depot rejete");
+  await preuve("preuve-2.pdf");
+  await noterDepot("J00987999");
+  await eq.getByLabel("Le dossier est accepté").check();
+  await eq.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await eq.getByRole("heading", { name: "Le greffe a accepté le dossier" }).waitFor();
+  t = await T(eq);
+  ok("dépôt : tout l'historique reste lisible", t.includes("J00987654") && t.includes("Pièce illisible.") && t.includes("Adresse complétée."), t);
+  await vue(eq, "equipe depot accepte");
   await eq.goto(D + "/deposer/kbis");
   await deposer("kbis.pdf", await navigateurPdf("Greffe du Tribunal de commerce de Lyon\nExtrait Kbis\nEXTRAIT D'IMMATRICULATION PRINCIPALE AU REGISTRE DU COMMERCE ET DES SOCIÉTÉS\nImmatriculation au RCS, numéro : 732 829 320 R.C.S. Lyon\nDénomination ou raison sociale : ATELIER BORÉAL\nForme juridique : Société par actions simplifiée unipersonnelle"));
   await convient();
   await eq.goto(D);
+  t = await T(eq);
+  ok("Kbis reçu : rien n'est encore clos", !t.includes("Message pour le cabinet") && !t.includes("Remettre et clore"), t);
+  await cab.goto(suiviCab);
+  t = await T(cab);
+  ok("cabinet : prend son Kbis dès qu'il arrive", t.includes("La société est créée") && t.includes("Télécharger le Kbis") && !/formalité (est )?terminée/i.test(t), t);
+  await vue(cab, "cabinet kbis");
+  await repondreQuestions();
+  await eq.goto(D + "/deposer/statuts_enregistres");
+  await deposer("statuts-enregistres.pdf", pdf);
+  await eq.getByRole("button", { name: "C'est bien ce document" }).click({ timeout: 60000 });
+  await convient();
+  await repondreQuestions();
+  const remise = eq.getByRole("region", { name: "Remise au cabinet" });
+  await remise.waitFor();
+  ok("remise : impossible sans avoir vérifié les documents", await remise.getByRole("button", { name: "Remettre et clore le dossier" }).isDisabled(), await T(eq));
+  await vue(eq, "equipe remise");
+  await remise.getByLabel("J'ai ouvert et vérifié ces documents").check();
+  await remise.getByRole("button", { name: "Remettre et clore le dossier" }).click();
+  await eq.getByRole("heading", { name: "La formalité est terminée" }).waitFor();
   t = await T(eq);
   ok("fin : le message pour le cabinet est prêt", t.includes("Message pour le cabinet") && /est créée et immatriculée sous le numéro 732\s829\s320/.test(t) && t.includes(suiviCab), t);
   await vue(eq, "equipe fin");
@@ -916,12 +1069,12 @@ let courante;
   await vue(cab, "cabinet accueil fin");
   await cab.getByRole("region", { name: "Sociétés créées" }).locator(`a[href$="${id}"]`).filter({ hasText: "Voir les documents" }).click();
   await cab.waitForURL(suiviCab);
-  for (const [bouton, attendu] of [["Télécharger le Kbis", "kbis.pdf"], ["Télécharger les statuts signés", "statuts-signes.pdf"]]) {
+  for (const [bouton, attendu] of [["Télécharger le Kbis", "kbis.pdf"], ["Télécharger les statuts enregistrés", "statuts-enregistres.pdf"], ["Télécharger les statuts signés", "statuts-signes.pdf"]]) {
     const recu = await cab.request.get(BASE + (await cab.getByRole("link", { name: bouton }).getAttribute("href")));
     ok("cabinet : " + bouton, recu.status() === 200 && (recu.headers()["content-disposition"] ?? "").includes(attendu), recu.headers()["content-disposition"]);
   }
   t = await T(cab);
-  ok("fin : livraison et facturation encore à effectuer", /Étape 7 sur 7|à effectuer/i.test(t) && /À livrer et facturer/i.test(t) && !/formalité (est )?terminée/i.test(t), t);
+  ok("fin : la formalité est terminée, sans parler de facturation", /formalité (est )?terminée/i.test(t) && !/factur/i.test(t), t);
   await vue(cab, "cabinet dossier fin");
   await cab.goto(suiviCab + "/documents");
   t = await T(cab);
@@ -930,12 +1083,14 @@ let courante;
   await cab.goto(suiviCab + "/suivi");
   await cab.getByText("la société est immatriculée").waitFor();
   t = await T(cab);
-  ok("suivi : les étapes clés ressortent, le courant est réuni", t.includes("Les statuts signés sont arrivés") && !/Légalgo a lu/.test(t), t);
+  ok("suivi : les étapes clés ressortent, le courant est réuni", t.includes("Le greffe a accepté le dossier") && !/Légalgo a lu/.test(t), t);
   const montres = await cab.locator("main ol > li").count();
   ok("suivi : cinq événements d'abord, sans relire l'historique", montres === 5, montres);
   await cab.getByRole("button", { name: "Afficher l'historique complet" }).click();
   await cab.getByText("La formalité a été confiée à Légalgo").waitFor();
   ok("suivi : l'historique complet à la demande", (await cab.locator("main ol > li").count()) > 5);
+  t = await T(cab);
+  ok("suivi : tout le parcours y reste, sans le motif du greffe", ["Les statuts signés sont arrivés", "La formalité a été déposée à l'INPI", "Le greffe demande une correction", "Le greffe a rejeté le dépôt"].every((x) => t.includes(x)) && !/Pièce illisible|Préciser l'adresse/.test(t), t);
   await cab.goto(suiviCab + "/informations");
   const ficheSociete = await cab.locator('main a[href^="/cabinet/societes/"]').first().getAttribute("href");
   await cab.goto(BASE + "/cabinet/documents?societe=" + ficheSociete.split("/").at(-1));
@@ -950,6 +1105,22 @@ let courante;
   await vue(cab, "cabinet suivi fin");
   ok("acte : fermé au cabinet", !(await (await cab.goto(D + "/actes/procuration")).text()).includes("donne pouvoir") && !/wordprocessing/.test((await cab.request.get(D + "/actes/procuration/fichier")).headers()["content-type"] ?? ""));
   ok("acte : un document sans modèle n'a pas de page", (await eq.goto(D + "/actes/kbis")).status() === 404);
+  // Un dossier clos ne bouge plus. Il se rouvre avec un motif, et garde sa remise.
+  await entrer(cl, lien);
+  ok("client : sa société est créée, plus rien ne lui est demandé", (await T(cl)).includes("Votre société est créée"), await T(cl));
+  await vue(cl, "client fin");
+  await eq.goto(D + "/informations");
+  await eq.getByRole("button", { name: /Modifier : Quel montant souhaitez-vous/ }).click();
+  await eq.locator("#info-capital").fill("9000");
+  await eq.getByRole("button", { name: "Enregistrer" }).click();
+  await eq.locator("main [role=alert], main .erreur").first().waitFor();
+  await eq.goto(D);
+  ok("dossier clos : une modification est refusée", (await T(eq)).includes("La formalité est terminée"));
+  await eq.getByText("Rouvrir ce dossier").click();
+  await eq.getByLabel("Pourquoi le rouvrir ?").fill("Vérification du lien client.");
+  await eq.getByRole("button", { name: "Rouvrir", exact: true }).click();
+  await eq.getByRole("region", { name: "Remise au cabinet" }).waitFor();
+  ok("dossier rouvert : il se remet au travail", true);
   // 8. Sécurité du lien
   const intrus = await page("intrus", tel);
   await entrer(intrus, lien.slice(0, -1) + (lien.endsWith("0") ? "1" : "0"));

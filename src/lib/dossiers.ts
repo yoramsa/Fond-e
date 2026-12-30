@@ -1,9 +1,11 @@
+import { type Suivi, suivre } from "@/lib/engine/parcours";
 import "server-only";
 import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { avec, requireCabinetMember, requireEquipe, type CabinetContext, type EquipeContext } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
-import { suivre, type Alerte, type Destinataire, type DossierSuivi, type LienClient, type Suivi } from "@/lib/engine/demandes";
+import { type Alerte, type Destinataire, type DossierSuivi, type LienClient } from "@/lib/engine/demandes";
+import type { Cloture, Depot } from "@/lib/engine/depot";
 import { isUuid } from "@/lib/engine/documents";
 import {
   evaluerDossier,
@@ -13,7 +15,6 @@ import {
   type Verification,
 } from "@/lib/engine/evaluation";
 import type { Information } from "@/lib/engine/informations";
-import { suivreSignature } from "@/lib/engine/statuts/preparer";
 import { MOTEUR } from "@/lib/engine/regles";
 
 /** Tout ce que le moteur doit connaître d'un dossier pour l'évaluer et dire quoi faire ensuite. */
@@ -25,7 +26,10 @@ export const EVALUATION_SELECT = `formality_type, client_full_name, company_name
   demandes(id, destinataire, message, created_at, annulee_le,
     demande_elements(id, genre, code, libelle, aide, provisoire, rang, created_at)),
   liens_client(created_at, expire_le, revoque_le, premier_acces),
-  alertes_courrier(id, destinataire, genre, reglee_le)`;
+  alertes_courrier(id, destinataire, genre, reglee_le),
+  depots(id, reference, depose_le, etat, decide_le, motif, document_id, created_at,
+    regularisations(id, recue_le, objectif_le, motif, repondue_le, reponse)),
+  clotures(id, documents, cloture_le, rouverte_le, motif)`;
 
 type Analyse = DocumentBrut["analyse"];
 type OrigineDocument = "cabinet" | "equipe" | "client";
@@ -43,6 +47,8 @@ export type LigneDossier = DossierBrut &
     verifications: Verification[];
     liens_client: LienClient[];
     alertes_courrier?: Alerte[];
+    depots?: Depot[];
+    clotures?: Cloture[];
   };
 
 export function evaluer(ligne: LigneDossier): { evaluation: EvaluationDossier; suivi: Suivi } {
@@ -53,7 +59,7 @@ export function evaluer(ligne: LigneDossier): { evaluation: EvaluationDossier; s
       analyse: Array.isArray(analyse) ? (analyse[0] ?? null) : analyse,
     }));
   const evaluation = evaluerDossier(ligne, documents, ligne.verifications, MOTEUR);
-  return { evaluation, suivi: suivreSignature(ligne, evaluation, suivre(ligne, evaluation)) };
+  return { evaluation, suivi: suivre(ligne, evaluation) };
 }
 
 export type DossierCharge = LigneDossier & {

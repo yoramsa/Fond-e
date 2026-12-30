@@ -1,6 +1,6 @@
 import { formalite } from "@/lib/engine/formalites";
 
-/** Les sept étapes de l'organigramme. Le moteur suit les six premières ; la septième reste à venir. */
+/** Les sept étapes de l'organigramme, toutes suivies par le moteur. La facturation se fait hors de Légalgo. */
 export const ETAPES = [
   "Ouverture et collecte",
   "Audit et rédaction",
@@ -8,25 +8,22 @@ export const ETAPES = [
   "Finalisation et signatures",
   "Publicité et dépôt INPI",
   "Instruction du greffe",
-  "Livraison et facturation",
+  "Livraison",
 ] as const;
 
-/** Ce qui vient après chaque étape, en une phrase. À la septième, il ne reste qu'elle. */
+/** Ce qui vient après chaque étape, en une phrase. */
 export const ENSUITE = [
   "Légalgo rédige le projet de statuts.",
   "Les statuts sont validés, puis le capital est déposé.",
   "Votre client signe les documents définitifs.",
   "L'annonce légale paraît, puis le dossier est déposé à l'INPI.",
   "Le greffe étudie le dossier et délivre le Kbis.",
-  "Les documents sont remis et la formalité est facturée.",
-  "La livraison et la facturation restent à effectuer.",
+  "Légalgo remet les documents au cabinet et clôt le dossier.",
+  "Légalgo réunit les derniers documents, puis clôt le dossier.",
 ] as const;
 
-/** Ce que le moteur appelle « Terminé » : ses six étapes sont faites, la septième reste à effectuer. */
-export const RESTE_A_LIVRER = "Livraison et facturation à effectuer";
-
-/** Place, de 1 à 7, de l'étape nommée par le moteur. */
+/** Place, de 1 à 7, de l'étape nommée par le moteur. 8 : tout est fait. */
 export function rangEtape(formalityType: string, label: string): number {
-  if (label === "Terminé") return 7;
+  if (label === "Terminé") return ETAPES.length + 1;
   return Math.max(0, formalite(formalityType)?.etapes.findIndex((etape) => etape.label === label) ?? 0) + 1;
 }

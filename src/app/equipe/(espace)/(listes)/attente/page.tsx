@@ -10,7 +10,7 @@ import { Vide } from "@/components/ui/vide";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
 import { lireReglagesCourrier } from "@/lib/courriers";
 import { chargerDossiers } from "@/lib/dossiers";
-import { anciennete, insecable, pluriel } from "@/lib/format";
+import { anciennete, depuis, insecable, pluriel } from "@/lib/format";
 import { attente } from "@/lib/points";
 import { compterFile, equipeAJour, lireFile, PAR_PAGE } from "@/lib/suivi";
 import styles from "./page.module.css";
@@ -20,9 +20,10 @@ export default async function EnAttentePage({ searchParams }: { searchParams: Pr
   const parametres = await searchParams;
   const chez = parametres.chez === "client" || parametres.chez === "cabinet" ? parametres.chez : undefined;
   const page = lirePage(parametres.page);
-  const [comptes, { lignes, total }, reglages] = await Promise.all([
+  const [comptes, { lignes, total }, organismes, reglages] = await Promise.all([
     compterFile(personne, {}),
     lireFile(personne, { attendu: chez ?? ["client", "cabinet"], page }, "priorite"),
+    lireFile(personne, { attendu: "organisme", page: 1, taille: 50 }, "priorite"),
     lireReglagesCourrier(personne.supabase),
   ]);
   const charges = await chargerDossiers(personne.supabase, lignes.map(({ id }) => id));
@@ -56,7 +57,39 @@ export default async function EnAttentePage({ searchParams }: { searchParams: Pr
           ))}
         </nav>
       </div>
-      {presentees.length === 0 ? (
+      {organismes.lignes.length > 0 && !chez && page === 1 ? (
+        <section className={styles.groupe}>
+          <h2>
+            Chez un organisme
+            <small>Légalgo n&apos;y est pas relié : regardez chaque jour</small>
+          </h2>
+          <ul className={styles.temps}>
+            {organismes.lignes.map((ligne) => (
+              <li key={ligne.id}>
+                <Link href={adresseDossier(ligne.id)} className={styles.nom}>
+                  <b>{nomDossier(ligne)}</b>
+                  <small>{ligne.cabinet}</small>
+                </Link>
+                <div className={styles.quoi}>
+                  <small>{ligne.etape}</small>
+                  <span>{ligne.libelle}</span>
+                </div>
+                <p className={styles.signe}>
+                  <Icone nom="clock" />
+                  {depuis(ligne.depuis)}
+                </p>
+                <span className={liste.age}>{anciennete(ligne.depuis)}</span>
+              </li>
+            ))}
+          </ul>
+          {organismes.total > organismes.lignes.length ? (
+            <Link href={adresse("/equipe/dossiers", { etat: "attente" })} className="lien">
+              Voir les {organismes.total} dossiers
+            </Link>
+          ) : null}
+        </section>
+      ) : null}
+      {presentees.length === 0 && (organismes.total === 0 || chez) ? (
         <Vide icone="hourglass" titre="Personne n'est attendu">
           <p>Quand une demande est validée, le dossier attend ici la réponse du client ou du cabinet.</p>
           <Link href="/equipe" className="lien">

@@ -14,12 +14,12 @@ import { cabinetAJour, compterFormalites, lireFile, PAR_PAGE, type CompteCabinet
 export const metadata: Metadata = { title: "Formalités" };
 
 const ETATS: Record<string, { label: string; compte: (n: CompteCabinet) => number; filtre: Partial<FiltresFile>; discret?: true }> = {
-  encours: { label: "En cours", compte: (n) => n.toutes - n.termine, filtre: { attendu: ["equipe", "legalgo", "cabinet", "client"] } },
+  encours: { label: "En cours", compte: (n) => n.toutes - n.termine, filtre: { attendu: ["equipe", "legalgo", "organisme", "cabinet", "client"] } },
   vous: { label: "À vous", compte: (n) => n.vous, filtre: { aVous: true } },
-  legalgo: { label: "Légalgo", compte: (n) => n.legalgo, filtre: { aVous: false, attendu: ["equipe", "legalgo", "cabinet"] } },
+  legalgo: { label: "Légalgo", compte: (n) => n.legalgo, filtre: { aVous: false, attendu: ["equipe", "legalgo", "organisme", "cabinet"] } },
   client: { label: "Client", compte: (n) => n.client, filtre: { aVous: false, attendu: "client" } },
   attente: { label: "Sans réponse", compte: (n) => n.sans_reponse, filtre: { sansReponse: true }, discret: true },
-  termine: { label: "À livrer et facturer", compte: (n) => n.termine, filtre: { aVous: false, attendu: "personne" } },
+  termine: { label: "Terminées", compte: (n) => n.termine, filtre: { aVous: false, attendu: "personne" } },
 };
 const TRIS: { valeur: Tri; label: string }[] = [
   { valeur: "activite", label: "Dernière activité" },

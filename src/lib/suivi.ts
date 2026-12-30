@@ -1,7 +1,8 @@
+import type { Action, Attendu } from "@/lib/engine/parcours";
 import "server-only";
 import { cache } from "react";
 import { evaluer, EVALUATION_SELECT, type LigneDossier } from "@/lib/dossiers";
-import { suivreElements, type Action, type Attendu } from "@/lib/engine/demandes";
+import { suivreElements } from "@/lib/engine/demandes";
 import { classerDocuments, identiteSociete } from "@/lib/engine/classement";
 import { aRevoirLe } from "@/lib/engine/revision";
 import { EMPREINTE_REGLES } from "@/lib/engine/regles";
@@ -11,7 +12,7 @@ import { avec, requireCabinetMember, requireEquipe, type CabinetContext, type Eq
 import { createClient } from "@/lib/supabase/server";
 
 /** À augmenter si le calcul de la prochaine action change. */
-const VERSION = `${EMPREINTE_REGLES}.4`;
+const VERSION = `${EMPREINTE_REGLES}.5`;
 const LOT = 25;
 const LOTS_MAX = 12;
 

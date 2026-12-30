@@ -3,11 +3,11 @@ import { Filtres } from "@/components/espace/filtres";
 import liste from "@/components/espace/liste.module.css";
 import { adresse, lirePage, Pagination } from "@/components/espace/pagination";
 import { Avatar } from "@/components/ui/avatar";
-import { ETAPES, RESTE_A_LIVRER, rangEtape } from "@/components/ui/etapes";
+import { rangEtape } from "@/components/ui/etapes";
 import { MiniRoute } from "@/components/ui/route";
 import { Vide } from "@/components/ui/vide";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
-import type { Attendu } from "@/lib/engine/demandes";
+import type { Attendu } from "@/lib/engine/parcours";
 import { isUuid } from "@/lib/engine/documents";
 import { pluriel } from "@/lib/format";
 import { compterFile, equipeAJour, lireFile, PAR_PAGE } from "@/lib/suivi";
@@ -15,8 +15,8 @@ import styles from "./page.module.css";
 
 const ETATS: Record<string, { label: string; attendu: readonly Attendu[] }> = {
   traiter: { label: "À traiter", attendu: ["equipe", "legalgo"] },
-  attente: { label: "En attente", attendu: ["client", "cabinet"] },
-  termines: { label: "À livrer et facturer", attendu: ["personne"] },
+  attente: { label: "En attente", attendu: ["client", "cabinet", "organisme"] },
+  termines: { label: "Terminés", attendu: ["personne"] },
 };
 
 type Parametres = { q?: string; etat?: string; cabinet?: string; page?: string };
@@ -89,9 +89,9 @@ export default async function DossiersPage({ searchParams }: { searchParams: Pro
                 <span className={`${liste.filet} ${styles.cabinet}`}>{ligne.cabinet}</span>
                 <span className={styles.etape}>
                   <MiniRoute rang={rangEtape(ligne.formality_type, ligne.etape)} />
-                  <small>{ligne.action === "termine" ? ETAPES[6] : ligne.etape}</small>
+                  <small>{ligne.etape}</small>
                 </span>
-                <span className={ligne.attendu === "equipe" ? styles.agir : styles.libelle}>{ligne.action === "termine" ? RESTE_A_LIVRER : ligne.libelle}</span>
+                <span className={ligne.attendu === "equipe" ? styles.agir : styles.libelle}>{ligne.libelle}</span>
                 <span className={styles.responsable} title={ligne.responsable_nom ?? "Sans responsable"}>
                   <Avatar nom={ligne.responsable_nom} />
                 </span>

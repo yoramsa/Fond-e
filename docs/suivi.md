@@ -8,7 +8,7 @@
 |---|---|
 | 0. Audit | Fait. Voir `etat-des-etapes.md` |
 | 1. Document pour l'associé | Fait |
-| 2. Parcours SASU complet | À faire |
+| 2. Parcours SASU complet | Fait en local, pas en ligne (migration 0024) |
 | 3. Comptes et sécurité | À faire |
 | 4. Expérience et finitions | À faire |
 | 5. Cadre légal | À faire |
@@ -26,10 +26,21 @@
   Elles contiennent des données personnelles : à supprimer avec l'accord du responsable.
 - Trous de complétude : voir la fin de `etat-des-etapes.md`.
 
+## Lot 2 : le parcours complet
+
+- Ajouté : lettre de mission, accord du cabinet ou du client sur le texte exact, versions gardées, envoi de tous les actes à la signature,
+  comparaison des statuts signés, parution de l'annonce, dépôt INPI et sa preuve, demandes du greffe (48 heures), rejet et nouveau dépôt,
+  remise au cabinet, clôture et réouverture. Règles provisoires : `parcours-sasu.md`.
+- Essais de fin de lot  en local : 18 passages, 1 427 contrôles, 0 échec. 179 tests du moteur, aucune vulnérabilité connue, construction conforme.
+- Tout ce qui se fait hors de Légalgo est noté par l'équipe : rien n'est simulé ni envoyé.
+- Limite : la fin du dossier se voit dans l'espace du cabinet, avec un message à copier. Aucun e-mail automatique ne l'annonce.
+- À la mise en ligne, un dossier déjà ouvert pourra redemander la lettre de mission, et la comparaison de statuts déjà signés.
+
 ## Écart entre les documents
 
 L'offre commerciale promet le dépôt des comptes et « toute autre formalité ». Légalgo ne gère que la création de SASU.
 
 ## Accords à demander
 
-- Mise en ligne du champ du code limité à six chiffres, regroupée avec le lot 2.
+- Mise en ligne du lot 2 et du champ du code limité à six chiffres : migration 0024, puis un déploiement. Retour : `supabase/retour/avant_0024.sql`.
+- Suppression des trois copies de sauvegarde en ligne.

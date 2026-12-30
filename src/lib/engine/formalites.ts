@@ -10,7 +10,7 @@ import { SOURCES, type RegleMeta } from "./regles/types";
 export const CATEGORIES = {
   initial: {
     label: "À fournir pour démarrer",
-    description: "Documents que seul le client possède.",
+    description: "Documents demandés dès l'ouverture, au client ou au cabinet.",
   },
   conditionnel: {
     label: "Selon la situation",
@@ -57,12 +57,21 @@ export type AttenteDefinition = RegleMeta & {
     /** Réponse déduite des pièces ; null si elles ne permettent pas de conclure. */
     deduire?: (faits: Faits) => "oui" | "non" | null;
   };
+  /** À qui le demander, quand ce n'est pas au client. */
+  destinataire?: "cabinet";
+  /** Légalgo l'obtient lui-même : jamais proposé dans une demande. */
+  interne?: true;
+  /** L'information où l'équipe confirme avoir comparé ce document au texte validé. Sans elle, il ne compte pas. */
+  confirmation?: string;
   /** Société concernée par un extrait Kbis : celle qu'on crée, ou une autre. */
   societe?: "creee" | "autre";
 };
 
-/** Étape de l'organigramme. Terminée quand toutes ces attentes sont satisfaites. */
-type EtapeDefinition = { label: string; attentes: readonly string[] };
+/** Ce qui ne se lit dans aucun document : un accord, un dépôt, une décision du greffe, la remise au cabinet. */
+export type FaitEtape = "accord_statuts" | "depot" | "acceptation" | "cloture";
+
+/** Étape de l'organigramme. Terminée quand ses documents sont acceptés et ses faits établis. */
+type EtapeDefinition = { label: string; attentes: readonly string[]; faits?: readonly FaitEtape[] };
 
 export type FormaliteDefinition = {
   /** Forme de la société que cette formalité crée. */
@@ -105,6 +114,18 @@ function information(
   };
 }
 
+/** L'information où l'équipe confirme que les statuts signés sont bien le texte validé : l'identifiant du fichier. */
+export const CONFORMITE_STATUTS = "statuts_conformes";
+/** Ce qui doit être réuni avant de déposer sur le Guichet unique. Un document sans objet ne bloque pas. */
+export const PIECES_DU_DEPOT = [
+  "identite", "siege", "president_societe", "depot_fonds", "souscripteurs", "apports", "statuts_signes", "nomination",
+  "non_condamnation", "procuration", "activite", "beneficiaires", "annonce_legale",
+] as const;
+
+/** L'information où l'équipe note qu'un acte est parti à la signature, ou au journal : l'empreinte du texte. */
+export const codeEnvoi = (acte: string) => (acte === "statuts_signes" ? "signature_envoi" : `envoi_${acte}`);
+export const estEnvoi = (code: string) => code === "signature_envoi" || code.startsWith("envoi_");
+export const codeLieu = (acte: string) => (acte === "statuts_signes" ? "signature_lieu" : `lieu_${acte}`);
 /** L'information où l'équipe note qu'un acte est validé. */
 export const codeValidation = (acte: string) => `valide_${acte}`;
 
@@ -151,20 +172,41 @@ const personne = (code: string, qui: string): InformationDefinition[] => [
   pourStatuts(`${code}_adresse`, `adresse personnelle ${qui}`, `Adresse personnelle ${qui}`, "adresse"),
 ];
 
+const ETAPES_SASU: readonly EtapeDefinition[] = [
+  { label: "Ouverture et collecte", attentes: ["identite", "siege", "president_societe"] },
+  { label: "Audit et rédaction", attentes: ["projet_statuts"] },
+  { label: "Dépôt du capital", attentes: ["souscripteurs", "apports", "depot_fonds"], faits: ["accord_statuts"] },
+  { label: "Signatures", attentes: ["statuts_signes", "nomination", "non_condamnation", "procuration"] },
+  { label: "Publicité et dépôt", attentes: ["annonce_legale", "activite", "beneficiaires", "preuve_depot"], faits: ["depot"] },
+  { label: "Instruction du greffe", attentes: ["kbis"], faits: ["acceptation"] },
+  { label: "Livraison", attentes: ["statuts_enregistres", "justificatif_beneficiaires"], faits: ["cloture"] },
+];
+
+/**
+ * RÈGLE PROVISOIRE, à confirmer par l'associé. L'étape qui ne se termine pas sans la lettre de mission signée.
+ * Pour la changer, écrire ici le nom d'une autre étape : rien d'autre n'est à modifier.
+ */
+const LETTRE_DE_MISSION_OBLIGATOIRE = "Ouverture et collecte";
+
 const CREATION_SASU: FormaliteDefinition = {
   code: "creation_sasu",
   label: "Création de SASU",
   forme: "SASU",
-  etapes: [
-    { label: "Ouverture et collecte", attentes: ["identite", "siege", "president_societe"] },
-    { label: "Audit et rédaction", attentes: ["projet_statuts"] },
-    { label: "Dépôt du capital", attentes: ["souscripteurs", "depot_fonds"] },
-    { label: "Signatures", attentes: ["statuts_signes", "nomination", "non_condamnation", "procuration"] },
-    { label: "Publicité et dépôt", attentes: ["annonce_legale"] },
-    { label: "Instruction du greffe", attentes: ["kbis"] },
-  ],
+  etapes: ETAPES_SASU.map((etape) => (etape.label === LETTRE_DE_MISSION_OBLIGATOIRE ? { ...etape, attentes: ["lettre_mission", ...etape.attentes] } : etape)),
   informationsPour: "projet_statuts",
   attentes: [
+    attente({
+      code: "lettre_mission",
+      label: "Lettre de mission signée",
+      categorie: "initial",
+      accepte: ["lettre_mission"],
+      signee: true,
+      destinataire: "cabinet",
+      quand: "Dès l'ouverture du dossier",
+      qui: "Cabinet",
+      description: "La lettre de mission signée entre le cabinet et son client. Légalgo la vérifie et la conserve, mais ne la rédige pas.",
+      source: SOURCES.organigramme,
+    }),
     attente({
       code: "identite",
       label: "Pièce d'identité du président",
@@ -258,17 +300,16 @@ const CREATION_SASU: FormaliteDefinition = {
     }),
     attente({
       code: "procuration",
-      version: 2,
+      version: 3,
       label: "Procuration",
-      categorie: "conditionnel",
+      categorie: "produit",
       accepte: ["procuration"],
       signee: true,
       apres: ["statuts_signes"],
-      quand: "Avant le dépôt de la formalité",
+      quand: "Avec la signature des statuts",
       qui: "Légalgo, puis signature du client",
-      condition: { question: "Légalgo dépose-t-il la formalité au nom du client ?" },
-      description: "Pouvoir donné à Légalgo pour accomplir la formalité.",
-      source: SOURCES.infogreffe,
+      description: "Pouvoir donné pour accomplir la formalité au nom du client.",
+      source: SOURCES.organigramme,
     }),
     attente({
       code: "beneficiaires",
@@ -320,14 +361,16 @@ const CREATION_SASU: FormaliteDefinition = {
 
     attente({
       code: "statuts_signes",
+      version: 2,
       label: "Statuts datés et signés",
       categorie: "ulterieur",
       accepte: ["statuts"],
       signee: true,
+      confirmation: CONFORMITE_STATUTS,
       apres: ["projet_statuts", "depot_fonds"],
       quand: "Après validation du projet et dépôt du capital",
       qui: "Client",
-      description: "Version définitive, datée et signée par l'associé unique.",
+      description: "Version définitive, datée et signée par l'associé unique. L'équipe confirme que c'est bien le texte validé.",
       source: SOURCES.bpifrance,
     }),
 
@@ -354,16 +397,55 @@ const CREATION_SASU: FormaliteDefinition = {
       source: SOURCES.bpifrance,
     }),
     attente({
+      code: "preuve_depot",
+      label: "Preuve de dépôt à l'INPI",
+      categorie: "organisme",
+      accepte: ["preuve_depot"],
+      interne: true,
+      // Tout ce que l'équipe joint au dépôt.
+      apres: PIECES_DU_DEPOT,
+      quand: "Le jour du dépôt sur le Guichet unique",
+      qui: "INPI",
+      description: "Récépissé ou accusé remis par le Guichet unique quand la formalité est déposée.",
+      source: SOURCES.organigramme,
+    }),
+    attente({
       code: "kbis",
+      version: 2,
       label: "Extrait Kbis de la société créée",
       categorie: "organisme",
       accepte: ["extrait_kbis"],
       societe: "creee",
-      apres: ["statuts_signes", "annonce_legale"],
+      apres: ["statuts_signes", "annonce_legale", "preuve_depot"],
       quand: "Après l'immatriculation",
       qui: "Greffe",
       description: "Délivré une fois le dossier accepté. Il permet de débloquer le capital.",
       source: SOURCES.bpifrance,
+    }),
+    attente({
+      code: "statuts_enregistres",
+      label: "Statuts enregistrés",
+      categorie: "organisme",
+      accepte: ["statuts_enregistres"],
+      interne: true,
+      apres: ["kbis"],
+      quand: "Après l'immatriculation",
+      qui: "Greffe",
+      description: "Les statuts tels que le greffe les a enregistrés, remis au cabinet avec le Kbis.",
+      source: SOURCES.organigramme,
+    }),
+    attente({
+      code: "justificatif_beneficiaires",
+      label: "Justificatif des bénéficiaires effectifs",
+      categorie: "conditionnel",
+      accepte: ["justificatif_beneficiaires"],
+      interne: true,
+      apres: ["kbis"],
+      quand: "Après l'immatriculation",
+      qui: "Greffe",
+      condition: { question: "Faut-il remettre au cabinet un justificatif des bénéficiaires effectifs ?" },
+      description: "Remis au cabinet avec le Kbis quand il est nécessaire.",
+      source: SOURCES.organigramme,
     }),
   ],
   informations: [
@@ -546,6 +628,16 @@ const CREATION_SASU: FormaliteDefinition = {
       aide: "Empreinte du texte envoyé, notée par l'équipe. Si le texte change ensuite, il est à renvoyer.",
     }),
 
+    pourStatuts("accord_recu_de", "accord reçu hors de Légalgo", "Qui a donné son accord, et comment ?", "texte", {
+      aide: "Par exemple : Mme Martin, du cabinet, par e-mail le 12 mars.",
+    }),
+    pourStatuts(CONFORMITE_STATUTS, "statuts signés conformes", "Statuts signés comparés au texte validé", "texte", {
+      aide: "Le fichier signé que l'équipe a comparé au texte validé.",
+    }),
+
+    pourActe("annonce_support", "support de l'annonce", "Dans quel journal ou sur quel site l'annonce paraît-elle ?", "texte"),
+    pourActe("annonce_parution", "date de parution", "Date de parution", "date"),
+    pourActe("annonce_reference", "référence de l'annonce", "Référence de l'annonce", "texte", { aide: "Laissez vide s'il n'y en a pas." }),
     pourActe("representant_civilite", "civilité du représentant", "Civilité du représentant de la société présidente", "choix", { choix: Object.values(CIVILITES) }),
     pourActe("representant_naissance", "date de naissance du représentant", "Sa date de naissance", "date"),
     pourActe("representant_lieu", "lieu de naissance du représentant", "Sa ville de naissance", "texte", { aide: "Ajoutez le pays si ce n'est pas la France." }),
@@ -561,6 +653,14 @@ const CREATION_SASU: FormaliteDefinition = {
       pourActe(codeValidation(code), `validation, ${code.replaceAll("_", " ")}`, "Texte validé par l'expert-comptable", "texte", {
         aide: "Empreinte du texte validé. Si le dossier change ensuite, le document redevient provisoire.",
       })
+    ),
+    ...["souscripteurs", "nomination", "non_condamnation", "procuration", "annonce_legale"].map((code) =>
+      pourActe(codeEnvoi(code), `envoi, ${code.replaceAll("_", " ")}`, "Texte envoyé", "texte", {
+        aide: "Empreinte du texte envoyé, notée par l'équipe. Si le texte change ensuite, il est à renvoyer.",
+      })
+    ),
+    ...["souscripteurs", "nomination", "non_condamnation", "procuration"].map((code) =>
+      pourActe(codeLieu(code), `lieu de signature, ${code.replaceAll("_", " ")}`, "Où le faites-vous signer ?", "choix", { choix: LIEUX_DE_SIGNATURE })
     ),
   ],
 };

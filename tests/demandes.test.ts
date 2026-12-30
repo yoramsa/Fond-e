@@ -1,14 +1,8 @@
+import { suivre } from "../src/lib/engine/parcours";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analyserTexte } from "../src/lib/engine/analyse";
-import {
-  proposerDemande,
-  suivre,
-  suivreElements,
-  type Demande,
-  type DossierSuivi,
-  type ElementDemande,
-} from "../src/lib/engine/demandes";
+import { proposerDemande, suivreElements, type Demande, type DossierSuivi, type ElementDemande } from "../src/lib/engine/demandes";
 import {
   CIBLE_HORS_SUJET,
   cibleCondition,
@@ -27,7 +21,8 @@ const JOUR = (n: number) => `2027-01-${String(n).padStart(2, "0")}T10:00:00Z`;
 const MAINTENANT = new Date(JOUR(20));
 const SASU = formalite("creation_sasu")!;
 
-type Piece = { id: string; texte: TexteDocument | null; element?: string };
+type Piece = { id: string; texte: TexteDocument | null; element?: string; type?: string };
+const LETTRE: Piece = { id: "lettre", texte: { ...enTexte("Lettre de mission du cabinet Exemple"), signatureElectronique: true }, type: "lettre_mission" };
 type Etat = {
   documents?: Piece[];
   informations?: Information[];
@@ -41,7 +36,8 @@ type Etat = {
 
 function dossier(etat: Etat) {
   const verifications = (etat.verifications ?? []).map((v) => ({ document_id: null, cible: "", empreinte: null, valeur: null, ...v }));
-  const suivi: DossierSuivi = {
+  const suivi: DossierSuivi & { client_full_name: string } = {
+    client_full_name: "Marius Fabreguettes",
     formality_type: "creation_sasu",
     contact_autorise: etat.contact === undefined ? true : etat.contact,
     informations: etat.informations ?? [],
@@ -53,10 +49,10 @@ function dossier(etat: Etat) {
   };
   const evaluation = evaluerDossier(
     { formality_type: "creation_sasu", client_full_name: "Marius Fabreguettes", company_name: etat.societe ?? null, informations: suivi.informations },
-    (etat.documents ?? []).map(({ id, texte }) => ({
+    (etat.documents ?? []).map(({ id, texte, type }) => ({
       id,
       original_filename: `${id}.pdf`,
-      manual_type: null,
+      manual_type: type ?? null,
       analyse: {
         status: texte ? "terminee" : "en_cours",
         started_at: MAINTENANT.toISOString(),
@@ -102,7 +98,8 @@ test("chaque étape et chaque source renvoie à un élément qui existe", () => 
 
 test("dossier vide : une seule demande, limitée à la première étape", () => {
   const { proposes, suivi } = dossier({});
-  assert.deepEqual(proposes.filter(({ genre }) => genre === "document").map(({ code }) => code), ["identite", "siege"]);
+  assert.deepEqual(proposes.filter(({ genre }) => genre === "document").map(({ code }) => code), ["lettre_mission", "identite", "siege"]);
+  assert.equal(proposes.find(({ code }) => code === "lettre_mission")?.destinataire, "cabinet");
   assert.ok(proposes.every(({ provisoire }) => provisoire), "aucune règle n'est encore validée");
   assert.ok(proposes.every(({ enPlus }) => !enPlus));
   assert.equal(proposes.find(({ code }) => code === "tva")?.destinataire, "cabinet");
@@ -133,7 +130,7 @@ test("demande en cours : rien n'est demandé deux fois, et le lien doit exister"
   assert.equal(sansLien.suivi.action, "transmettre");
   assert.equal(dossier({ demandes, lien: JOUR(10) }).suivi.action, "transmettre", "lien expiré");
   const avecLien = dossier({ demandes });
-  assert.deepEqual([avecLien.suivi.attendu, avecLien.suivi.demandes_cabinet], ["client", 4]);
+  assert.deepEqual([avecLien.suivi.attendu, avecLien.suivi.demandes_cabinet], ["client", 5]);
   // Autorisation retirée : la demande revient au cabinet.
   const retiree = dossier({ demandes, contact: false });
   assert.equal(retiree.suivi.action, "demander");
@@ -176,7 +173,7 @@ test("une réponse contredite par une pièce est la priorité de l'équipe", () 
 });
 
 test("les réponses incertaines et les questions libres remontent à l'équipe", () => {
-  const base = { documents: [{ id: "cni", texte: CNI("01 03 2030") }, { id: "eau", texte: fictif("C-eau") }] };
+  const base = { documents: [LETTRE, { id: "cni", texte: CNI("01 03 2030") }, { id: "eau", texte: fictif("C-eau") }] };
   const connues = TOUTES.map((i) => (i.code === "president" ? reponse("president", "L'associé unique lui-même") : i.code === "siege_adresse" ? null : i)).filter((i) => i !== null);
   const incertain = dossier({ ...base, informations: connues.map((i) => (i.code === "capital" ? reponse("capital", NE_SAIT_PAS) : i)) });
   assert.deepEqual([incertain.suivi.action, incertain.suivi.nombre], ["verifier", 1]);
@@ -208,7 +205,7 @@ test("document hors sujet : signalé à l'équipe, puis écarté par une personn
 
 test("après les statuts, la suite avance sans réclamer un document trop tôt", () => {
   const { proposes, suivi } = dossier({
-    documents: [{ id: "s", texte: fictif("C-statuts") }, { id: "cni", texte: CNI("01 03 2030") }, { id: "eau", texte: fictif("C-eau") }],
+    documents: [LETTRE, { id: "s", texte: fictif("C-statuts") }, { id: "cni", texte: CNI("01 03 2030") }, { id: "eau", texte: fictif("C-eau") }],
     verifications: [{ document_id: "s", cible: cibleSignature("statuts"), valeur: "non" }, { cible: cibleCondition("activite"), valeur: "non" }, { cible: cibleCondition("apports"), valeur: "non" }],
   });
   assert.equal(suivi.etape, "Dépôt du capital");

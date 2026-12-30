@@ -66,12 +66,12 @@ avoir plusieurs sociétés, une société plusieurs clients.
   au client ni au cabinet.
 - L'écran montre le texte, la personne le relit, puis `statuts/fichier` donne le Word de ce texte exact (empreinte) et
   le navigateur le dépose par le chemin habituel : lecture, contrôles et journal sont ceux de tout document.
-- Version à signer : l'équipe confirme la validation de l'expert-comptable. L'empreinte du texte validé est une information du
+- Version à signer : elle exige l'accord du cabinet ou du client sur ce texte exact, donné dans Légalgo ou noté par l'équipe (`accord_recu_de`). L'empreinte du texte validé est une information du
   dossier (`statuts_valides`) ; dès que le texte change, elle ne correspond plus et les statuts redeviennent provisoires.
 - Le cabinet peut valider lui-même (`/cabinet/dossiers/[id]/statuts`) : l'équipe crée une demande qui porte l'information
-  `statuts_valides`, et la base n'accepte sa réponse qu'à ce titre. Il répond par l'empreinte lue, ou « À corriger : … ».
+  `statuts_valides`, et la base n'accepte sa réponse qu'à ce titre. Le client fait de même sur `/portail/[acces]/statuts`. La réponse est l'empreinte lue, ou « À corriger : … ».
 - Signature : aucun prestataire n'est relié. L'équipe note l'envoi (`signature_lieu`, `signature_envoi` = empreinte du texte envoyé) ;
-  un texte modifié ensuite est à renvoyer. « Signés » ne vient que d'un fichier signé, déposé et accepté. En attente, le dossier passe
+  un texte modifié ensuite est à renvoyer. « Signés » ne vient que d'un fichier signé, déposé, accepté, puis comparé par l'équipe au texte validé (`statuts_conformes`). En attente, le dossier passe
   chez le client (`suivreSignature`). Une signature électronique exige la ville et la date.
 - Un document demandé a sa page de dépôt (`/deposer/[code]`), expliquée dans `src/lib/fiches-documents.ts`.
 - Comparer deux sources : garder une valeur corrige toutes les autres sources du même fait (`planifierCorrection`), pour ne jamais
@@ -83,6 +83,18 @@ avoir plusieurs sociétés, une société plusieurs clients.
   `valide_<code>` et tombe si le texte change. Rien n'est envoyé ni rangé tout seul : la version signée se dépose sur `/deposer/[code]`.
 - `tests/actes.test.ts` vérifie que chaque document, une fois signé, est relu sans doute ni contradiction.
 - `tests/statuts.test.ts` vérifie que le moteur relit chaque projet sans doute ni contradiction.
+
+## Du dépôt à la clôture
+
+Migration 0024. Rien n'est relié aux organismes : l'équipe note ce qu'elle a fait ou reçu.
+
+- `depots`, `regularisations`, `clotures` : écrits seulement par des fonctions réservées à l'équipe, tracés au journal. Le cabinet lit les siens.
+- Une preuve appartient à un seul dépôt. Un rejet oblige à déposer de nouveau, avec une nouvelle preuve. Une demande du greffe a une échéance à 48 heures.
+- `versions_textes` garde chaque texte soumis, accepté ou envoyé ; `decisions_textes`, chaque accord ou refus. Rien ne s'y efface.
+- Une étape finit quand ses documents sont acceptés et ses faits établis (`faits` dans `formalites.ts`, calculés par `engine/depot.ts` et `engine/parcours.ts`).
+- Clore : le serveur rejoue tout le parcours et signe la liste des documents ; la base refuse si le dossier a changé depuis.
+  Un dossier clos refuse toute écriture, ses relances s'arrêtent. Il se rouvre avec un motif, et la première remise reste gardée.
+- Les pièces de `RECONNUES_A_LA_MAIN` n'ont pas de règle de lecture : une personne dit ce qu'elles sont.
 
 ## Économiser le calcul du serveur
 
@@ -118,8 +130,8 @@ Le temps de calcul Vercel est compté et partagé par tous les projets de l'équ
 
 1. `npm run verifier`, puis les essais complets sur la base locale : [essais.md](essais.md).
    Jamais d'essai automatique sur le projet en ligne.
-2. Un seul envoi vers GitHub par lot de travail validé : chaque envoi crée un déploiement.
-3. Tout le travail se fait sur `developpement`, qui ne crée que des prévisualisations. `main` est la version stable : son envoi met en
+2. Un seul déploiement par lot de travail validé.
+3. Tout le travail se fait sur `developpement`, que Vercel ne déploie pas tout seul (`false` dans `vercel.json`) : la mise en ligne se lance à la main, avec accord. `main` est la version stable : son envoi met en
    production, et demande l'accord du propriétaire. Aucune autre branche ne se déploie (`git.deploymentEnabled` dans `vercel.json`).
 
 Vercel ignore de lui-même un envoi qui ne touche qu'à la documentation, aux tests ou aux

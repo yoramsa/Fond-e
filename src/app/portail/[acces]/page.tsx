@@ -1,9 +1,11 @@
-import type { Metadata } from "next";
+import { etapeActuelle } from "@/lib/engine/parcours";
+import type { Metadata, Route } from "next";
+import { redirect } from "next/navigation";
 import { SuiviPortail } from "@/components/dossier/suivi-lecture";
 import { PageSimple } from "@/components/ui/page-simple";
 import { rangEtape } from "@/components/ui/etapes";
 import { evaluer } from "@/lib/dossiers";
-import { afficherElements, etapeActuelle, suivreElements } from "@/lib/engine/demandes";
+import { afficherElements, suivreElements } from "@/lib/engine/demandes";
 import { ouvrirPortail, type Portail } from "@/lib/portail";
 import { CodeRecu } from "./code";
 import { ParcoursClient } from "./formulaire";
@@ -44,8 +46,20 @@ export default async function PortailPage({ params }: { params: Promise<{ acces:
   const { dossier, cabinet } = ouvert;
   // Seuls les éléments demandés sortent d'ici : ni les documents, ni ce qui y a été lu.
   const { evaluation } = evaluer(dossier);
-  const elements = afficherElements(dossier.formality_type, suivreElements(dossier, evaluation));
+  const toutes = suivreElements(dossier, evaluation);
+  // Les statuts se relisent en entier, sur leur page, quand le reste est fait.
+  const autres = toutes.filter(({ code }) => code !== "statuts_valides");
+  const elements = afficherElements(dossier.formality_type, autres);
   const etape = etapeActuelle(dossier, evaluation);
+  if (etape.terminee) {
+    return (
+      <PageSimple icone="seal-check" titre="Votre société est créée">
+        <p>{cabinet} a reçu tous les documents, dont le Kbis. Vous n&apos;avez plus rien à faire ici.</p>
+      </PageSimple>
+    );
+  }
+  const reste = (liste: typeof toutes) => liste.some(({ etat }) => etat === "attendu");
+  if (reste(toutes) && !reste(autres)) redirect(`/portail/${acces}/statuts` as Route);
   const lecture = evaluation.state.code === "lecture_en_cours";
   const message =
     dossier.demandes

@@ -1,6 +1,5 @@
+import { SIGNATURE_ATTENDUE, type Suivi } from "@/lib/engine/parcours";
 import type { NomIcone } from "@/components/ui/noms";
-import type { Suivi } from "@/lib/engine/demandes";
-import { SIGNATURE_ATTENDUE } from "@/lib/engine/statuts/preparer";
 import { depuis as dureeDepuis } from "@/lib/format";
 
 /** Le travail de Légalgo vu du cabinet. Une étape qui dépend d'un organisme garde le libellé du moteur. */
@@ -13,6 +12,9 @@ const EN_COURS: Partial<Record<Suivi["action"], string>> = {
   joindre: "Reprise de contact",
   transmettre: "Lien du client à transmettre",
   decider: "Étude du dossier",
+  regulariser: "Réponse au greffe en préparation",
+  deposer: "Dépôt à l'INPI",
+  cloturer: "Remise de vos documents",
 };
 
 /** Ce que le cabinet doit savoir, en une phrase : a-t-il quelque chose à faire, et sinon, qui s'en occupe. */
@@ -50,16 +52,16 @@ export function situation({
       label: "Chez votre client",
       titre: "Votre client a la main. Vous n'avez rien à faire.",
       detail: "Légalgo lui a demandé des éléments et attend sa réponse.",
-      motif: [libelle === SIGNATURE_ATTENDUE ? "Signature des statuts" : nombre > 1 ? `${nombre} éléments attendus` : nombre === 1 ? "1 élément attendu" : null, duree].filter(Boolean).join(", ") || null,
+      motif: [libelle === SIGNATURE_ATTENDUE ? "Signature en cours" : nombre > 1 ? `${nombre} éléments attendus` : nombre === 1 ? "1 élément attendu" : null, duree].filter(Boolean).join(", ") || null,
     };
   }
   if (attendu === "personne") {
     return {
       ton: "termine",
       icone: "seal-check",
-      label: "À livrer et facturer",
-      titre: "Il reste la livraison et la facturation",
-      detail: "Les démarches sont faites. Vous n'avez rien à faire pour l'instant.",
+      label: "Terminée",
+      titre: "La formalité est terminée",
+      detail: "Vos documents sont à télécharger. Vous n'avez plus rien à faire.",
       motif: null,
     };
   }

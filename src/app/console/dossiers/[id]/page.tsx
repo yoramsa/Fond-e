@@ -1,3 +1,4 @@
+import { etapeActuelle } from "@/lib/engine/parcours";
 import type { Metadata } from "next";
 import Link from "@/components/ui/lien";
 import { notFound } from "next/navigation";
@@ -10,12 +11,11 @@ import { JournalDossier } from "@/components/supervision/evenements";
 import { Technique } from "@/components/supervision/fiche";
 import styles from "@/components/supervision/supervision.module.css";
 import { Icone } from "@/components/ui/icone";
-import { RESTE_A_LIVRER, rangEtape } from "@/components/ui/etapes";
+import { rangEtape } from "@/components/ui/etapes";
 import { Route } from "@/components/ui/route";
 import { nomDossier } from "@/lib/adresses";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
 import { chargerDossier } from "@/lib/dossiers";
-import { etapeActuelle } from "@/lib/engine/demandes";
 import { formatDateTime, pluriel } from "@/lib/format";
 import { COLONNES_JOURNAL, lireEvenement, type LigneJournal } from "@/lib/journal";
 
@@ -56,7 +56,7 @@ export default async function ConsoleDossierPage({ params }: { params: Promise<{
         </Link>
         <h1>{nomDossier(dossier)}</h1>
         <p className="doux">
-          {dossier.client_full_name}, {dossier.ref}. {suivi.action === "termine" ? RESTE_A_LIVRER : suivi.libelle}.
+          {dossier.client_full_name}, {dossier.ref}. {suivi.libelle}.
         </p>
         <br />
         <p className="avis">

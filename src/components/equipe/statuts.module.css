@@ -50,6 +50,14 @@
 .relecture p {
   color: var(--doux);
 }
+.versions {
+  display: grid;
+  gap: 12px;
+  padding: 6px 0 14px;
+}
+.versions small {
+  color: var(--doux);
+}
 .explication {
   clear: both;
   color: var(--doux);
@@ -181,6 +189,10 @@
 .fait p {
   margin-bottom: 10px;
   color: var(--doux);
+}
+.fait details {
+  width: 100%;
+  text-align: left;
 }
 
 @media (max-width: 1000px) {

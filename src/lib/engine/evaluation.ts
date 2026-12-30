@@ -1,3 +1,4 @@
+import type { Instruction } from "./depot";
 import { AnalyseSchema, type Analyse, type ChampLu, type PieceLue, typeRefuse } from "./analyse";
 import { formalite, PRESIDENT, type AttenteDefinition, type Categorie, type Faits } from "./formalites";
 import { estUtilisable, type Information } from "./informations";
@@ -32,6 +33,7 @@ export type DossierBrut = {
   client_full_name: string;
   company_name: string | null;
   informations?: readonly Information[];
+  depots?: Instruction["depots"];
 };
 
 export type DocumentBrut = {
@@ -151,6 +153,8 @@ export type AttenteEvaluee = {
   regle: { id: string; version: number; provisoire: boolean };
   /** Le document retenu, le plus récent s'il y en a plusieurs. */
   documentId: string | null;
+  /** Accepté par les contrôles, mais une personne doit encore dire que c'est bien le texte validé. */
+  aComparer: string | null;
 };
 
 type DossierStateCode =
@@ -485,15 +489,22 @@ function evaluerAttentes(
         definition.accepte.includes(piece.type) &&
         deLaSociete(piece, definition.societe) &&
         // Un document non signé ne tient pas lieu de version signée.
-        !(definition.signee && piece.signature === "non")
+        !(definition.signee && piece.signature === "non") &&
+        // La preuve d'un dépôt rejeté ne vaut pas pour le suivant.
+        !dossier.depots?.some(({ etat, document_id }) => etat === "rejete" && document_id === piece.documentId)
     );
+    const bonnes = candidates.filter((piece) => piece.aVerifier.length === 0);
+    const comparee = definition.confirmation ? faits.reponse(definition.confirmation) : null;
+    const retenue = definition.confirmation ? bonnes.find(({ documentId }) => documentId === comparee) : bonnes[0];
+    // Déjà accepté comme projet, le fichier que Légalgo a préparé n'est pas signé : il n'arrive pas jusqu'ici.
+    const aComparer = definition.confirmation && !retenue ? (bonnes[0]?.documentId ?? null) : null;
     const reponse = ouiNon(reponses.lire(null, cibleCondition(definition.code))?.valeur);
     const condition = definition.condition
       ? (reponse ?? definition.condition.deduire?.(faits) ?? null)
       : "oui";
     const pretes = (definition.apres ?? []).every((code) => {
       const avant = definitions.find((d) => d.code === code);
-      return !avant || evaluer(avant).statut === "trouvee";
+      return !avant || ["trouvee", "sans_objet"].includes(evaluer(avant).statut);
     });
     const existeNonSignee =
       definition.signee === true &&
@@ -502,7 +513,7 @@ function evaluerAttentes(
     const duClient = definition.categorie === "initial" || definition.qui === "Client";
 
     let statut: StatutAttente;
-    if (candidates.some((piece) => piece.aVerifier.length === 0)) statut = "trouvee";
+    if (retenue) statut = "trouvee";
     else if (candidates.length > 0) statut = candidates.every(enEcart) ? "a_remplacer" : "a_verifier";
     else if (condition === "non") statut = "sans_objet";
     else if (condition === null) statut = "a_determiner";
@@ -525,7 +536,8 @@ function evaluerAttentes(
       ouverte: pretes,
       duClient,
       regle: { id: definition.id, version: definition.version, provisoire: definition.validation !== "validee" },
-      documentId: candidates.find((piece) => piece.aVerifier.length === 0)?.documentId ?? null,
+      documentId: retenue?.documentId ?? null,
+      aComparer,
     };
     evaluees.set(definition.code, evaluee);
     return evaluee;

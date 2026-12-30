@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analyserTexte, typeRefuse } from "../src/lib/engine/analyse";
-import { codeValidation, formalite } from "../src/lib/engine/formalites";
+import { codeValidation, CONFORMITE_STATUTS, formalite } from "../src/lib/engine/formalites";
 import { preparerActe, type CodeActe } from "../src/lib/engine/statuts/actes";
 import { MODELE } from "../src/lib/engine/statuts/modele";
 import { MODELES } from "../src/lib/engine/statuts/modeles-actes";
@@ -20,11 +20,12 @@ const signe = (texte: string): TexteDocument => ({ ...enTexte(texte), signatureE
 function apresSignature(code: CodeActe, plus: Record<string, string>, nomination: "oui" | "non", pieces: Record<string, TexteDocument> = {}) {
   const base: Record<string, string> = { ...CLIENT, ...EQUIPE, ...FORMALISTE, ...REPRESENTANT, signature_ville: "Lyon", signature_date: "01/02/2027", ...plus };
   const kbis: Record<string, TexteDocument> = plus.president === PRESIDENTE.president ? { kbis: KBIS } : {};
-  const reponses = { ...base, statuts_valides: monter(base, nomination, kbis, "oui").projet.aValider };
-  const { projet: statuts } = monter(reponses, nomination, kbis, "oui");
+  const reponses = { ...base, statuts_valides: monter(base, nomination, kbis).projet.aValider };
+  const { projet: statuts } = monter(reponses, nomination, kbis);
   assert.equal(statuts.version, "definitif");
   const toutes = { ...kbis, signes: signe(lignes(statuts).join("\n")), ...pieces };
-  const charge = monter(reponses, nomination, toutes, "oui");
+  // Une personne a comparé le fichier signé au texte accepté.
+  const charge = monter({ ...reponses, [CONFORMITE_STATUTS]: "signes" }, nomination, toutes);
   return { ...charge, reponses, acte: preparerActe(code, charge.dossier, charge.evaluation) };
 }
 
@@ -95,7 +96,7 @@ for (const [nom, plus] of CAS) {
 }
 
 test("rien n'est deviné : ce qui manque est demandé, avant les statuts rien ne se prépare", () => {
-  const { dossier, evaluation } = monter({ ...CLIENT, ...PRESIDENTE }, "oui", { kbis: KBIS }, "oui");
+  const { dossier, evaluation } = monter({ ...CLIENT, ...PRESIDENTE }, "oui", { kbis: KBIS });
   const declaration = preparerActe("non_condamnation", dossier, evaluation);
   assert.equal(declaration.pret, false);
   assert.match(declaration.blocages.map(({ texte }) => texte).join(), /d'abord les statuts/);

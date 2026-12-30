@@ -1,3 +1,4 @@
+import { SIGNATURE_ATTENDUE, etapeActuelle } from "@/lib/engine/parcours";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { enumerer } from "@/components/demande/titres";
@@ -11,10 +12,9 @@ import { Route } from "@/components/ui/route";
 import { Panneau } from "@/components/ui/signature";
 import { nomDossier } from "@/lib/adresses";
 import { dossierCabinet } from "@/lib/dossiers";
-import { etapeActuelle, suivreElements } from "@/lib/engine/demandes";
+import { suivreElements } from "@/lib/engine/demandes";
 import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { formaliteLabel } from "@/lib/engine/formalites";
-import { SIGNATURE_ATTENDUE } from "@/lib/engine/statuts/preparer";
 import { formatDate, insecable, pluriel } from "@/lib/format";
 import { livraison } from "@/lib/livraison";
 import { situation } from "../../../situation";
@@ -38,7 +38,9 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
   const { dossier, evaluation, suivi } = charge;
 
   const { ton, label, titre, motif } = situation(suivi);
-  const remis = ton === "termine" ? livraison(evaluation) : null;
+  // Dès que le Kbis est là, le cabinet peut le prendre : il n'attend pas la remise complète.
+  const remis = ton === "vous" || ton === "client" ? null : livraison(evaluation);
+  const fini = ton === "termine";
   const signature = suivi.libelle === SIGNATURE_ATTENDUE;
   const lecture = evaluation.state.code === "lecture_en_cours";
   const rang = rangEtape(dossier.formality_type, etapeActuelle(dossier, evaluation).label);
@@ -90,11 +92,13 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
         large
         titre={insecable(
           remis
-            ? "La société est créée"
+            ? fini
+              ? "La formalité est terminée"
+              : "La société est créée"
             : lecture
               ? "Légalgo lit les documents. Vous n'avez rien à faire."
               : signature
-                ? "Les statuts sont à la signature. Vous n'avez rien à faire."
+                ? "Un document est à la signature. Vous n'avez rien à faire."
                 : ton === "termine"
                   ? "Vous n'avez rien à faire."
                   : titre
@@ -117,11 +121,11 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
       >
         <div role="status">
           {remis ? (
-            <p>{remis.siren ? `Elle est immatriculée sous le numéro ${remis.siren}. ` : ""}Vous n&apos;avez rien d&apos;autre à faire que récupérer vos documents.</p>
+            <p>{remis.siren ? `Elle est immatriculée sous le numéro ${remis.siren}. ` : ""}{fini ? "Tous vos documents sont ci-dessous." : "Légalgo réunit les derniers documents et vous les remet ici. Vous n'avez rien à faire."}</p>
           ) : ton === "vous" ? (
             <p>{citer(aVous)}. Légalgo prend ensuite le relais.</p>
           ) : signature ? (
-            <p>{client} a reçu les statuts. Légalgo attend la version signée.</p>
+            <p>Le document est parti à la signature. Légalgo attend la version signée.</p>
           ) : ton === "client" ? (
             <p>
               {client} doit encore donner : {citer(chezClient, true)}. Demande faite le {formatDate(demandeLe)}.
@@ -129,7 +133,7 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
           ) : lecture ? (
             <p>Cette page se met à jour toute seule.</p>
           ) : ton === "termine" ? (
-            <p>Les démarches sont faites.</p>
+            <p>Tout est fait.</p>
           ) : (
             <p>
               {motif ? `En cours : ${motif.charAt(0).toLowerCase()}${motif.slice(1)}. ` : ""}Si nous avons besoin de vous, ce sera affiché ici.
@@ -143,10 +147,12 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
       </section>
 
       <dl className={styles.reperes}>
-        <div>
-          <dt>{rang < 7 ? "Prochaine étape" : "Dernière étape"}</dt>
-          <dd>{ENSUITE[rang - 1]}</dd>
-        </div>
+        {rang > ENSUITE.length ? null : (
+          <div>
+            <dt>{rang < ENSUITE.length ? "Prochaine étape" : "Dernière étape"}</dt>
+            <dd>{ENSUITE[rang - 1]}</dd>
+          </div>
+        )}
         <div className={styles.contact}>
           <Avatar nom={interlocuteur ?? "Équipe Légalgo"} />
           <dt>Votre interlocuteur</dt>

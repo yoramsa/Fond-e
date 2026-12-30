@@ -1,3 +1,4 @@
+import type { Instruction } from "./depot";
 import { cibleReponseLue, enEcart, type EvaluationDossier, type Verification } from "./evaluation";
 import { formalite, type FormaliteDefinition } from "./formalites";
 import { dejaLue, estIncertaine, lireReponse, type Information, type InformationDefinition } from "./informations";
@@ -47,7 +48,7 @@ export type DossierSuivi = {
   verifications: readonly Verification[];
   /** Absentes pour le client, qui n'en a pas connaissance. */
   alertes_courrier?: readonly Alerte[];
-};
+} & Instruction;
 
 /** attendu : rien reçu. recu : en examen chez Légalgo. accepte : plus rien à faire. */
 type EtatElement = "attendu" | "recu" | "accepte";
@@ -142,7 +143,7 @@ export function proposerDemande(dossier: DossierSuivi, evaluation: EvaluationDos
 
   const documents = evaluation.attentes
     .filter(({ statut, duClient, code }) => {
-      if (enCours(code)) return false;
+      if (enCours(code) || definition.attentes.find((definie) => definie.code === code)?.interne) return false;
       if (statut === "a_fournir") return !enLecture(evaluation);
       return (statut === "a_remplacer" && duClient) || statut === "possible" || statut === "a_signer";
     })
@@ -163,7 +164,7 @@ export function proposerDemande(dossier: DossierSuivi, evaluation: EvaluationDos
         libelle: attente.label,
         // La personne sait qu'il faut un autre document, sans que lui soit montré ce qui y a été lu.
         aide: motifs.length > 0 ? `Le document déjà reçu ne convient pas : il en faut un autre. ${attente.description}` : attente.description,
-        destinataire: versClient,
+        destinataire: definie.destinataire ?? versClient,
         regle: `${attente.regle.id} v${attente.regle.version}`,
         provisoire: attente.regle.provisoire,
         facultatif: false,
@@ -194,61 +195,21 @@ export function proposerDemande(dossier: DossierSuivi, evaluation: EvaluationDos
   return [...documents, ...informations];
 }
 
-const enLecture = ({ documents }: EvaluationDossier) => documents.some(({ lecture }) => lecture === "en_cours");
+export const enLecture = ({ documents }: EvaluationDossier) => documents.some(({ lecture }) => lecture === "en_cours");
 
-export type Etape = { rang: number; total: number; label: string; terminee: boolean };
-
-/** Étape de l'organigramme où se trouve le dossier, d'après les pièces reçues. */
-export function etapeActuelle(dossier: DossierSuivi, evaluation: EvaluationDossier): Etape {
+/** Tout ce que le client et le cabinet apportent pour démarrer est là : Légalgo peut rédiger. */
+export function collecteTerminee(dossier: DossierSuivi, evaluation: EvaluationDossier): boolean {
   const definition = formalite(dossier.formality_type);
-  const etapes = definition?.etapes ?? [];
-  const faite = (code: string) => {
-    const attente = evaluation.attentes.find((a) => a.code === code);
-    // Une question encore ouverte n'empêche pas d'avancer ; elle est suivie à part.
-    return !attente || ["trouvee", "sans_objet", "a_determiner"].includes(attente.statut);
-  };
-  const manque = definition ? manquantes(definition, dossier, evaluation).some(({ facultative }) => !facultative) : false;
-  const index = etapes.findIndex(({ attentes }, rang) => !attentes.every(faite) || (rang === 0 && manque));
-  const rang = index < 0 ? etapes.length : index;
-  return {
-    rang: Math.min(rang + 1, etapes.length),
-    total: etapes.length,
-    label: etapes[rang]?.label ?? "Terminé",
-    terminee: index < 0,
-  };
+  if (!definition) return true;
+  const { attentes } = definition.etapes[0]!;
+  return resteAFaire(attentes, evaluation) === undefined && !manquantes(definition, dossier, evaluation).some(({ facultative }) => !facultative);
 }
 
-/** Par qui le dossier avance. « legalgo » : traitement en cours, personne n'a rien à faire. */
-export type Attendu = "equipe" | "client" | "cabinet" | "legalgo" | "personne";
-
-export const ACTIONS = {
-  trancher: "Contradictions à trancher",
-  verifier: "Points à vérifier",
-  demander: "Demandes à préparer",
-  joindre: "Personnes à joindre",
-  transmettre: "Liens à transmettre",
-  decider: "Questions à trancher",
-  avancer: "Étape à faire avancer",
-  attendre_client: "En attente du client",
-  attendre_cabinet: "En attente du cabinet",
-  lire: "Lecture en cours",
-  termine: "Terminés",
-  a_calculer: "Nouveaux dossiers",
-} as const;
-export type Action = keyof typeof ACTIONS;
-
-export type Suivi = {
-  attendu: Attendu;
-  priorite: number;
-  action: Action;
-  libelle: string;
-  nombre: number;
-  etape: string;
-  /** Éléments que le cabinet doit fournir, quelle que soit l'action principale. */
-  demandes_cabinet: number;
-  /** Depuis quand la plus ancienne demande encore sans réponse attend. null : personne n'a rien à répondre. */
-  demande_le: string | null;
-};
+/** Le premier document qui manque encore, dans l'ordre donné. Une question sans réponse n'est pas une réponse. */
+export const resteAFaire = (codes: readonly string[], { attentes }: EvaluationDossier) =>
+  codes
+    .flatMap((code) => attentes.find((attente) => attente.code === code) ?? [])
+    .find(({ statut }) => statut !== "trouvee" && statut !== "sans_objet");
 
 type Doutes = {
   contradictions: number;
@@ -302,7 +263,7 @@ export function compterDoutes(dossier: DossierSuivi, evaluation: EvaluationDossi
   };
 }
 
-const compte = (n: number, un: string, plusieurs: string) => (n > 1 ? `${n} ${plusieurs}` : `1 ${un}`);
+export const compte = (n: number, un: string, plusieurs: string) => (n > 1 ? `${n} ${plusieurs}` : `1 ${un}`);
 
 export function lienActif(dossier: Pick<DossierSuivi, "liens_client">, now = new Date()): LienClient | null {
   return (
@@ -310,83 +271,7 @@ export function lienActif(dossier: Pick<DossierSuivi, "liens_client">, now = new
   );
 }
 
-/** Le premier document qui manque encore, dans l'ordre de l'étape. */
-export const resteAFaire = (codes: readonly string[], { attentes }: EvaluationDossier) =>
-  codes
-    .flatMap((code) => attentes.find((attente) => attente.code === code) ?? [])
-    .find(({ statut }) => !["trouvee", "sans_objet", "a_determiner"].includes(statut));
-
-/**
- * Une question proposée n'est pas une demande : seules comptent celles qui sont parties. Le client n'a pu
- * répondre qu'à partir de son premier lien ; sans autorisation ou sans lien, il n'a rien reçu.
- */
-function demandeSansReponse(dossier: DossierSuivi, attendus: readonly ElementSuivi[]): string | null {
-  const instant = (date: string) => Date.parse(date);
-  const premierLien = Math.min(...dossier.liens_client.map(({ created_at }) => instant(created_at)));
-  const departs = attendus.flatMap(({ destinataire, created_at }) => {
-    if (destinataire === "cabinet") return [instant(created_at)];
-    return dossier.contact_autorise && Number.isFinite(premierLien) ? [Math.max(instant(created_at), premierLien)] : [];
-  });
-  return departs.length > 0 ? new Date(Math.min(...departs)).toISOString() : null;
-}
-
 export const alertesOuvertes = ({ alertes_courrier }: Pick<DossierSuivi, "alertes_courrier">) => (alertes_courrier ?? []).filter(({ reglee_le }) => !reglee_le);
-const JOINDRE: Record<Alerte["genre"], (qui: string) => string> = {
-  adresse_refusee: (qui) => `Adresse e-mail du ${qui} refusée`,
-  indesirable: (qui) => `E-mail signalé comme indésirable par le ${qui}`,
-  envoi_impossible: (qui) => `E-mail au ${qui} non parti`,
-  envoi_incertain: (qui) => `Envoi au ${qui} interrompu`,
-  relances_epuisees: (qui) => `Le ${qui} n'a pas répondu aux relances`,
-  reponse_email: (qui) => `Réponse du ${qui} par e-mail à lire`,
-  destinataire_absent: () => "Destinataire à désigner au cabinet",
-  hors_essai: (qui) => `E-mail au ${qui} retenu par le mode essai`,
-};
-
-/** Une seule prochaine action par dossier, la plus urgente. */
-export function suivre(dossier: DossierSuivi, evaluation: EvaluationDossier, now = new Date()): Suivi {
-  const etape = etapeActuelle(dossier, evaluation);
-  const attendus = suivreElements(dossier, evaluation).filter(({ etat }) => etat === "attendu");
-  const client = attendus.filter(({ destinataire }) => destinataire === "client").length;
-  const cabinet = attendus.length - client;
-  const demandeLe = demandeSansReponse(dossier, attendus);
-  const doutes = compterDoutes(dossier, evaluation);
-  const aVerifier = doutes.points + doutes.documents + doutes.reponses;
-  const aDemander = proposerDemande(dossier, evaluation).filter(({ enPlus, facultatif }) => !enPlus && !facultatif).length;
-
-  const resultat = (attendu: Attendu, priorite: number, action: Action, libelle: string, nombre = 0): Suivi => ({
-    attendu, priorite, action, libelle, nombre, etape: etape.label, demandes_cabinet: cabinet, demande_le: demandeLe,
-  });
-
-  if (doutes.contradictions > 0) {
-    return resultat("equipe", 1, "trancher", compte(doutes.contradictions, "contradiction à trancher", "contradictions à trancher"), doutes.contradictions);
-  }
-  if (enLecture(evaluation)) return resultat("legalgo", 6, "lire", "Lecture des documents en cours");
-  if (aVerifier > 0) return resultat("equipe", 2, "verifier", compte(aVerifier, "point à vérifier", "points à vérifier"), aVerifier);
-  const [alerte] = alertesOuvertes(dossier);
-  if (alerte) return resultat("equipe", 3, "joindre", JOINDRE[alerte.genre](alerte.destinataire === "client" ? "client" : "cabinet"), 1);
-  if (aDemander > 0) return resultat("equipe", 3, "demander", compte(aDemander, "élément à demander", "éléments à demander"), aDemander);
-  if (client > 0 && dossier.contact_autorise && !lienActif(dossier, now)) {
-    return resultat("equipe", 3, "transmettre", "Lien sécurisé à transmettre au client", client);
-  }
-  if (client > 0 && dossier.contact_autorise) {
-    return resultat("client", 5, "attendre_client", compte(client, "élément attendu du client", "éléments attendus du client"), client);
-  }
-  if (cabinet > 0) {
-    return resultat("cabinet", 5, "attendre_cabinet", compte(cabinet, "élément attendu du cabinet", "éléments attendus du cabinet"), cabinet);
-  }
-  // L'autorisation a été retirée : la demande faite au client doit être refaite au cabinet.
-  if (client > 0) return resultat("equipe", 3, "demander", "Demande à refaire au cabinet : contact du client non autorisé", client);
-  if (doutes.questions > 0) {
-    return resultat("equipe", 4, "decider", compte(doutes.questions, "question à trancher", "questions à trancher"), doutes.questions);
-  }
-  if (etape.terminee) return resultat("personne", 9, "termine", "Formalité terminée");
-
-  const codes = formalite(dossier.formality_type)?.etapes[etape.rang - 1]?.attentes ?? [];
-  const suite = resteAFaire(codes, evaluation);
-  const verbe = suite?.statut === "a_signer" ? "À faire signer" : suite?.qui.startsWith("Légalgo") ? "À préparer" : "À obtenir";
-  return resultat("equipe", 4, "avancer", suite ? `${verbe} : ${suite.label.toLowerCase()}` : "Étape à faire avancer");
-}
-
 /** Ce que voit la personne à qui l'on demande : ni les règles, ni ce qui a été lu, ni les réponses déjà données. */
 export type ElementAffiche = Pick<ElementDemande, "id" | "genre" | "code" | "libelle" | "aide"> &
   Pick<InformationDefinition, "type" | "choix"> & {

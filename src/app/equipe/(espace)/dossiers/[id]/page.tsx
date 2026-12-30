@@ -1,5 +1,7 @@
+import { etapeActuelle } from "@/lib/engine/parcours";
 import Link from "@/components/ui/lien";
 import { notFound } from "next/navigation";
+import { Remettre, Rouvrir } from "@/components/equipe/cloture";
 import { MessageFin } from "@/components/equipe/message-fin";
 import { Avatar } from "@/components/ui/avatar";
 import { rangEtape } from "@/components/ui/etapes";
@@ -8,7 +10,6 @@ import { Route } from "@/components/ui/route";
 import { Apercu } from "@/components/visionneuse/apercu";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
 import { dossierEquipe } from "@/lib/dossiers";
-import { etapeActuelle } from "@/lib/engine/demandes";
 import { insecable, pluriel } from "@/lib/format";
 import { livraison } from "@/lib/livraison";
 import { attendus, pointsDuDossier, prochainPas, travailFait } from "@/lib/points";
@@ -32,7 +33,8 @@ export default async function VueDEnsemble({ params }: { params: Promise<{ id: s
     .flatMap(({ champs }) => champs)
     .find(({ valeur, doute }) => (pas.valeurs.length > 0 ? pas.valeurs.some((v) => v.valeur === valeur) : doute !== null))?.lu;
   const autre = pas.valeurs.find(({ valeur }) => valeur !== lu?.valeur);
-  const remis = suivi.action === "termine" ? livraison(evaluation) : null;
+  const clos = suivi.action === "termine";
+  const remis = clos || suivi.action === "cloturer" ? livraison(evaluation) : null;
   const occupe = suivi.attendu === "legalgo";
 
   return (
@@ -79,9 +81,9 @@ export default async function VueDEnsemble({ params }: { params: Promise<{ id: s
         <Route rang={rang} />
       </div>
 
-      {remis ? (
-        <MessageFin societe={nomDossier(dossier)} siren={remis.siren} chemin={`/cabinet/dossiers/${id}`} auteur={equipe.nom} />
-      ) : null}
+      {remis && !clos ? <Remettre dossierId={id} fichiers={remis.fichiers} /> : null}
+      {remis && clos ? <MessageFin societe={nomDossier(dossier)} siren={remis.siren} chemin={`/cabinet/dossiers/${id}`} auteur={equipe.nom} /> : null}
+      {clos ? <Rouvrir dossierId={id} /> : null}
 
       <div className={styles.bas}>
         <section>
@@ -110,6 +112,13 @@ export default async function VueDEnsemble({ params }: { params: Promise<{ id: s
               <b>Vous</b>
               <span>{points > 0 ? pluriel(points, "point à régler", "points à régler") : suivi.attendu === "equipe" ? "À vous" : "Rien à faire"}</span>
             </li>
+            {suivi.attendu === "organisme" ? (
+              <li>
+                <Icone nom="bank" />
+                <b>{suivi.libelle}</b>
+                <span>À surveiller</span>
+              </li>
+            ) : null}
             <li>
               <Avatar nom={dossier.client_full_name} />
               <b>{dossier.client_full_name}</b>

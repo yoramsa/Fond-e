@@ -167,6 +167,38 @@ export const PIECES = {
     champs: ["denomination", "siren", "capital", "siege", "president", "date_document"],
     indispensables: ["denomination", "siren"],
   },
+  // Les suivantes n'ont pas de règle de reconnaissance : leur type est posé au dépôt, ou choisi par l'équipe.
+  lettre_mission: {
+    label: "Lettre de mission",
+    description: "Lettre de mission signée entre le cabinet et son client.",
+    champs: [],
+    indispensables: [],
+    signature: true,
+  },
+  preuve_depot: {
+    label: "Preuve de dépôt à l'INPI",
+    description: "Récépissé remis par le Guichet unique au dépôt de la formalité.",
+    champs: [],
+    indispensables: [],
+  },
+  statuts_enregistres: {
+    label: "Statuts enregistrés",
+    description: "Statuts enregistrés par le greffe, remis avec le Kbis.",
+    champs: [],
+    indispensables: [],
+  },
+  justificatif_beneficiaires: {
+    label: "Justificatif des bénéficiaires effectifs",
+    description: "Document du greffe sur les bénéficiaires effectifs de la société créée.",
+    champs: [],
+    indispensables: [],
+  },
+  piece_complementaire: {
+    label: "Pièce complémentaire",
+    description: "Tout autre document utile, par exemple demandé par le greffe.",
+    champs: [],
+    indispensables: [],
+  },
 } as const satisfies Record<string, PieceDefinition>;
 
 export type PieceCode = keyof typeof PIECES;
@@ -183,3 +215,6 @@ export function isChampCle(value: unknown): value is ChampCle {
 export function pieceDefinition(code: PieceCode): PieceDefinition {
   return PIECES[code];
 }
+
+/** Ces pièces n'ont pas de règle de lecture : une personne dit que c'est bien elles, et cette réponse suffit. */
+export const RECONNUES_A_LA_MAIN: ReadonlySet<PieceCode> = new Set(["lettre_mission", "preuve_depot", "statuts_enregistres", "justificatif_beneficiaires", "piece_complementaire"]);

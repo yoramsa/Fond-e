@@ -1,10 +1,11 @@
-import { compterDoutes, etapeActuelle, type DossierSuivi } from "../demandes";
+import { collecteTerminee, compterDoutes, type DossierSuivi } from "../demandes";
 import type { EvaluationDossier, PieceEvaluee } from "../evaluation";
-import { CIVILITES, formalite, PRESIDENT, REMUNERATION } from "../formalites";
+import { CIVILITES, codeEnvoi, codeLieu, formalite, PRESIDENT, REMUNERATION } from "../formalites";
 import { estUtilisable, type Information, type InformationDefinition } from "../informations";
 import type { ChampCle, PieceCode } from "../pieces";
 import { normaliser } from "../texte";
 import { enLettres, forme, presenter } from "../valeurs";
+import type { Envoi } from "./signature";
 
 /**
  * Ce que les statuts et les actes ont en commun : retrouver les valeurs du dossier, demander celles qui
@@ -94,6 +95,17 @@ export function lireDans(pieces: readonly PieceEvaluee[], ...cles: ChampCle[]): 
 /** Le nom de la société, sans les signes interdits dans un nom de fichier. */
 export const pourFichier = (denomination: string | null) => (denomination ?? "SASU").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80);
 
+/** Ce que l'équipe a noté de l'envoi, comparé au texte d'aujourd'hui. */
+export function lireEnvoi(informations: readonly Information[], acte: string, recu: boolean, definitif: boolean, empreinte: string): Envoi {
+  const lire = (code: string) => informations.find((information) => information.code === code && estUtilisable(information));
+  const envoi = lire(codeEnvoi(acte));
+  return {
+    etat: recu ? "signee" : !envoi ? "a_envoyer" : definitif && envoi.valeur === empreinte ? "envoyee" : "a_renvoyer",
+    lieu: envoi ? (lire(codeLieu(acte))?.valeur ?? null) : null,
+    envoyeeLe: envoi?.updated_at ?? null,
+  };
+}
+
 /** Un document en lecture, un doute ouvert ou une première étape inachevée : rien ne se rédige avant. */
 export function blocagesDuDossier(dossier: Dossier, evaluation: EvaluationDossier): Blocage[] {
   const blocages: Blocage[] = [];
@@ -102,7 +114,7 @@ export function blocagesDuDossier(dossier: Dossier, evaluation: EvaluationDossie
   if (evaluation.documents.some(({ lecture }) => lecture === "en_cours")) blocages.push({ texte: "Légalgo lit encore un document.", suite: "", label: "Voir le dossier" });
   if (ouverts > 0) {
     blocages.push({ texte: ouverts > 1 ? `Il reste ${ouverts} points à régler dans le dossier.` : "Il reste un point à régler dans le dossier.", suite: "", label: "Régler" });
-  } else if (etapeActuelle(dossier, evaluation).rang === 1) {
+  } else if (!collecteTerminee(dossier, evaluation)) {
     blocages.push({ texte: "Il manque encore des documents ou des réponses dans le dossier.", suite: "", label: "Voir ce qui manque" });
   }
   return blocages;

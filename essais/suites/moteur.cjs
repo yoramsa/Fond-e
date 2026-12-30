@@ -98,7 +98,7 @@ const ok = (l, p, x = "") => {
   await shot("0-vide");
   await aller("/informations");
   let t = await main();
-  ok("dossier vide : 2 documents à fournir, pas plus", /2 à fournir/.test(await p.locator("main").textContent()) && !/manquant/i.test(t), t);
+  ok("dossier vide : 3 documents à fournir, pas plus", /3 à fournir/.test(await p.locator("main").textContent()) && !/manquant/i.test(t), t);
   await chk("Statuts datés et signés", "À venir");
   await chk("Attestation de dépôt", "À venir");
   await chk("Attestation de parution", "À venir");
@@ -367,7 +367,7 @@ const ok = (l, p, x = "") => {
   t = await main();
   ok(
     "règles : conformes à leur version",
-    t.includes("Conformes à leur version") && /169 règles/.test(t),
+    t.includes("Conformes à leur version") && /187 règles/.test(t),
     t.slice(0, 300),
   );
   await fits("règles");

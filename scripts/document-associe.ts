@@ -130,7 +130,7 @@ const NOMS_ACTES: Record<keyof typeof MODELES, string> = {
 const corps = [
   p("Création de SASU", "Titre"),
   p("Ce que Légalgo fait à chaque étape, et ce que nous vous demandons de valider"),
-  p(`Version du ${new Date().toLocaleDateString("fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" })}. Ce document est tiré du logiciel : les règles, les questions et les modèles sont ceux qu'il applique. « Règle prévue » : en cours d'ajout.`, "Petit"),
+  p(`Version du ${new Date().toLocaleDateString("fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" })}. Ce document est tiré du logiciel : les règles, les questions et les modèles sont ceux qu'il applique.`, "Petit"),
   p("Comment répondre", "Heading1"),
   p("Pour chaque point, cochez une case : **Validé**, **À modifier** ou **À discuter**. Écrivez directement dans le document pour corriger un texte."),
   p("**Commencez par la partie 1.** Ce sont les décisions qui changent le plus le logiciel. Le reste peut suivre."),

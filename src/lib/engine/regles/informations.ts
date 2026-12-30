@@ -1,4 +1,4 @@
-import { CHAMPS, PIECES, type ChampCle, type PieceCode } from "../pieces";
+import { CHAMPS, PIECES, RECONNUES_A_LA_MAIN, type ChampCle, type PieceCode } from "../pieces";
 import { SOURCES, type RegleExtraction } from "./types";
 
 /*
@@ -314,7 +314,7 @@ export const REGLES_EXTRACTION: readonly RegleExtraction[] = [
   regle(
     "DATE-ACTE",
     (Object.keys(PIECES) as PieceCode[]).filter(
-      (code) => !["justificatif_domicile", "piece_identite", "attestation_annonce_legale", "texte_annonce_legale", "extrait_kbis"].includes(code)
+      (code) => !["justificatif_domicile", "piece_identite", "attestation_annonce_legale", "texte_annonce_legale", "extrait_kbis"].includes(code) && !RECONNUES_A_LA_MAIN.has(code)
     ),
     "date_document",
     DATE_ACTE,

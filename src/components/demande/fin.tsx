@@ -80,7 +80,7 @@ export function Fin({
 
       <section className={styles.suite} aria-label="La formalité">
         {suite.terminee ? (
-          <h2>Les démarches sont faites. Il reste à Légalgo la livraison du dossier.</h2>
+          <h2>La formalité est terminée.</h2>
         ) : (
           <>
             <h2>La formalité, elle, continue</h2>
@@ -106,8 +106,8 @@ export function Fin({
               <li>
                 <Icone nom="seal-check" />
                 <span>
-                  <b>La société sera créée</b>
-                  Quand le greffe aura accepté le dossier
+                  <b>{suite.rang >= 7 ? "La société est créée" : "La société sera créée"}</b>
+                  {suite.rang >= 7 ? "Légalgo réunit les derniers documents" : "Quand le greffe aura accepté le dossier"}
                 </span>
               </li>
             </ol>

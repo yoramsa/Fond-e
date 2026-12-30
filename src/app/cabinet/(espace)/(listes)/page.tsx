@@ -2,7 +2,7 @@ import type { Route } from "next";
 import { ApercuFormalites, type FormaliteEnCours } from "@/components/cabinet/apercu";
 import { enumerer } from "@/components/demande/titres";
 import { adresse } from "@/components/espace/pagination";
-import { rangEtape } from "@/components/ui/etapes";
+import { ETAPES, rangEtape } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
 import { Panneau } from "@/components/ui/signature";
@@ -19,7 +19,7 @@ import styles from "./page.module.css";
 /** Assez pour remplir l'écran, même avec des centaines de dossiers. Les listes complètes sont à un clic. */
 const LUES = 6;
 const DECISIONS = 4;
-/** Les sociétés créées depuis peu sont annoncées ici ; ensuite, elles restent dans les formalités à livrer. */
+/** Les sociétés créées depuis peu sont annoncées ici ; ensuite, elles restent dans les formalités terminées. */
 const MONTREES = 3;
 const JOURS_ANNONCE = 30;
 const recent = (iso: string) => Date.now() - Date.parse(iso) < JOURS_ANNONCE * 86_400_000;
@@ -57,12 +57,15 @@ export default async function CabinetPage() {
     lireFile(personne, { cabinet: personne.cabinetId, page: 1, taille: LUES, compter: false, ...filtres }, "cabinet");
   const [vous, legalgo, client, termine, compte] = await Promise.all([
     lire({ aVous: true }),
-    lire({ aVous: false, attendu: ["equipe", "legalgo", "cabinet"] }),
+    lire({ aVous: false, attendu: ["equipe", "legalgo", "organisme", "cabinet"] }),
     lire({ aVous: false, attendu: "client" }),
     lire({ aVous: false, attendu: "personne" }),
     compterFormalites(personne),
   ]);
-  const creees = termine.lignes.filter((ligne) => recent(ligne.depuis)).slice(0, MONTREES);
+  // La société existe dès son Kbis, à la dernière étape : le cabinet n'attend pas la remise du dossier.
+  const creees = [...termine.lignes, ...legalgo.lignes.filter((ligne) => rangEtape(ligne.formality_type, ligne.etape) === ETAPES.length)]
+    .filter((ligne) => recent(ligne.depuis))
+    .slice(0, MONTREES);
   const seul = compte.vous === 1 ? vous.lignes[0] : undefined;
   const attendus = seul ? await lireAttendus(personne, seul.id) : null;
   const total = compte.vous + compte.legalgo + compte.client;
@@ -79,7 +82,7 @@ export default async function CabinetPage() {
   const autres: { label: string; nombre: number; href: Route; alerte?: true }[] = [
     { label: `sans réponse depuis ${pluriel(compte.delai, "jour", "jours")}`, nombre: compte.sans_reponse, href: liste("attente"), alerte: true },
     { label: compte.echeances > 1 ? "échéances sous 30 jours" : "échéance sous 30 jours", nombre: compte.echeances, href: adresse("/cabinet/societes", { tri: "echeance" }), alerte: true },
-    { label: "à livrer et facturer", nombre: total > 0 ? compte.termine : 0, href: liste("termine") },
+    { label: compte.termine > 1 ? "formalités terminées" : "formalité terminée", nombre: total > 0 ? compte.termine : 0, href: liste("termine") },
   ];
 
   const confier = (
@@ -131,7 +134,7 @@ export default async function CabinetPage() {
       <div className={styles.haut}>
         {compte.vous === 0 ? (
           <Panneau calme titre={insecable(total === 0 ? "Vous n'avez rien à faire" : "Tout avance, vous n'avez rien à faire")} nom="À vous">
-            <p>{total === 0 ? "Les démarches sont faites. Légalgo termine la livraison et la facturation." : "Dès que Légalgo aura besoin de votre cabinet, la demande s'affichera ici."}</p>
+            <p>{total === 0 ? "Toutes vos formalités sont terminées." : "Dès que Légalgo aura besoin de votre cabinet, la demande s'affichera ici."}</p>
           </Panneau>
         ) : seul ? (
           <Panneau
@@ -200,7 +203,7 @@ export default async function CabinetPage() {
           ) : (
             <Link href={liste("termine")} className={styles.total}>
               <b>{compte.termine}</b>
-              <span>{compte.termine > 1 ? "formalités" : "formalité"} à livrer et facturer</span>
+              <span>{compte.termine > 1 ? "formalités terminées" : "formalité terminée"}</span>
             </Link>
           )}
           {total > 0 ? (
@@ -250,7 +253,7 @@ export default async function CabinetPage() {
                 <div>
                   <h2>La société {nomDossier(ligne)} est créée</h2>
                   <p>
-                    Formalité <span className="uni">{ligne.ref}</span> : le Kbis et les statuts signés sont à télécharger.
+                    Formalité <span className="uni">{ligne.ref}</span> : vos documents sont à télécharger.
                   </p>
                 </div>
                 <Link href={`/cabinet/dossiers/${ligne.id}`} className="btn btn2 btnp">

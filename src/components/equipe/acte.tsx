@@ -12,7 +12,9 @@ import type { CodeActe, ProjetActe } from "@/lib/engine/statuts/actes";
 import { adresseDossier } from "@/lib/adresses";
 import { insecable, pluriel } from "@/lib/format";
 import { Cases } from "./cases";
+import { SuiviAnnonce, type Parution } from "./annonce";
 import { Copier } from "./copier";
+import { EnvoiPerime, SuiviSignature } from "./signature";
 import styles from "./statuts.module.css";
 
 type Textes = {
@@ -56,6 +58,13 @@ const TEXTES: Record<CodeActe, Textes> = {
   },
 };
 
+const A_SIGNER: Record<Exclude<CodeActe, "annonce_legale">, Omit<Parameters<typeof SuiviSignature>[0]["document"] & object, "code">> = {
+  souscripteurs: { article: "la", nom: "liste", feminin: true },
+  nomination: { article: "l'", nom: "acte", feminin: false },
+  non_condamnation: { article: "la", nom: "déclaration", feminin: true },
+  procuration: { article: "la", nom: "procuration", feminin: true },
+};
+
 type Props = {
   dossierId: string;
   nom: string;
@@ -64,6 +73,9 @@ type Props = {
   deposer: Route;
   /** Le document attendu est déjà dans le dossier. */
   recu: boolean;
+  parution: Parution;
+  /** Le cabinet accepte que Légalgo s'adresse directement au client. */
+  direct: boolean;
 };
 
 /** Une personne confirme la validation de l'expert-comptable, pour ce texte exact. */
@@ -115,8 +127,8 @@ function RevenirAuProvisoire({ dossierId, code }: { dossierId: string; code: Cod
 }
 
 /** Légalgo remplit le modèle d'un acte, une personne complète, relit et télécharge. Rien n'est envoyé d'ici. */
-export function Acte({ dossierId, nom, projet, deposer, recu }: Props) {
-  const { code, cases, manquantes, blocages, paragraphes, empreinte, pret, version } = projet;
+export function Acte({ dossierId, nom, projet, deposer, recu, parution, direct }: Props) {
+  const { code, cases, manquantes, blocages, paragraphes, empreinte, pret, version, envoi } = projet;
   const textes = TEXTES[code];
   const definitif = version === "definitif";
   const fichier = `${adresseDossier(dossierId, `/actes/${code}`)}/fichier?${new URLSearchParams({ empreinte })}`;
@@ -151,6 +163,7 @@ export function Acte({ dossierId, nom, projet, deposer, recu }: Props) {
             Le dossier a changé depuis la validation. Le texte est redevenu provisoire, à relire et à valider de nouveau.
           </p>
         ) : null}
+        {envoi.etat === "a_renvoyer" ? <EnvoiPerime dossierId={dossierId} code={code} lieu={code === "annonce_legale" ? parution.support || null : envoi.lieu} /> : null}
         {blocages.map(({ texte, suite, label }) => (
           <p key={texte} className={`avis ambre ${styles.blocage}`}>
             <Icone nom="warning-circle" />
@@ -168,12 +181,22 @@ export function Acte({ dossierId, nom, projet, deposer, recu }: Props) {
         {pret ? (
           <>
             <p className={styles.conseil}>{insecable(textes.suite)}</p>
-            <p className={styles.revenir}>
-              <Link href={deposer} className="lien">
-                {textes.deposer}
-              </Link>
-            </p>
+            {/* Une fois l'envoi noté, le suivi juste en dessous porte déjà ce bouton. */}
+            {definitif && !recu && envoi.etat === "envoyee" ? null : (
+              <p className={styles.revenir}>
+                <Link href={deposer} className="lien">
+                  {textes.deposer}
+                </Link>
+              </p>
+            )}
           </>
+        ) : null}
+        {definitif && !recu && envoi.etat !== "a_renvoyer" ? (
+          code === "annonce_legale" ? (
+            <SuiviAnnonce dossierId={dossierId} empreinte={empreinte} envoi={envoi} parution={parution} deposer={deposer} />
+          ) : (
+            <SuiviSignature dossierId={dossierId} document={{ code, ...A_SIGNER[code] }} empreinte={empreinte} signature={envoi} direct={direct} capitalDepose />
+          )
         ) : null}
         {definitif ? <RevenirAuProvisoire dossierId={dossierId} code={code} /> : pret ? <Valider key={projet.aValider} dossierId={dossierId} projet={projet} /> : null}
         <Cases dossierId={dossierId} cases={cases} manquantes={manquantes} />

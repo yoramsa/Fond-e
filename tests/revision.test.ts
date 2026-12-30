@@ -1,6 +1,6 @@
+import { suivre } from "../src/lib/engine/parcours";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { suivre } from "../src/lib/engine/demandes";
 import { evaluerDossier } from "../src/lib/engine/evaluation";
 import { aRevoirLe } from "../src/lib/engine/revision";
 import type { TexteDocument } from "../src/lib/engine/texte";

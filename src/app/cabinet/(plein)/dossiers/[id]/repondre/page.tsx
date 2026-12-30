@@ -1,10 +1,11 @@
+import { etapeActuelle } from "@/lib/engine/parcours";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { SuiviLecture } from "@/components/dossier/suivi-lecture";
 import { rangEtape } from "@/components/ui/etapes";
 import { nomDossier } from "@/lib/adresses";
 import { dossierCabinet } from "@/lib/dossiers";
-import { afficherElements, etapeActuelle, suivreElements } from "@/lib/engine/demandes";
+import { afficherElements, suivreElements } from "@/lib/engine/demandes";
 import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { ReponsesCabinet } from "./reponses";
 

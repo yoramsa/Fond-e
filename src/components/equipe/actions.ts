@@ -2,7 +2,7 @@
 
 import type { DocumentActionResult } from "@/components/dossier/actions";
 import { reussirAJour } from "@/lib/a-jour";
-import { requireEquipe, requirePlatformAdmin } from "@/lib/auth/guards";
+import { requireEquipe, requirePlatformAdmin, type Personne } from "@/lib/auth/guards";
 import type { Route } from "next";
 import { adresseDossier } from "@/lib/adresses";
 import { lireReglagesCourrier, type ReglagesCourrier } from "@/lib/courriers";
@@ -11,16 +11,22 @@ import { planifierCorrection, sourcesComparees } from "@/lib/engine/correction";
 import { lienActif, lireReponses, proposerDemande, type Destinataire } from "@/lib/engine/demandes";
 import { isUuid } from "@/lib/engine/documents";
 import { CIBLE_HORS_SUJET, lireCible } from "@/lib/engine/evaluation";
-import { formalite } from "@/lib/engine/formalites";
+import { codeEnvoi, codeLieu, CONFORMITE_STATUTS, formalite } from "@/lib/engine/formalites";
+import { SANS_OBJET } from "@/lib/engine/informations";
 import { champDefinition } from "@/lib/engine/pieces";
+import { estActe, preparerActe } from "@/lib/engine/statuts/actes";
 import { preparerStatuts } from "@/lib/engine/statuts/preparer";
+import type { Paragraphe } from "@/lib/engine/statuts/recueil";
 import { signaturePossible } from "@/lib/engine/statuts/signature";
 import { forme } from "@/lib/engine/valeurs";
+import { livraison } from "@/lib/livraison";
+import { signerOrdre } from "@/lib/ordre";
 import { pointsDuDossier } from "@/lib/points";
 
 /* Actions de l'équipe Légalgo et de l'administration. La base revérifie chaque droit. */
 
 const REESSAYER = "Modification non enregistrée. Réessayez.";
+const JOUR_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const DESTINATAIRES: readonly Destinataire[] = ["client", "cabinet"];
 
 export type DemandeSaisie = {
@@ -98,38 +104,143 @@ export async function creerDemandeAction(saisie: DemandeSaisie): Promise<Resulta
   return { success: true, cabinet, courrier, client: "jeton" in lien ? { lien: "nouveau", jeton: lien.jeton } : { lien: "echec" } };
 }
 
-/** Demande au cabinet de relire les statuts dans son espace. `empreinte` : le texte que l'équipe a sous les yeux. */
-export async function demanderRelectureAction(dossierId: string, demandeId: string, empreinte: string): Promise<DocumentActionResult> {
-  const { supabase } = await requireEquipe();
+const CHANGE = "Le dossier a changé entre-temps. Relisez le texte.";
+const enTexte = (paragraphes: readonly Paragraphe[]) => paragraphes.map(({ fragments }) => fragments.map(({ texte }) => texte).join("")).join("\n\n");
+
+/** Garde le texte tel qu'il est soumis, accepté ou envoyé. Le même texte n'est gardé qu'une fois. */
+async function garderVersion({ supabase, user }: Pick<Personne, "supabase" | "user">, dossierId: string, code: string, empreinte: string, paragraphes: readonly Paragraphe[]) {
+  return supabase.rpc("garder_version", signerOrdre("garder_version", user.id, { dossier_id: dossierId, code, empreinte, texte: enTexte(paragraphes) }));
+}
+
+/** Demande au cabinet, ou au client s'il est joignable, de relire les statuts. `empreinte` : le texte que l'équipe a sous les yeux. */
+export async function demanderRelectureAction(dossierId: string, demandeId: string, empreinte: string, chez: Destinataire): Promise<DocumentActionResult> {
+  const personne = await requireEquipe();
+  const { supabase } = personne;
   const charge = await chargerDossier(supabase, String(dossierId));
-  if (!charge || !isUuid(String(demandeId))) return { success: false, error: "Demande invalide." };
+  if (!charge || !isUuid(String(demandeId)) || !DESTINATAIRES.includes(chez)) return { success: false, error: "Demande invalide." };
+  if (chez === "client" && !charge.dossier.contact_autorise) return { success: false, error: "Le cabinet n'a pas autorisé le contact direct avec son client." };
   const projet = preparerStatuts(charge.dossier, charge.evaluation);
-  if (!projet.pret || projet.aValider !== empreinte) return { success: false, error: "Le dossier a changé entre-temps. Relisez les statuts." };
+  if (!projet.pret || projet.version === "definitif" || projet.aValider !== empreinte) return { success: false, error: CHANGE };
+  const version = await garderVersion(personne, charge.dossier.id, "statuts", projet.aValider, projet.paragraphes);
+  if (version.error) return enregistrer(version);
   const regle = formalite(charge.dossier.formality_type)?.informations.find(({ code }) => code === "statuts_valides")?.id;
   return enregistrer(
     await supabase.rpc("creer_demande", {
       p_id: demandeId,
       p_dossier_id: dossierId,
-      p_destinataire: "cabinet",
+      p_destinataire: chez,
       p_message: "",
       p_elements: [{ genre: "information", code: "statuts_valides", libelle: "Relire et valider les statuts", regle, provisoire: false }],
     })
   );
 }
 
-/** Note que l'équipe a envoyé les statuts à la signature. Légalgo n'envoie rien. `empreinte` : le texte téléchargé. */
-export async function noterEnvoiAction(dossierId: string, empreinte: string, lieu: string): Promise<DocumentActionResult> {
-  const { supabase } = await requireEquipe();
+/** L'accord a été donné hors de Légalgo : l'équipe dit par qui et comment, et il ne vaut que pour ce texte. */
+export async function noterAccordAction(dossierId: string, empreinte: string, recuDe: string, signature: { ville: string; date: string }): Promise<DocumentActionResult> {
+  const personne = await requireEquipe();
+  const { supabase } = personne;
   const charge = await chargerDossier(supabase, String(dossierId));
   if (!charge) return { success: false, error: "Dossier introuvable." };
   const projet = preparerStatuts(charge.dossier, charge.evaluation);
+  if (!projet.pret || projet.version === "definitif" || projet.aValider !== empreinte) return { success: false, error: CHANGE };
+  if (String(recuDe).trim().length < 5) return { success: false, error: "Dites qui a donné son accord, et comment." };
+  const lues = lireReponses(charge.dossier.formality_type, {
+    statuts_valides: empreinte, accord_recu_de: String(recuDe).slice(0, 300),
+    signature_ville: signature.ville || SANS_OBJET, signature_date: signature.date || SANS_OBJET,
+  });
+  if ("erreurs" in lues) return { success: false, error: "La ville ou la date de signature n'est pas valable." };
+  const version = await garderVersion(personne, charge.dossier.id, "statuts", projet.aValider, projet.paragraphes);
+  if (version.error) return enregistrer(version);
+  return enregistrer(await supabase.rpc("renseigner", { p_dossier_id: dossierId, p_reponses: lues.valeurs }));
+}
+
+/**
+ * Note que l'équipe a envoyé un document à la signature, ou l'annonce au journal. Légalgo n'envoie rien.
+ * `empreinte` : le texte téléchargé. `lieu` : le prestataire de signature, ou le support d'annonces.
+ */
+export async function noterEnvoiAction(dossierId: string, code: string, empreinte: string, lieu: string): Promise<DocumentActionResult> {
+  const personne = await requireEquipe();
+  const { supabase } = personne;
+  const charge = await chargerDossier(supabase, String(dossierId));
+  if (!charge || (code !== "statuts_signes" && !estActe(code))) return { success: false, error: "Demande invalide." };
+  const { dossier, evaluation } = charge;
+  const projet = code === "statuts_signes" ? preparerStatuts(dossier, evaluation) : preparerActe(code, dossier, evaluation);
   if (projet.version !== "definitif" || projet.empreinte !== empreinte) {
     return { success: false, error: "Le texte a changé entre-temps. Téléchargez-le de nouveau avant de l'envoyer." };
   }
-  const lues = lireReponses(charge.dossier.formality_type, { signature_lieu: lieu, signature_envoi: empreinte });
-  if ("erreurs" in lues) return { success: false, error: "Dites où vous faites signer les statuts." };
-  if (!signaturePossible(lieu, projet.signature)) return { success: false, error: "Remplissez d'abord la ville et la date de signature." };
+  const annonce = code === "annonce_legale";
+  const lues = lireReponses(dossier.formality_type, { [annonce ? "annonce_support" : codeLieu(code)]: lieu, [codeEnvoi(code)]: empreinte });
+  if ("erreurs" in lues) return { success: false, error: annonce ? "Dites à quel support vous l'avez envoyée." : "Dites où vous faites signer ce document." };
+  if ("signature" in projet && !signaturePossible(lieu, projet.signature)) return { success: false, error: "Remplissez d'abord la ville et la date de signature." };
+  const version = await garderVersion(personne, dossier.id, code, empreinte, projet.paragraphes);
+  if (version.error) return enregistrer(version);
   return enregistrer(await supabase.rpc("renseigner", { p_dossier_id: dossierId, p_reponses: lues.valeurs }));
+}
+
+/** Une personne a comparé le fichier signé au texte accepté. Sans accord sur ce texte, rien n'est confirmé. */
+export async function confirmerStatutsSignesAction(dossierId: string, documentId: string, empreinte: string): Promise<DocumentActionResult> {
+  const { supabase } = await requireEquipe();
+  const charge = await chargerDossier(supabase, String(dossierId));
+  const attente = charge?.evaluation.attentes.find(({ code }) => code === "statuts_signes");
+  if (!charge || !attente?.aComparer || attente.aComparer !== documentId) return { success: false, error: "Le dossier a changé entre-temps. Relisez les statuts signés." };
+  const projet = preparerStatuts(charge.dossier, charge.evaluation);
+  if (!projet.accord || projet.aValider !== empreinte) return { success: false, error: "Le cabinet ou le client doit d'abord accepter ce texte." };
+  return enregistrer(await supabase.rpc("renseigner", { p_dossier_id: dossierId, p_reponses: { [CONFORMITE_STATUTS]: documentId } }));
+}
+
+/** Note un dépôt fait sur le Guichet unique. Toutes les pièces doivent être réunies, et sa preuve dans le dossier. */
+export async function noterDepotAction(dossierId: string, id: string, reference: string, deposeLe: string): Promise<DocumentActionResult> {
+  const { supabase } = await requireEquipe();
+  const charge = await chargerDossier(supabase, String(dossierId));
+  if (!charge || !isUuid(String(id)) || !JOUR_ISO.test(String(deposeLe))) return { success: false, error: "Indiquez la date du dépôt." };
+  const preuve = charge.evaluation.attentes.find(({ code }) => code === "preuve_depot");
+  if (!preuve?.ouverte) return { success: false, error: "Il manque encore une pièce pour ce dépôt." };
+  if (!preuve.documentId) return { success: false, error: "Ajoutez d'abord la preuve du dépôt." };
+  if (String(reference).trim().length < 2) return { success: false, error: "Indiquez la référence du dépôt." };
+  return enregistrer(
+    await supabase.rpc("noter_depot", {
+      p_id: id, p_dossier_id: dossierId, p_reference: String(reference).slice(0, 100), p_depose_le: deposeLe, p_document_id: preuve.documentId,
+    })
+  );
+}
+
+export async function noterDemandeGreffeAction(depotId: string, id: string, recueLe: string, motif: string): Promise<DocumentActionResult> {
+  const { supabase } = await requireEquipe();
+  if (!isUuid(String(depotId)) || !isUuid(String(id)) || Number.isNaN(Date.parse(recueLe))) return { success: false, error: "Indiquez quand la demande est arrivée." };
+  if (!String(motif).trim()) return { success: false, error: "Recopiez ce que le greffe demande." };
+  return enregistrer(await supabase.rpc("noter_regularisation", { p_id: id, p_depot_id: depotId, p_recue_le: recueLe, p_motif: String(motif).slice(0, 1000) }));
+}
+
+export async function repondreGreffeAction(id: string, reponse: string): Promise<DocumentActionResult> {
+  const { supabase } = await requireEquipe();
+  return enregistrer(await supabase.rpc("repondre_regularisation", { p_id: String(id), p_reponse: String(reponse).slice(0, 1000) }));
+}
+
+export async function noterDecisionAction(depotId: string, etat: "accepte" | "rejete", decideLe: string, motif: string): Promise<DocumentActionResult> {
+  const { supabase } = await requireEquipe();
+  if (!JOUR_ISO.test(String(decideLe))) return { success: false, error: "Indiquez la date de la décision." };
+  return enregistrer(
+    await supabase.rpc("decider_depot", { p_id: String(depotId), p_etat: etat, p_decide_le: decideLe, p_motif: etat === "rejete" ? String(motif).slice(0, 1000) : null })
+  );
+}
+
+/** Remet le dossier au cabinet et le clôt. Tout est revérifié ici, puis par la base : un clic ne suffit jamais. */
+export async function cloturerAction(dossierId: string): Promise<DocumentActionResult> {
+  const { supabase, user } = await requireEquipe();
+  // Lue avant les faits : si l'un d'eux change entre-temps, la base refuse.
+  const { data: suivi } = await supabase.from("suivi_dossiers").select("revision").eq("dossier_id", String(dossierId)).maybeSingle();
+  const charge = await chargerDossier(supabase, String(dossierId));
+  if (!charge || !suivi) return { success: false, error: "Dossier introuvable." };
+  const remis = livraison(charge.evaluation);
+  if (charge.suivi.action !== "cloturer" || !remis) return { success: false, error: "Il manque encore un élément avant de remettre ce dossier." };
+  return enregistrer(
+    await supabase.rpc("cloturer_dossier", signerOrdre("cloturer", user.id, { dossier_id: charge.dossier.id, revision: suivi.revision, documents: remis.fichiers.map(({ id }) => id) }))
+  );
+}
+
+export async function rouvrirAction(dossierId: string, motif: string): Promise<DocumentActionResult> {
+  const { supabase } = await requireEquipe();
+  return enregistrer(await supabase.rpc("rouvrir_dossier", { p_dossier_id: String(dossierId), p_motif: String(motif).slice(0, 500) }));
 }
 
 export type ResultatCorrection = { success: true; suite: { href: Route; label: string }; refaire: boolean } | { success: false; error: string };
@@ -266,8 +377,9 @@ export async function activerMembreAction(userId: string, actif: boolean): Promi
   return enregistrer(await supabase.rpc("activer_membre_equipe", { p_user_id: userId, p_actif: actif }));
 }
 
-function enregistrer({ error }: { error: { message: string } | null }): DocumentActionResult {
+/** Un refus de la base (P0001) est écrit pour la personne ; toute autre erreur reste dans le journal du serveur. */
+function enregistrer({ error }: { error: { message: string; code?: string } | null }): DocumentActionResult {
   if (!error) return reussirAJour();
   console.error("[équipe]", error.message);
-  return { success: false, error: REESSAYER };
+  return { success: false, error: error.code === "P0001" ? error.message : REESSAYER };
 }

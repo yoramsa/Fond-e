@@ -54,14 +54,16 @@ const IDENTITE = (expiration: string) =>
 test("dossier vide : seuls les documents initiaux sont demandés", () => {
   const evaluation = evaluer([]);
   const demandes = evaluation.attentes.filter((a) => a.statut === "a_fournir");
-  assert.deepEqual(demandes.map(({ code }) => code), ["identite", "siege"]);
+  assert.deepEqual(demandes.map(({ code }) => code), ["lettre_mission", "identite", "siege"]);
   for (const { categorie, statut: s, code } of evaluation.attentes) {
     if (categorie !== "initial") assert.ok(["a_venir", "a_determiner"].includes(s), `${code} : ${s}`);
   }
 });
 
 test("documents initiaux fournis : rien à demander, aucune anomalie pour la suite", () => {
-  const evaluation = evaluer([document("cni", IDENTITE("01 03 2030")), fictif("C-eau")]);
+  const lettre = document("lettre", { ...enTexte("Lettre de mission du cabinet Exemple"), signatureElectronique: true }, "lettre_mission");
+  const evaluation = evaluer([lettre, document("cni", IDENTITE("01 03 2030")), fictif("C-eau")]);
+  assert.equal(statut(evaluation, "lettre_mission"), "trouvee");
   assert.equal(statut(evaluation, "identite"), "trouvee");
   assert.equal(statut(evaluation, "siege"), "trouvee");
   assert.equal(statut(evaluation, "statuts_signes"), "a_venir");
@@ -104,7 +106,7 @@ test("pièce d'identité : valable, expirée, ou peut-être prolongée", () => {
   assert.equal(de("01 03 2023")?.statut, "a_verifier");
   const expiree = evaluer([document("cni", IDENTITE("01 03 2026")), fictif("C-eau")]);
   assert.equal(statut(expiree, "identite"), "a_remplacer");
-  assert.equal(expiree.state.label, "1 document à fournir");
+  assert.equal(expiree.state.label, "2 documents à fournir");
 });
 
 test("justificatif de domicile de plus de trois mois : écart", () => {

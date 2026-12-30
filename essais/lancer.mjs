@@ -16,7 +16,7 @@ const APPLICATION = "http://localhost:3100";
 // Les suites d'une même vague tournent ensemble ; elles n'utilisent pas les mêmes cabinets.
 const VAGUES = [
   [["scenario-sasu", "ordinateur"], ["scenario-sasu", "iPhone"], ["journal"]],
-  [["moteur", "ordinateur"], ["moteur", "iPhone"], ["roles"]],
+  [["moteur", "ordinateur"], ["moteur", "iPhone"], ["roles"], ["greffe"]],
   [
     ["interface", "ordinateur"],
     ["interface", "iPhone"],

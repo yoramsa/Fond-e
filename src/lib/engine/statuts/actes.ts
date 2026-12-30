@@ -3,9 +3,10 @@ import { codeValidation } from "../formalites";
 import { sha } from "../regles";
 import { MODELES, VERSION_ACTES } from "./modeles-actes";
 import {
-  blocagesDuDossier, dateLongue, enDate, lireDans, ouvrirRecueil, piecesDe, pourFichier, rediger,
+  blocagesDuDossier, dateLongue, enDate, lireDans, lireEnvoi, ouvrirRecueil, piecesDe, pourFichier, rediger,
   type Blocage, type CaseStatuts, type Dossier, type Paragraphe,
 } from "./recueil";
+import type { Envoi } from "./signature";
 
 /**
  * Les autres documents que Légalgo prépare, comme les statuts : un modèle, les valeurs du dossier, et rien de deviné.
@@ -28,6 +29,8 @@ export type ProjetActe = {
   pret: boolean;
   /** `definitif` : une personne a confirmé que l'expert-comptable a validé ce texte exact. `perimee` : il a changé depuis. */
   version: "provisoire" | "perimee" | "definitif";
+  /** Parti à la signature, ou au journal pour l'annonce. */
+  envoi: Envoi;
 };
 
 const NOMS: Record<CodeActe, string> = {
@@ -100,9 +103,10 @@ export function preparerActe(code: CodeActe, dossier: Dossier, evaluation: Evalu
   const valide = repondue(codeValidation(code))?.valeur;
   const version = !valide ? "provisoire" : valide === aValider && pret ? "definitif" : "perimee";
   const paragraphes = version === "definitif" ? rediger(MODELES[code], valeurs, options) : projet;
+  const empreinte = sha(JSON.stringify([code, VERSION_ACTES, paragraphes]));
   return {
-    code, cases, manquantes, blocages, paragraphes, aValider, pret, version,
-    empreinte: sha(JSON.stringify([code, VERSION_ACTES, paragraphes])),
+    code, cases, manquantes, blocages, paragraphes, aValider, pret, version, empreinte,
+    envoi: lireEnvoi(dossier.informations, code, statut(code) === "trouvee", version === "definitif", empreinte),
     nomFichier: `${NOMS[code]}${version === "definitif" ? "" : " (provisoire)"} - ${pourFichier(denomination)}.docx`,
   };
 }

@@ -1,27 +1,41 @@
 # Création de SASU : documents et étapes à valider
 
 À relire avec l'expert-comptable. Les sept étapes viennent de l'organigramme original.
-La colonne « Aujourd'hui dans Légalgo » décrit ce que fait la version actuelle. Rien ici n'a encore été validé par un professionnel.
+Rien ici n'a encore été validé par un professionnel.
 
-| Étape de l'organigramme | Responsable | Documents prévus par l'organigramme | Aujourd'hui dans Légalgo |
-|---|---|---|---|
-| 1. Ouverture et collecte | Cabinet | Lettre de mission signée, pièces client | Pièce d'identité et justificatif du siège demandés. **Lettre de mission absente.** |
-| 2. Audit et rédaction | Légalgo | Projet de statuts | Contrôles faits. **Projet de statuts rédigé par Légalgo** à partir du dossier, sur un modèle provisoire, relu par l'équipe. Déclaration de non-condamnation et liste des souscripteurs : rédaction pas encore disponible. |
-| 3. Validation et dépôt du capital | Cabinet, client | Statuts validés, ouverture du compte, attestation de dépôt des fonds | Attestation attendue après le projet de statuts. **Validation des statuts et ouverture du compte non suivies.** |
-| 4. Finalisation et signatures | Légalgo | Statuts datés et signés, pouvoir | Statuts signés attendus après l'attestation de dépôt. **Pouvoir (procuration) demandé seulement si le cabinet dépose la formalité.** |
-| 5. Publicité et dépôt INPI | Légalgo | Annonce légale, Guichet unique, bénéficiaires effectifs | Attestation de parution attendue après la signature. Bénéficiaires effectifs : document séparé seulement si nécessaire. |
-| 6. Instruction du greffe | Greffe, Légalgo | Demandes de pièces, régularisation (objectif interne de 48 h) | Pas encore suivi. |
-| 7. Livraison et facturation | Légalgo | Kbis, justificatif des bénéficiaires effectifs, statuts enregistrés | Kbis attendu. À la fin, le cabinet télécharge le Kbis et les statuts signés, et l'équipe copie un message prêt à lui envoyer. **Bénéficiaires effectifs, statuts enregistrés et facturation : absents.** |
+L'état détaillé de chaque élément est dans `etat-des-etapes.md`.
+
+| Étape de l'organigramme | Responsable | Ce qui la termine dans Légalgo |
+|---|---|---|
+| 1. Ouverture et collecte | Cabinet, client | Lettre de mission signée, pièces et réponses reçues, plus aucun doute |
+| 2. Audit et rédaction | Légalgo | Projet de statuts rédigé, relu et rangé |
+| 3. Validation et dépôt du capital | Cabinet, client | Accord sur le texte exact, attestation de dépôt des fonds, liste des souscripteurs |
+| 4. Finalisation et signatures | Légalgo | Statuts signés comparés au texte accepté, déclaration, pouvoir |
+| 5. Publicité et dépôt INPI | Légalgo | Attestation de parution, pièces réunies, référence et preuve du dépôt |
+| 6. Instruction du greffe | Greffe, Légalgo | Demandes du greffe traitées (48 heures), acceptation, Kbis |
+| 7. Livraison | Légalgo | Statuts enregistrés, justificatif des bénéficiaires si nécessaire, remise au cabinet |
+
+La signature, l'annonce et le dépôt se font hors de Légalgo : l'équipe y note l'envoi, la référence et la preuve.
+La facturation reste hors de Légalgo et ne bloque pas la clôture.
+
+## Règles provisoires choisies au lot 2
+
+- La lettre de mission bloque la fin de l'étape 1. Pour changer d'étape : `LETTRE_DE_MISSION_OBLIGATOIRE`, dans `src/lib/engine/formalites.ts`.
+- Un seul accord sur les statuts suffit, du cabinet ou du client. L'équipe peut noter un accord reçu ailleurs, en disant de qui et comment.
+- Le pouvoir est toujours exigé, puisque Légalgo dépose la formalité.
+- Le cabinet prend son Kbis dès qu'il arrive. Le dossier ne se clôt que lorsque tout est réuni.
+- Un dossier clos ne change plus. Il se rouvre avec un motif.
 
 ## Questions pour l'expert-comptable
 
 1. La lettre de mission signée est-elle obligatoire pour ouvrir le dossier, ou seulement avant le dépôt ?
-2. Le pouvoir du mandataire est-il systématique ou conditionnel ?
+2. Le pouvoir du mandataire est-il systématique, comme aujourd'hui, ou conditionnel ?
 3. Si le siège est chez un tiers, faut-il demander une attestation d'hébergement et la pièce d'identité de l'hébergeant ?
 4. Quelle ancienneté maximale accepter pour un justificatif de domicile ? Légalgo applique trois mois.
 5. Quels documents conditionnels manquent (président étranger, activité réglementée, apport en nature, conjoint) ?
 6. Qui obtient l'attestation de dépôt des fonds : le client, le cabinet ou Légalgo ?
-7. Faut-il suivre le justificatif des bénéficiaires effectifs et les statuts enregistrés jusqu'à la livraison ?
+7. Le justificatif des bénéficiaires effectifs est-il toujours à remettre ? L'équipe le décide aujourd'hui dossier par dossier.
+8. L'accord d'un seul, cabinet ou client, suffit-il pour les statuts ?
 
 ## Informations à demander au client
 

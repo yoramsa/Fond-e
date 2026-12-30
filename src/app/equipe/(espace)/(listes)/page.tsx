@@ -1,3 +1,4 @@
+import { ACTIONS, type Action } from "@/lib/engine/parcours";
 import Link from "@/components/ui/lien";
 import { FileATraiter, type LigneATraiter } from "@/components/equipe/file";
 import { SuiviLecture } from "@/components/dossier/suivi-lecture";
@@ -9,7 +10,6 @@ import { Icone } from "@/components/ui/icone";
 import { Vide } from "@/components/ui/vide";
 import { nomDossier } from "@/lib/adresses";
 import { chargerDossiers } from "@/lib/dossiers";
-import { ACTIONS, type Action } from "@/lib/engine/demandes";
 import { isUuid } from "@/lib/engine/documents";
 import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { anciennete, pluriel } from "@/lib/format";

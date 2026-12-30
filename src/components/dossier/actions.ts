@@ -1,5 +1,7 @@
 "use server";
 
+import { estEnvoi } from "@/lib/engine/formalites";
+import { SANS_OBJET } from "@/lib/engine/informations";
 import { portee, requireEquipe, requireIntervenant, type Personne } from "@/lib/auth/guards";
 import { buildStoragePath, isAllowedFile, isUuid } from "@/lib/engine/documents";
 import { AnalyseSchema, typeRefuse } from "@/lib/engine/analyse";
@@ -248,6 +250,10 @@ export async function renseignerAction(
   reponses: Record<string, string>
 ): Promise<ResultatReponses> {
   const personne = await requireIntervenant();
+  // Un accord, un envoi ou une comparaison passent par leur propre action, qui revérifie le texte. Ici, on peut seulement les annuler.
+  if (Object.entries(reponses).some(([code, valeur]) => valeur !== SANS_OBJET && (["statuts_valides", "statuts_conformes", "accord_recu_de"].includes(code) || estEnvoi(code)))) {
+    return { success: false, error: "Demande invalide." };
+  }
   const dossier = await trouverDossier(personne, dossierId);
   if (!dossier) return { success: false, error: "Dossier introuvable." };
   const lues = lireReponses(dossier.formality_type, reponses);

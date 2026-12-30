@@ -11,6 +11,8 @@ type Operation =
   | "reprendre_texte"
   | "garder_texte"
   | "suivi"
+  | "garder_version"
+  | "cloturer"
   | "portail_ouvrir"
   | "portail_visite"
   | "portail_repondre"

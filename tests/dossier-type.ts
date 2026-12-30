@@ -1,5 +1,7 @@
+import { suivre } from "../src/lib/engine/parcours";
 import { analyserTexte } from "../src/lib/engine/analyse";
-import { suivre, type DossierSuivi } from "../src/lib/engine/demandes";
+import type { Instruction } from "../src/lib/engine/depot";
+import { type DossierSuivi } from "../src/lib/engine/demandes";
 import { cibleCondition, evaluerDossier, type DocumentBrut } from "../src/lib/engine/evaluation";
 import { APPORTS, PRESIDENT, REMUNERATION } from "../src/lib/engine/formalites";
 import { preparerStatuts, type ProjetStatuts } from "../src/lib/engine/statuts/preparer";
@@ -35,16 +37,20 @@ export const AUTRE = {
   president_lieu: "Nantes", president_nationalite: "française", president_adresse: "14 avenue Jean Jaurès 69007 Lyon",
 };
 
-export function monter(reponses: Record<string, string>, nomination: "oui" | "non" | null = "non", plus: Record<string, TexteDocument> = {}, procuration: "oui" | "non" = "non") {
-  const documents = Object.entries({ cni: CNI, eau: FACTURE, ...plus }).map(([id, texte]): DocumentBrut & { element_id: null } => ({
-    id, original_filename: `${id}.pdf`, manual_type: null, element_id: null,
+const MAIN: Record<string, string> = { lettre: "lettre_mission", preuve: "preuve_depot", enregistres: "statuts_enregistres" };
+/** Une pièce sans règle de lecture : une personne a dit ce que c'est. */
+const LETTRE: TexteDocument = { ...enTexte("LETTRE DE MISSION\nEntre le cabinet Exemple et M. Marius Fabreguettes"), signatureElectronique: true };
+
+export function monter(reponses: Record<string, string>, nomination: "oui" | "non" | null = "non", plus: Record<string, TexteDocument> = {}, instruction: Instruction = {}) {
+  const documents = Object.entries({ cni: CNI, eau: FACTURE, lettre: LETTRE, ...plus }).map(([id, texte]): DocumentBrut & { element_id: null } => ({
+    id, original_filename: `${id}.pdf`, manual_type: MAIN[id] ?? null, element_id: null,
     analyse: { status: "terminee", started_at: MAINTENANT.toISOString(), result: analyserTexte(texte, "test"), error_human: null, retryable: false },
   }));
   const dossier = {
     formality_type: "creation_sasu", client_full_name: "Marius Fabreguettes", company_name: "Atelier Boréal", contact_autorise: true,
     informations: Object.entries(reponses).map(([code, valeur]) => ({ code, valeur, origine: "equipe" as const, updated_at: MAINTENANT.toISOString() })),
-    demandes: [], liens_client: [], documents,
-    verifications: Object.entries({ nomination, activite: "non", procuration, beneficiaires: "non" }).flatMap(([code, valeur]) =>
+    demandes: [], liens_client: [], documents, ...instruction,
+    verifications: Object.entries({ nomination, activite: "non", beneficiaires: "non", justificatif_beneficiaires: "non" }).flatMap(([code, valeur]) =>
       valeur ? [{ document_id: null, cible: cibleCondition(code), empreinte: null, valeur }] : []
     ),
   } satisfies DossierSuivi & Record<string, unknown>;

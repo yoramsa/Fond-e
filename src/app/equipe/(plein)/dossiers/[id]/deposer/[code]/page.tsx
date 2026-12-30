@@ -7,6 +7,7 @@ import { adresseDossier, nomDossier } from "@/lib/adresses";
 import { dossierEquipe } from "@/lib/dossiers";
 import { documentsEnLecture } from "@/lib/engine/evaluation";
 import { formalite } from "@/lib/engine/formalites";
+import { RECONNUES_A_LA_MAIN, type PieceCode } from "@/lib/engine/pieces";
 import { estActe } from "@/lib/engine/statuts/actes";
 import { FICHES } from "@/lib/fiches-documents";
 import { pointsDuDossier } from "@/lib/points";
@@ -19,7 +20,7 @@ export default async function DeposerPage({ params }: { params: Promise<{ id: st
   const attente = charge?.evaluation.attentes.find((item) => item.code === code);
   if (!charge || !attente) notFound();
   const { dossier, evaluation } = charge;
-  const accepte: readonly string[] = formalite(dossier.formality_type)?.attentes.find((item) => item.code === code)?.accepte ?? [];
+  const accepte: readonly PieceCode[] = formalite(dossier.formality_type)?.attentes.find((item) => item.code === code)?.accepte ?? [];
   const points = pointsDuDossier(charge);
   const fiche = FICHES[code];
   return (
@@ -36,12 +37,15 @@ export default async function DeposerPage({ params }: { params: Promise<{ id: st
         etapes={fiche?.etapes ?? []}
         verifier={fiche?.verifier ?? []}
         preparer={estActe(code) && attente.statut !== "sans_objet" ? adresseDossier(id, `/actes/${code}`) : null}
+        comparer={attente.aComparer ? adresseDossier(id, "/statuts") : null}
+        suite={adresseDossier(id, code === "preuve_depot" && attente.statut === "trouvee" ? "/depot" : "")}
         recu={attente.statut === "trouvee"}
         documents={evaluation.documents.map((document) => ({
           id: document.id,
           nom: document.nom,
           lecture: document.lecture,
           reconnu: document.pieces.map(({ label }) => label).join(", "),
+          aConfirmer: accepte.find((type) => RECONNUES_A_LA_MAIN.has(type)) ?? null,
           attendu: document.pieces.some(({ type }) => accepte.includes(type)),
           confusion:
             code === "annonce_legale" && document.pieces.some(({ type }) => type === "texte_annonce_legale")

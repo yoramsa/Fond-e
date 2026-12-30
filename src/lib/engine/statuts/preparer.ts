@@ -1,12 +1,12 @@
-import { resteAFaire, suivreElements, type DossierSuivi, type ElementSuivi, type Suivi } from "../demandes";
+import { suivreElements, type Destinataire, type DossierSuivi, type ElementSuivi } from "../demandes";
 import { cibleCondition, type EvaluationDossier } from "../evaluation";
-import { APPORTS, formalite, PRESIDENT } from "../formalites";
+import { APPORTS, PRESIDENT } from "../formalites";
 import { estUtilisable, type Information } from "../informations";
 import { sha } from "../regles";
 import { presenter } from "../valeurs";
 import { MODELE, VERSION_MODELE } from "./modele";
 import {
-  A_LA_MAIN, blocagesDuDossier, dateLongue, enDate, jourMois, ORIGINE, ouvrirRecueil, pourFichier, rediger,
+  A_LA_MAIN, blocagesDuDossier, dateLongue, enDate, jourMois, lireEnvoi, ORIGINE, ouvrirRecueil, pourFichier, rediger,
   type Blocage, type CaseStatuts, type Dossier, type Paragraphe,
 } from "./recueil";
 import type { Signature } from "./signature";
@@ -16,8 +16,8 @@ import type { Signature } from "./signature";
  * Rien n'est deviné. Une case vide est demandée à l'équipe ; une valeur seulement probable lui est
  * proposée, et ne compte qu'une fois enregistrée. Aucune rédaction par IA, aucune clause ajoutée.
  */
-/** Où en est la validation : l'empreinte du texte validé, ou la correction demandée par le cabinet. */
-type ValidationStatuts = { empreinte: string | null; remarque: string | null; par: "equipe" | "cabinet"; le: string } | null;
+/** Où en est la validation : l'empreinte du texte validé, ou la correction demandée par le cabinet ou par le client. */
+type ValidationStatuts = { empreinte: string | null; remarque: string | null; par: Information["origine"]; le: string } | null;
 
 export type ProjetStatuts = {
   cases: CaseStatuts[];
@@ -33,6 +33,8 @@ export type ProjetStatuts = {
   version: "provisoire" | "perimee" | "definitif";
   /** Empreinte du texte provisoire : c'est lui qu'on valide, la ville et la date viennent ensuite. */
   aValider: string;
+  /** Le cabinet ou le client a accepté ce texte exact. */
+  accord: boolean;
   validation: ValidationStatuts;
   signature: Signature;
 };
@@ -42,14 +44,39 @@ export const demanderCorrection = (texte: string) => `${CORRECTION}${texte.trim(
 
 export function validationStatuts(informations: readonly Information[]): ValidationStatuts {
   const reponse = informations.find(({ code }) => code === "statuts_valides");
-  if (!reponse || !estUtilisable(reponse) || reponse.origine === "client") return null;
+  if (!reponse || !estUtilisable(reponse) ) return null;
   const remarque = reponse.valeur.startsWith(CORRECTION) ? reponse.valeur.slice(CORRECTION.length) : null;
   return { empreinte: remarque === null ? reponse.valeur : null, remarque, par: reponse.origine, le: reponse.updated_at };
 }
 
-/** La relecture demandée au cabinet, tant que la demande existe. */
-export const relectureDemandee = (dossier: DossierSuivi, evaluation: EvaluationDossier): ElementSuivi | undefined =>
-  suivreElements(dossier, evaluation).find(({ code, destinataire }) => code === "statuts_valides" && destinataire === "cabinet");
+/** La relecture demandée au cabinet ou au client, tant que la demande existe. */
+export const relectureDemandee = (dossier: DossierSuivi, evaluation: EvaluationDossier, chez: Destinataire): ElementSuivi | undefined =>
+  suivreElements(dossier, evaluation).find(({ code, destinataire }) => code === "statuts_valides" && destinataire === chez);
+
+/** Une réponse à la relecture, ou la raison de la refuser. `empreinte` : le texte que la personne a lu ; s'il a changé, rien n'est gardé. */
+export function repondreRelecture(
+  dossier: Dossier & DossierSuivi,
+  evaluation: EvaluationDossier,
+  chez: Destinataire,
+  empreinte: string,
+  correction?: string
+): { valeur: string } | { erreur: string } {
+  if (relectureDemandee(dossier, evaluation, chez)?.etat !== "attendu") return { erreur: "Cette relecture n'est plus demandée." };
+  const projet = preparerStatuts(dossier, evaluation);
+  if (!projet.pret || projet.aValider !== empreinte) return { erreur: "Le texte a changé pendant votre lecture. Relisez-le avant de répondre." };
+  if (correction === undefined) return { valeur: projet.aValider };
+  const texte = String(correction).trim().slice(0, 1500);
+  return texte ? { valeur: demanderCorrection(texte) } : { erreur: "Dites ce qu'il faut corriger." };
+}
+
+/**
+ * Personne ne signe un texte que ni le cabinet ni le client n'a accepté. Le texte n'est recomposé que si une réponse
+ * existe. Une fois les statuts signés comparés au texte accepté, l'accord est acquis.
+ */
+export function accordStatuts(dossier: Dossier, evaluation: EvaluationDossier): boolean {
+  if (evaluation.attentes.some(({ code, statut }) => code === "statuts_signes" && statut === "trouvee")) return true;
+  return Boolean(validationStatuts(dossier.informations)?.empreinte) && preparerStatuts(dossier, evaluation).accord;
+}
 
 export function preparerStatuts(dossier: Dossier, evaluation: EvaluationDossier): ProjetStatuts {
   const recueil = ouvrirRecueil(dossier, evaluation);
@@ -124,15 +151,7 @@ export function preparerStatuts(dossier: Dossier, evaluation: EvaluationDossier)
   valeurs.signature_date = jour ? dateLongue(jour) : A_LA_MAIN;
   const paragraphes = version === "definitif" ? rediger(MODELE, valeurs, new Set([...options, "definitif"])) : projet;
   const empreinte = sha(JSON.stringify([VERSION_MODELE, paragraphes]));
-  const envoi = dossier.informations.find((information) => information.code === "signature_envoi" && estUtilisable(information));
   const signes = evaluation.attentes.some(({ code, statut }) => code === "statuts_signes" && statut === "trouvee");
-  const signature: Signature = {
-    ville,
-    date,
-    etat: signes ? "signee" : !envoi ? "a_envoyer" : version === "definitif" && envoi.valeur === empreinte ? "envoyee" : "a_renvoyer",
-    lieu: envoi ? (repondue("signature_lieu")?.valeur ?? null) : null,
-    envoyeeLe: envoi?.updated_at ?? null,
-  };
   return {
     cases,
     manquantes,
@@ -143,22 +162,8 @@ export function preparerStatuts(dossier: Dossier, evaluation: EvaluationDossier)
     pret,
     version,
     aValider,
+    accord: valide === aValider,
     validation,
-    signature,
+    signature: { ville, date, ...lireEnvoi(dossier.informations, "statuts_signes", signes, version === "definitif", empreinte) },
   };
-}
-
-export const SIGNATURE_ATTENDUE = "Statuts envoyés, signature attendue";
-
-/** Une fois les statuts envoyés à la signature, l'équipe n'a plus rien à faire sur eux : elle attend, ou passe au reste de l'étape. */
-export function suivreSignature(dossier: Dossier, evaluation: EvaluationDossier, suivi: Suivi): Suivi {
-  if (suivi.action !== "avancer" || suivi.etape !== "Signatures") return suivi;
-  // Le texte n'est recomposé que si un envoi a été noté.
-  if (!dossier.informations.some(({ code }) => code === "signature_envoi")) return suivi;
-  if (preparerStatuts(dossier, evaluation).signature.etat !== "envoyee") return suivi;
-  const codes = formalite(dossier.formality_type)!.etapes.find(({ label }) => label === suivi.etape)!.attentes;
-  const reste = resteAFaire(codes.filter((code) => code !== "statuts_signes"), evaluation);
-  return reste
-    ? { ...suivi, libelle: `À préparer : ${reste.label.toLowerCase()}` }
-    : { ...suivi, attendu: "client", priorite: 5, action: "attendre_client", libelle: SIGNATURE_ATTENDUE, nombre: 1 };
 }

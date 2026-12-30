@@ -11,13 +11,13 @@ export const DECISIONS: readonly Decision[] = [
   {
     question: "La lettre de mission signée est-elle obligatoire dès l'ouverture, ou seulement avant le dépôt ?",
     pourquoi: "Votre organigramme la place à l'étape 1. Si elle bloque l'ouverture, Légalgo ne peut pas commencer à rédiger sans elle.",
-    enAttendant: "Règle prévue : le cabinet la fournit signée, et l'étape 1 ne se termine pas sans elle. Le moment se change en un seul endroit du logiciel. Légalgo ne rédige pas cette lettre.",
+    enAttendant: "Aujourd'hui : le cabinet la fournit signée, et l'étape 1 ne se termine pas sans elle. Le moment se change en un seul endroit du logiciel. Légalgo ne rédige pas cette lettre.",
     origine: "**Vos documents** pour la lettre.\n**Hypothèse** pour le moment.",
   },
   {
     question: "Le pouvoir donné à Légalgo est-il toujours nécessaire, ou seulement dans certains cas ?",
     pourquoi: "Votre organigramme le prévoit à l'étape 4 sans condition. Légalgo dépose elle-même la formalité.",
-    enAttendant: "Règle prévue : le pouvoir est toujours demandé, et doit être signé avant le dépôt.",
+    enAttendant: "Aujourd'hui : le pouvoir est toujours demandé, et doit être signé avant le dépôt.",
     origine: "**Vos documents** : organigramme, étape 4.",
   },
   {
@@ -47,13 +47,13 @@ export const DECISIONS: readonly Decision[] = [
   {
     question: "Faut-il suivre le justificatif des bénéficiaires effectifs et les statuts enregistrés jusqu'à la livraison ?",
     pourquoi: "Votre organigramme les cite à l'étape 7, avec le Kbis.",
-    enAttendant: "Règle prévue : les statuts enregistrés sont toujours exigés pour clôturer. Pour les bénéficiaires effectifs, l'équipe dit si un justificatif est nécessaire.",
+    enAttendant: "Aujourd'hui : les statuts enregistrés sont toujours exigés pour clôturer. Pour les bénéficiaires effectifs, l'équipe dit si un justificatif est nécessaire.",
     origine: "**Vos documents** : organigramme, étape 7.",
   },
   {
     question: "Qui doit donner son accord sur les statuts : le cabinet, le client, ou les deux ?",
     pourquoi: "Votre organigramme parle du cabinet et du client à l'étape 3, sans dire si un seul accord suffit.",
-    enAttendant: "Règle prévue : un seul accord suffit, du cabinet ou du client. Sans accord, rien ne part à la signature. Si une information change après l'accord, il en faut un nouveau.",
+    enAttendant: "Aujourd'hui : un seul accord suffit, du cabinet ou du client. Sans accord, rien ne part à la signature. Si une information change après l'accord, il en faut un nouveau.",
     origine: "**Vos documents** pour l'étape.\n**Hypothèse** pour le nombre d'accords.",
   },
   {
@@ -65,7 +65,7 @@ export const DECISIONS: readonly Decision[] = [
   {
     question: "Le délai de 48 heures pour répondre au greffe compte-t-il les week-ends et jours fériés ?",
     pourquoi: "C'est l'objectif interne inscrit dans votre organigramme.",
-    enAttendant: "Règle prévue : 48 heures d'horloge à partir de la réception de la demande, sans exception.",
+    enAttendant: "Aujourd'hui : 48 heures d'horloge à partir de la réception de la demande, sans exception.",
     origine: "**Vos documents** pour le délai.\n**Hypothèse** pour le calcul.",
   },
   {
@@ -127,7 +127,7 @@ export const PARCOURS: readonly EtapeDecrite[] = [
     ],
     commence: "quand les statuts sont signés.",
     finit: "quand l'attestation de parution et la preuve du dépôt sont au dossier.",
-    faits: ["Prévu : la référence, la date et la preuve du dépôt sont gardées."],
+    faits: ["La référence, la date et la preuve du dépôt sont gardées."],
     dehors: "la publication de l'annonce et le dépôt sur le Guichet unique. Légalgo n'y est pas relié.",
   },
   {
@@ -138,7 +138,7 @@ export const PARCOURS: readonly EtapeDecrite[] = [
     ],
     commence: "quand la formalité est déposée.",
     finit: "quand le Kbis de la société est reçu et vérifié.",
-    faits: ["Prévu : chaque demande du greffe est notée avec son motif, sa date limite et la réponse envoyée."],
+    faits: ["Chaque demande du greffe est notée avec son motif, sa date limite et la réponse envoyée."],
   },
   {
     titre: "livraison et facturation",
@@ -170,6 +170,6 @@ export const ECARTS: readonly (readonly [string, string])[] = [
   ["« Toute autre formalité » à 15 € HT", "Seule la création de SASU est prise en charge. Les autres formalités sont refusées à l'ouverture."],
   ["Dépôt des comptes annuels à 10 € HT", "Pas pris en charge par le logiciel."],
   ["Frais de tiers annoncés avant engagement", "Pas prévu dans le logiciel : à faire à la main (voir la décision 11)."],
-  ["Interlocuteur dédié", "Prévu : chaque cabinet voit le nom de la personne qui le suit."],
+  ["Interlocuteur dédié", "Chaque cabinet voit le nom de la personne qui le suit."],
   ["Abonnement et facturation", "Hors du logiciel."],
 ];

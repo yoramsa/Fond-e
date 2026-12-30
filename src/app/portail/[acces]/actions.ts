@@ -1,5 +1,8 @@
 "use server";
 
+import type { DocumentActionResult } from "@/components/dossier/actions";
+import { evaluer } from "@/lib/dossiers";
+import { repondreRelecture } from "@/lib/engine/statuts/preparer";
 import { cookies } from "next/headers";
 import type { RegisterResult, ResultatReponses } from "@/components/dossier/actions";
 import { lireReponses } from "@/lib/engine/demandes";
@@ -57,6 +60,8 @@ export async function repondreClientAction(
 ): Promise<ResultatReponses> {
   const ouvert = await ouvrirPortail(String(acces));
   if (ouvert.etat !== "ouvert") return { success: false, error: LIEN_FERME };
+  // Les statuts s'acceptent sur leur page, après lecture du texte.
+  if ("statuts_valides" in Object(reponses)) return { success: false, error: "Relisez d'abord les statuts." };
   const lues = lireReponses(ouvert.dossier.formality_type, reponses);
   if ("erreurs" in lues) {
     return { success: false, error: "Certaines réponses sont à corriger. Rien n'a été enregistré.", champs: lues.erreurs };
@@ -67,6 +72,18 @@ export async function repondreClientAction(
     return { success: false, error: "Réponses non enregistrées. Réessayez." };
   }
   return { success: true };
+}
+
+/** Le client accepte les statuts qu'il vient de lire, ou dit quoi corriger. */
+export async function relireStatutsClientAction(acces: string, empreinte: string, correction?: string): Promise<DocumentActionResult> {
+  const ouvert = await ouvrirPortail(String(acces));
+  if (ouvert.etat !== "ouvert") return { success: false, error: LIEN_FERME };
+  const reponse = repondreRelecture(ouvert.dossier, evaluer(ouvert.dossier).evaluation, "client", empreinte, correction);
+  if ("erreur" in reponse) return { success: false, error: reponse.erreur };
+  const { error } = await portail("portail_repondre", acces, { reponses: { statuts_valides: reponse.valeur } });
+  if (!error) return { success: true };
+  console.error("[portail] relecture non enregistrée", error.message);
+  return { success: false, error: "Réponse non enregistrée. Réessayez." };
 }
 
 type Fichier = { elementId: string; uploadId: string; nom: string; taille: number };

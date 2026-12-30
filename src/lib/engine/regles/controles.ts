@@ -139,9 +139,9 @@ export const REGLES_CONTROLE: readonly RegleControle[] = [
       "Signature",
       "Une signature électronique est détectée dans le PDF, sans vérifier son certificat. Une signature manuscrite ne peut pas être constatée par le moteur : une personne répond.",
       SOURCES.bpifrance,
-      2
+      3
     ),
-    pieces: ["statuts", "liste_souscripteurs", "declaration_non_condamnation", "acte_nomination", "procuration", "liste_beneficiaires_effectifs", "rapport_commissaire_apports"],
+    pieces: ["statuts", "liste_souscripteurs", "declaration_non_condamnation", "acte_nomination", "procuration", "liste_beneficiaires_effectifs", "rapport_commissaire_apports", "lettre_mission"],
     verifier: ({ signature }) => {
       switch (signature) {
         case "electronique":

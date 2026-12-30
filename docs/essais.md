@@ -36,7 +36,7 @@ début du passage suivant, au cas où la machine se serait arrêtée brutalement
 
 | Suite | Vérifie |
 | --- | --- |
-| `scenario-sasu` | Création de SASU complète : cabinet, équipe, client, supervision |
+| `scenario-sasu` | Création de SASU complète, de la demande à la clôture : cabinet, équipe, client, supervision |
 | `moteur` | Lecture des documents, pièces attendues, corrections, règles |
 | `interface` | Formulaire, dépôts, reprise, téléchargement, affichage |
 | `securite` | Route de lecture, droits, stockage, politique de contenu |
@@ -44,6 +44,7 @@ début du passage suivant, au cas où la machine se serait arrêtée brutalement
 | `journal` | Journal impossible à fabriquer, modifier ou contourner |
 | `repertoire` | Clients, sociétés, doublons, notes, échéances, documents, historique, et ce qu'un autre ne voit pas |
 | `roles` | Ce que chaque rôle ne peut pas faire |
+| `greffe` | Dépôt, demandes du greffe, versions, clôture : qui peut, dans quel ordre, et ce qu'un dossier clos refuse |
 | `communications` | File d'envoi, relances, doublons, pannes, événements en désordre, autorisation retirée, avec un faux prestataire |
 | `resend` | Le vrai connecteur Resend face à un faux Resend : mode essai, plafond, quotas, doutes, signatures, autre projet |
 | `courrier-ecran` | Les e-mails dans les écrans, le lien confidentiel, l'interrupteur général |

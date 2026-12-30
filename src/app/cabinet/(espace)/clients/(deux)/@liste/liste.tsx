@@ -63,7 +63,7 @@ export async function Liste({ parametres = {} }: { parametres?: Parametres }) {
                     {en_cours > 0 ? (
                       <Badge ton="legalgo">{en_cours} en cours</Badge>
                     ) : terminees > 0 ? (
-                      <Badge ton="neutre">{terminees} à livrer</Badge>
+                      <Badge ton="neutre">{terminees} {terminees > 1 ? "terminées" : "terminée"}</Badge>
                     ) : (
                       <span className="doux petit">Aucune</span>
                     )}

@@ -2,9 +2,14 @@ import type { EvaluationDossier } from "@/lib/engine/evaluation";
 
 export type Livraison = { siren: string | null; fichiers: { id: string; label: string }[] };
 
-const REMIS = { kbis: "le Kbis", statuts_signes: "les statuts signés" } as const;
+const REMIS = {
+  kbis: "le Kbis",
+  statuts_enregistres: "les statuts enregistrés",
+  justificatif_beneficiaires: "le justificatif des bénéficiaires effectifs",
+  statuts_signes: "les statuts signés",
+} as const;
 
-/** Ce qui est remis au cabinet une fois la société créée. Rien tant que son Kbis n'est pas accepté. */
+/** Ce que le cabinet peut récupérer une fois la société créée ; tout est remis quand le dossier est clos. Rien tant que son Kbis n'est pas accepté. */
 export function livraison({ attentes, documents }: Pick<EvaluationDossier, "attentes" | "documents">): Livraison | null {
   const retenu = (code: string) => attentes.find((attente) => attente.code === code)?.documentId ?? null;
   const kbis = retenu("kbis");

@@ -1,3 +1,4 @@
+import { SIGNATURE_ATTENDUE } from "../src/lib/engine/parcours";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analyserTexte } from "../src/lib/engine/analyse";
@@ -7,7 +8,7 @@ import { APPORTS, formalite, PRESIDENT } from "../src/lib/engine/formalites";
 import { lireReponse } from "../src/lib/engine/informations";
 import { enLettres, nombreEnLettres } from "../src/lib/engine/valeurs";
 import { normaliser, type TexteDocument } from "../src/lib/engine/texte";
-import { demanderCorrection, SIGNATURE_ATTENDUE, suivreSignature, validationStatuts } from "../src/lib/engine/statuts/preparer";
+import { demanderCorrection, validationStatuts } from "../src/lib/engine/statuts/preparer";
 import { signaturePossible } from "../src/lib/engine/statuts/signature";
 import { prochainPas } from "../src/lib/points";
 import { AUTRE, CLIENT, CNI, EQUIPE, KBIS, lignes, manque, MAINTENANT, monter, PRESIDENTE } from "./dossier-type";
@@ -20,6 +21,7 @@ const ANNEXES = {
     ...enTexte("DÉCLARATION DE NON-CONDAMNATION ET DE FILIATION\nJe soussigné Monsieur Marius FABREGUETTES, né le 2 mars 1979 à Nantes, déclare sur l'honneur n'avoir fait l'objet d'aucune condamnation pénale de nature à m'interdire de gérer une société.\nPère : Jean Fabreguettes\nMère : Anne Roux"),
     signatureElectronique: true,
   },
+  pouvoir: { ...enTexte("PROCURATION\nJe soussigné Monsieur Marius FABREGUETTES, donne pouvoir à Cabinet Démarches SAS d'effectuer toutes les formalités de la société Atelier Boréal."), signatureElectronique: true },
 };
 
 test("nombres en lettres : relus à l'identique par le moteur", () => {
@@ -161,11 +163,11 @@ test("capital déposé : l'équipe est menée vers la version à signer, puis ve
   const pieces = { projet: enTexte(lignes(projet).join("\n")), depot, ...ANNEXES };
   const suite = (reponses: Record<string, string>) => {
     const charge = monter(reponses, "non", pieces);
-    assert.equal(charge.suivi.etape, "Signatures");
-    return prochainPas(charge as unknown as Parameters<typeof prochainPas>[0]).lien?.label;
+    return [charge.suivi.etape, prochainPas(charge as unknown as Parameters<typeof prochainPas>[0]).lien?.label];
   };
-  assert.equal(suite(complet), "Préparer la version à signer");
-  assert.equal(suite({ ...complet, statuts_valides: projet.aValider }), "Faire signer les statuts");
+  // Même capital déposé, personne ne signe un texte que ni le cabinet ni le client n'a accepté.
+  assert.deepEqual(suite(complet), ["Dépôt du capital", "Demander l'accord"]);
+  assert.deepEqual(suite({ ...complet, statuts_valides: projet.aValider }), ["Signatures", "Faire signer les statuts"]);
 });
 
 test("une pièce déposée deux fois reste utilisable, deux personnes différentes non", () => {
@@ -215,9 +217,9 @@ test("une différence déjà acceptée n'est pas corrigée en silence", () => {
   assert.deepEqual(plan.acceptees, ["ancien/justificatif_domicile"]);
 });
 
-test("la validation vient de l'équipe ou du cabinet, jamais du client", () => {
+test("l'accord vient du cabinet, du client ou de l'équipe, et une annulation n'en est pas un", () => {
   const reponse = (origine: "equipe" | "cabinet" | "client", valeur: string) => [{ code: "statuts_valides", valeur, origine, updated_at: "2027-01-20T10:00:00Z" }];
-  assert.equal(validationStatuts(reponse("client", "abc")), null);
+  assert.equal(validationStatuts(reponse("client", "abc"))?.par, "client");
   assert.equal(validationStatuts(reponse("cabinet", "Sans objet")), null);
   assert.deepEqual(validationStatuts(reponse("cabinet", "abc")), { empreinte: "abc", remarque: null, par: "cabinet", le: "2027-01-20T10:00:00Z" });
   // Une correction demandée n'est jamais un accord.
@@ -246,7 +248,8 @@ test("chaque document à obtenir dit qui le donne et quoi faire", () => {
   const { projet } = monter(complet);
   const pieces: Record<string, TexteDocument> = { projet: enTexte(lignes(projet).join("\n")) };
   const texte = (nomination: "oui" | "non") => {
-    const charge = monter(complet, nomination, pieces);
+    const accord = monter(complet, nomination).projet.aValider;
+    const charge = monter({ ...complet, statuts_valides: accord, statuts_conformes: "signes" }, nomination, pieces);
     return prochainPas(charge as unknown as Parameters<typeof prochainPas>[0]).texte;
   };
   assert.match(texte("non"), /qui apporte l'argent du capital/);
@@ -257,6 +260,8 @@ test("chaque document à obtenir dit qui le donne et quoi faire", () => {
   pieces.signes = { ...enTexte(lignes(final).join("\n")), signatureElectronique: true };
   assert.match(texte("non"), /droit de diriger une société/);
   pieces.declaration = ANNEXES.declaration;
+  assert.match(texte("non"), /signe/);
+  pieces.pouvoir = ANNEXES.pouvoir;
   assert.match(texte("non"), /support d'annonces légales/);
   // Les statuts signés renvoient à un acte séparé : c'est lui qui manque.
   const separe = monter({ ...complet, statuts_valides: monter(complet, "oui").projet.aValider }, "oui").projet;
@@ -275,7 +280,7 @@ test("signature : à envoyer, en attente, à renvoyer si le texte change, puis s
   const pieces = { projet: enTexte(lignes(projet).join("\n")), depot, ...ANNEXES };
   const etat = (reponses: Record<string, string>, plus: Record<string, TexteDocument> = {}, nomination: "oui" | "non" = "non") => {
     const charge = monter(reponses, nomination, { ...pieces, ...plus });
-    const suivi = suivreSignature(charge.dossier, charge.evaluation, charge.suivi);
+    const { suivi } = charge;
     return { signature: charge.projet.signature, suivi, pas: prochainPas({ ...charge, suivi } as unknown as Parameters<typeof prochainPas>[0]) };
   };
   assert.equal(etat(valide).suivi.attendu, "equipe");
@@ -290,7 +295,7 @@ test("signature : à envoyer, en attente, à renvoyer si le texte change, puis s
   }
   assert.equal(etat({ ...envoye, signature_envoi: "Sans objet" }).signature.etat, "a_envoyer");
   const signes = { ...enTexte(lignes(final).join("\n")), signatureElectronique: true };
-  assert.equal(etat(envoye, { signes }).signature.etat, "signee");
+  assert.equal(etat({ ...envoye, statuts_conformes: "signes" }, { signes }).signature.etat, "signee");
   assert.equal(signaturePossible("Yousign", { ville: "", date: "" }), false);
   assert.equal(signaturePossible("À la main, sur papier", { ville: "", date: "" }), true);
 });

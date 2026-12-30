@@ -1,7 +1,7 @@
+import { etapeActuelle } from "@/lib/engine/parcours";
 import { ETAPES, rangEtape } from "@/components/ui/etapes";
 import type { DossierEvalue } from "@/lib/dossiers";
-import { etapeActuelle } from "@/lib/engine/demandes";
-import { codeValidation, formalite } from "@/lib/engine/formalites";
+import { codeEnvoi, estEnvoi, codeValidation, formalite } from "@/lib/engine/formalites";
 import type { NomIcone } from "@/components/ui/noms";
 import { pluriel } from "@/lib/format";
 import type { LigneHistorique } from "@/lib/repertoire";
@@ -25,7 +25,14 @@ export type TypeHistorique =
   | "relance_envoyee"
   | "courriel_echec"
   | "adresse_client_corrigee"
-  | "collaborateur_designe";
+  | "collaborateur_designe"
+  | "depot_note"
+  | "greffe_demande"
+  | "greffe_reponse"
+  | "depot_accepte"
+  | "depot_rejete"
+  | "dossier_cloture"
+  | "dossier_rouvert";
 
 const ICONES: Record<TypeHistorique, NomIcone> = {
   dossier_cree: "folder-plus",
@@ -46,6 +53,13 @@ const ICONES: Record<TypeHistorique, NomIcone> = {
   courriel_echec: "warning-circle",
   adresse_client_corrigee: "pencil-simple",
   collaborateur_designe: "user",
+  depot_note: "bank",
+  greffe_demande: "warning-circle",
+  greffe_reponse: "paper-plane-tilt",
+  depot_accepte: "seal-check",
+  depot_rejete: "x-circle",
+  dossier_cloture: "seal-check",
+  dossier_rouvert: "arrow-counter-clockwise",
 };
 const AUTEURS: Record<LigneHistorique["role"], string> = {
   cabinet: "Votre cabinet",
@@ -84,8 +98,12 @@ export type SuiteHistorique = { faits: Fait[]; suite: string | null };
 /** Actes de l'équipe enregistrés comme des informations du dossier : ils ne sont pas des réponses. */
 function raconterReponses(role: LigneHistorique["role"], codes: readonly string[], formalityType: string): Pick<Fait, "texte" | "suite" | "details"> {
   const qui = role === "client" ? "Votre client" : role === "cabinet" ? "Votre cabinet" : "Légalgo";
+  if (codes.includes("statuts_conformes")) return { texte: "Légalgo a comparé les statuts signés au texte accepté", suite: null, details: [] };
+  if (codes.includes("accord_recu_de")) return { texte: "Légalgo a noté l'accord reçu sur les statuts", suite: "Légalgo prépare la version à signer.", details: [] };
   if (codes.includes("statuts_valides")) return { texte: `${qui} a répondu sur les statuts`, suite: "Légalgo prépare la suite selon cette réponse.", details: [] };
   if (codes.includes("signature_envoi")) return { texte: "Légalgo a noté l'envoi des statuts à la signature", suite: "Légalgo attend la version signée.", details: [] };
+  if (codes.includes(codeEnvoi("annonce_legale"))) return { texte: "Légalgo a noté l'envoi de l'annonce au journal", suite: "Légalgo attend l'attestation de parution.", details: [] };
+  if (codes.some((code) => code.startsWith("envoi_"))) return { texte: "Légalgo a noté l'envoi d'un document à la signature", suite: "Légalgo attend la version signée.", details: [] };
   if (codes.some((code) => code.startsWith(codeValidation("")))) return { texte: "Un document préparé par Légalgo a été relu", suite: null, details: [] };
   const definitions = formalite(formalityType)?.informations ?? [];
   const questions = codes.flatMap((code) => {
@@ -144,6 +162,20 @@ function raconter(faits: readonly LigneHistorique[], formalityType: string): Pic
       return { texte: "L'adresse e-mail de votre client a été corrigée", suite: "Son ancien lien ne fonctionne plus.", details: [] };
     case "collaborateur_designe":
       return { texte: "Le destinataire des messages a changé dans votre cabinet", suite: null, details: [] };
+    case "depot_note":
+      return { texte: "La formalité a été déposée à l'INPI", suite: "Le greffe étudie le dossier.", details: [] };
+    case "greffe_demande":
+      return { texte: "Le greffe demande une correction", suite: "Légalgo prépare la réponse. Vous n'avez rien à faire, sauf demande de notre part.", details: [] };
+    case "greffe_reponse":
+      return { texte: "Légalgo a répondu au greffe", suite: "Le greffe reprend l'étude du dossier.", details: [] };
+    case "depot_accepte":
+      return { texte: "Le greffe a accepté le dossier", suite: "Légalgo récupère le Kbis.", details: [] };
+    case "depot_rejete":
+      return { texte: "Le greffe a rejeté le dépôt", suite: "Légalgo corrige le dossier et le dépose de nouveau.", details: [] };
+    case "dossier_cloture":
+      return { texte: "Tous les documents vous sont remis : la formalité est terminée", suite: null, details: [] };
+    case "dossier_rouvert":
+      return { texte: "Légalgo a rouvert la formalité", suite: null, details: [] };
     case "dossier_affecte":
       return { texte: "Un responsable a été désigné chez Légalgo", suite: null, details: [] };
   }
@@ -192,6 +224,8 @@ const REPERES: Record<string, string> = {
   depot_fonds: "L'attestation de dépôt du capital est arrivée",
   statuts_signes: "Les statuts signés sont arrivés",
   annonce_legale: "L'attestation de parution de l'annonce légale est arrivée",
+  preuve_depot: "La preuve de dépôt à l'INPI est dans le dossier",
+  statuts_enregistres: "Les statuts enregistrés sont arrivés",
   kbis: "Le Kbis est arrivé : la société est immatriculée",
 };
 export type Reperes = ReadonlyMap<string, { texte: string; suite: string | null }>;
@@ -209,17 +243,20 @@ export function relever({ dossier, evaluation }: DossierEvalue): Reperes {
   );
 }
 
+/** Le dépôt, ce que dit le greffe et la remise : chaque fait compte, aucun ne se fond dans une journée. */
+const FAIT_DATE = new Set<TypeHistorique>(["depot_note", "greffe_demande", "greffe_reponse", "depot_accepte", "depot_rejete", "dossier_cloture", "dossier_rouvert"]);
 const porte = ({ informations }: LigneHistorique, code: string) => (informations ?? []).includes(code);
 /** Ce qui mérite sa ligne, et ce qui s'y réunit dans la même journée. `null` : du travail courant. */
 function sujet(ligne: LigneHistorique, reperes: Reperes): string | null {
   const { id, type, role, destinataire, document_id } = ligne;
-  if (type === "dossier_cree") return id;
+  if (type === "dossier_cree" || FAIT_DATE.has(type)) return id;
   if (type === "document_depose") return reperes.has(document_id ?? "") ? id : null;
   if (type === "demande_validee" || type === "demande_annulee") return `${type}|${destinataire}`;
   // Ce qui est vraiment parti, ou n'a pas pu arriver : le cabinet le voit d'emblée.
   if (type === "courriel_envoye" || type === "relance_envoyee" || type === "courriel_echec" || type === "adresse_client_corrigee") return `${type}|${destinataire}`;
   if (type !== "reponses_recues") return null;
-  if (porte(ligne, "signature_envoi")) return "signature";
+  if ((ligne.informations ?? []).some(estEnvoi)) return "signature";
+  if (porte(ligne, "statuts_conformes") || porte(ligne, "accord_recu_de")) return id;
   // Une réponse saisie par l'équipe est son travail ; celle du client ou du cabinet est attendue.
   return role === "client" || role === "cabinet" ? `${porte(ligne, "statuts_valides") ? "statuts" : "reponses"}|${role}` : null;
 }
