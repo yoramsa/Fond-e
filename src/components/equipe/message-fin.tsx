@@ -4,12 +4,12 @@ import { useSyncExternalStore } from "react";
 import { Copier } from "./copier";
 import styles from "./message-fin.module.css";
 
-type Props = { societe: string; siren: string | null; chemin: string; auteur: string };
+type Props = { societe: string; siren: string | null; chemin: string; auteur: string; annonce: { texte: string; aFaire: boolean } | null };
 
 const rien = () => () => {};
 
-/** Le message de fin pour le cabinet. L'équipe le copie et l'envoie elle-même : aucun e-mail ne part d'ici. */
-export function MessageFin({ societe, siren, chemin, auteur }: Props) {
+/** Le message de fin pour le cabinet. Parti par e-mail, il reste à portée ; sinon, l'équipe le copie et l'envoie elle-même. */
+export function MessageFin({ societe, siren, chemin, auteur, annonce }: Props) {
   const site = useSyncExternalStore(rien, () => window.location.origin, () => "");
   const texte = `Bonjour,
 
@@ -25,8 +25,14 @@ Légalgo`;
   return (
     <section className={styles.message}>
       <h2>Message pour le cabinet</h2>
+      {annonce ? (
+        <p role={annonce.aFaire ? "alert" : "status"} className={annonce.aFaire ? "erreur" : "doux"}>
+          {annonce.texte}
+          {annonce.aFaire ? " Copiez le message et envoyez-le vous-même." : ""}
+        </p>
+      ) : null}
       <p className={styles.texte}>{texte}</p>
-      <Copier texte={texte} label="Copier le message" className="btn btn1" />
+      <Copier texte={texte} label="Copier le message" className={annonce && !annonce.aFaire ? "btn btn2" : "btn btn1"} />
     </section>
   );
 }

@@ -1,11 +1,13 @@
 // Scénario complet SASU : cabinet → équipe → client (sans compte) → équipe → cabinet → supervision.
 const { chromium, devices } = require("playwright");
 const fs = require("fs");
-const { BASE, pw, DIR, piece, mode: MODE, navigateur, dossierAlpha, autrePersonne } = require("../outils.cjs");
+const { BASE, url: SUPABASE, key: CLE_PUBLIQUE, pw, DIR, piece, mode: MODE, navigateur, dossierAlpha, autrePersonne } = require("../outils.cjs");
 const F = piece,
   C = piece;
 const M = MODE || "ordinateur",
-  tel = M === "iPhone";
+  tel = M === "iPhone",
+  // Le même parcours, e-mails en service : le lien, le code et la fin arrivent par le faux prestataire.
+  COURRIELS = M === "courriels";
 let bad = 0,
   n = 0;
 const ok = (l, p, x = "") => {
@@ -13,8 +15,16 @@ const ok = (l, p, x = "") => {
   if (!p) bad++;
   console.log(p ? "PASS" : "FAIL", l, p ? "" : "→ " + String(x).slice(0, 900));
 };
-let courante;
+const EMAIL = "camille@exemple.fr";
+let courante, courrier;
 (async () => {
+  if (COURRIELS) {
+    courrier = await (await import("../courrier.mjs")).ouvrirCourrier({ url: SUPABASE, cle: CLE_PUBLIQUE, site: BASE });
+    const admin = await (await import("../base.mjs")).connecter({ url: SUPABASE, cle: CLE_PUBLIQUE }, "test.cabinet.alpha@legalgo-test.local", pw);
+    const { error } = await admin.client.rpc("regler_courrier", { p_mode: "actif" });
+    if (error) throw error;
+  }
+  const recus = (qui, sujet) => courrier.messages.filter((m) => m.destinataire === qui && sujet.test(m.sujet));
   const b = await chromium.launch(navigateur);
   const errs = [];
   let num = 0;
@@ -54,11 +64,27 @@ let courante;
       fullPage: true,
     });
   };
+  /** Un navigateur inconnu demande un code, reçu par e-mail. Reconnu ensuite, il n'en demande plus. */
+  const donnerCode = async (p) => {
+    await p.locator("main h1:visible").first().waitFor();
+    const recevoir = p.getByRole("button", { name: "Recevoir mon code" });
+    if (!(await recevoir.isVisible())) return;
+    const avant = courrier.messages.length;
+    await recevoir.click();
+    const champ = p.getByLabel("Code à 6 chiffres");
+    await champ.waitFor();
+    await courrier.calme();
+    const message = courrier.messages.slice(avant).find((m) => /Votre code/.test(m.sujet));
+    await champ.fill(message.texte.match(/^\d{3} \d{3}$/m)[0].replace(" ", ""));
+    await p.getByRole("button", { name: "Ouvrir ma formalité" }).click();
+    await champ.waitFor({ state: "detached" });
+  };
   /** Ouvre un lien comme depuis un e-mail : le secret est échangé, puis la page du client s'affiche. */
   const entrer = async (p, lien) => {
     await p.goto("about:blank");
     const reponse = await p.goto(lien);
     await p.waitForURL(/\/portail\/([0-9a-f]{16}|invalide)$/);
+    if (COURRIELS) await donnerCode(p);
     return reponse;
   };
   const lu = (p) =>
@@ -117,7 +143,7 @@ let courante;
   ok("cabinet : la formalité confiée est nommée", (await cab.locator("main").innerText()).includes("Création de SASU"));
   const nom = "Camille Durantin";
   await cab.fill("#client_full_name", nom);
-  await cab.fill("#client_email", "camille@exemple.fr");
+  await cab.fill("#client_email", EMAIL);
   await cab.fill("#company_name", "Atelier Boréal");
   await vue(cab, "cabinet qui");
   await cab.getByRole("button", { name: "Continuer" }).click();
@@ -222,13 +248,24 @@ let courante;
   );
   await vue(eq, "equipe prepare");
   await bouton.click();
-  await eq.getByRole("heading", { name: "Envoyez ce message à Camille" }).waitFor();
-  t = await T(eq);
-  const lien = t.match(/https?:\/\/\S+\/portail#[0-9a-f]{64}/)?.[0] ?? "";
-  ok("demande enregistrée, aucun e-mail : l'équipe envoie elle-même", t.includes("La demande est enregistrée") && t.includes("ne s'affiche qu'une fois"), t);
-  ok("après validation : cabinet, rien à envoyer", t.includes("Cabinet Lumière : rien à envoyer"), t);
-  ok("lien secret de 64 caractères", lien !== "", t);
-  ok("message prêt à copier", (await eq.getByRole("button", { name: "Copier ce message" }).count()) === 1);
+  let lien = "";
+  if (COURRIELS) {
+    await eq.locator("main").getByText(/e-mail/i).first().waitFor();
+    await courrier.calme();
+    const message = recus(EMAIL, /./)[0];
+    lien = message?.texte.match(/https?:\/\/\S+\/portail#[0-9a-f]{64}/)?.[0] ?? "";
+    ok("le client reçoit son lien par e-mail, un seul message", lien !== "" && recus(EMAIL, /./).length === 1, courrier.messages.map((m) => `${m.destinataire} ${m.sujet}`).join(" | "));
+    ok("le cabinet est prévenu à part", recus("test.cabinet.epsilon@legalgo-test.local", /à nous donner/).length === 1);
+    ok("l'équipe n'a rien à copier", (await eq.getByRole("button", { name: /Copier/ }).count()) === 0, await T(eq));
+  } else {
+    await eq.getByRole("heading", { name: "Envoyez ce message à Camille" }).waitFor();
+    t = await T(eq);
+    lien = t.match(/https?:\/\/\S+\/portail#[0-9a-f]{64}/)?.[0] ?? "";
+    ok("demande enregistrée, aucun e-mail : l'équipe envoie elle-même", t.includes("La demande est enregistrée") && t.includes("ne s'affiche qu'une fois"), t);
+    ok("après validation : cabinet, rien à envoyer", t.includes("Cabinet Lumière : rien à envoyer"), t);
+    ok("lien secret de 64 caractères", lien !== "", t);
+    ok("message prêt à copier", (await eq.getByRole("button", { name: "Copier ce message" }).count()) === 1);
+  }
   await vue(eq, "equipe validee");
   eq.once("dialog", (d) => d.accept());
   await eq.goto(D);
@@ -498,14 +535,21 @@ let courante;
   if (await pere.isVisible()) await pere.click();
   await vue(eq, "equipe redemande");
   await eq.getByRole("button", { name: /^Valider/ }).click();
-  await eq.getByRole("heading", { name: "Envoyez ce message à Camille" }).waitFor();
-  t = await T(eq);
-  ok("lien encore valable : pas de nouveau lien", !/portail\//.test(t), t);
-  ok(
-    "l'équipe sait que le client garde le même lien, avec un message à copier",
-    t.includes("Il garde le même lien") && (await eq.getByRole("button", { name: "Copier ce message" }).count()) === 1,
-    t,
-  );
+  if (COURRIELS) {
+    await eq.locator("main").getByText(/e-mail/i).first().waitFor();
+    await courrier.calme();
+    const liens = new Set(recus(EMAIL, /Il manque/).map((m) => m.texte.match(/portail#[0-9a-f]{64}/)?.[0]));
+    ok("nouvelle demande : un nouvel e-mail, le même lien", recus(EMAIL, /Il manque/).length === 2 && liens.size === 1, [recus(EMAIL, /Il manque/).length, liens.size].join());
+  } else {
+    await eq.getByRole("heading", { name: "Envoyez ce message à Camille" }).waitFor();
+    t = await T(eq);
+    ok("lien encore valable : pas de nouveau lien", !/portail\//.test(t), t);
+    ok(
+      "l'équipe sait que le client garde le même lien, avec un message à copier",
+      t.includes("Il garde le même lien") && (await eq.getByRole("button", { name: "Copier ce message" }).count()) === 1,
+      t,
+    );
+  }
   await vue(eq, "equipe meme lien");
 
   // 6. Le client complète avec le même lien
@@ -1064,6 +1108,14 @@ let courante;
   t = await T(eq);
   ok("fin : le message pour le cabinet est prêt", t.includes("Message pour le cabinet") && /est créée et immatriculée sous le numéro 732\s829\s320/.test(t) && t.includes(suiviCab), t);
   await vue(eq, "equipe fin");
+  if (COURRIELS) {
+    await courrier.calme();
+    const fins = recus("test.cabinet.epsilon@legalgo-test.local", /terminée/);
+    ok("fin : le cabinet reçoit un e-mail, un seul, qui mène au dossier", fins.length === 1 && fins[0].texte.includes(suiviCab), fins.length);
+    await eq.reload();
+    ok("fin : l'équipe voit que l'e-mail est parti", (await T(eq)).includes("E-mail envoyé le"), await T(eq));
+    await vue(eq, "equipe fin envoyee");
+  }
   await cab.goto(BASE + "/cabinet");
   ok("cabinet : la création est annoncée à l'accueil", /La société .* est créée/.test(await T(cab)), await T(cab));
   await vue(cab, "cabinet accueil fin");
@@ -1121,6 +1173,16 @@ let courante;
   await eq.getByRole("button", { name: "Rouvrir", exact: true }).click();
   await eq.getByRole("region", { name: "Remise au cabinet" }).waitFor();
   ok("dossier rouvert : il se remet au travail", true);
+  if (COURRIELS) {
+    // Le lien transféré, le lien coupé et l'autorisation retirée ont leurs suites : code-client et communications.
+    await courrier.calme();
+    ok("aucun e-mail envoyé deux fois", new Set(courrier.messages.map(({ id: cle }) => cle)).size === courrier.messages.length);
+    ok("aucune erreur dans les pages", !errs.length, errs.join(" | "));
+    await b.close();
+    await courrier.fermer();
+    console.log(M, bad ? bad + " ÉCHEC(S) sur " + n : "TOUT PASSE : " + n);
+    return;
+  }
   // 8. Sécurité du lien
   const intrus = await page("intrus", tel);
   await entrer(intrus, lien.slice(0, -1) + (lien.endsWith("0") ? "1" : "0"));
@@ -1217,5 +1279,6 @@ let courante;
     await courante.screenshot({ path: `${DIR}/s-fatal-${M}.png`, fullPage: true }).catch(() => {});
     console.log(courante.url(), (await courante.locator("body").innerText()).slice(0, 2500));
   }
+  await courrier?.fermer();
   process.exit(1);
 });

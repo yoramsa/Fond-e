@@ -33,6 +33,8 @@ const VAGUES = [
   [["courrier-ecran"]],
   [["code-client"]],
   [["comptes"]],
+  [["volume"]],
+  [["scenario-sasu", "courriels"]],
   [["mot-de-passe", "iPhone"]],
 ];
 
@@ -81,7 +83,7 @@ async function attendreApplication(url) {
 async function executerSuites(env, choix) {
   let echecs = 0;
   for (const vague of VAGUES) {
-    const retenues = vague.filter(([nom]) => choix.length === 0 || choix.includes(nom));
+    const retenues = vague.filter(([nom, mode]) => choix.length === 0 || choix.includes(nom) || choix.includes(`${nom}-${mode}`));
     const resultats = await Promise.all(
       retenues.map(async ([nom, mode]) => {
         const titre = mode ? `${nom}-${mode}` : nom;

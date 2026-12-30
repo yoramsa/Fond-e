@@ -9,6 +9,7 @@ import { Icone } from "@/components/ui/icone";
 import { Route } from "@/components/ui/route";
 import { Apercu } from "@/components/visionneuse/apercu";
 import { adresseDossier, nomDossier } from "@/lib/adresses";
+import { lireAnnonceDeFin } from "@/lib/courriers";
 import { dossierEquipe } from "@/lib/dossiers";
 import { insecable, pluriel } from "@/lib/format";
 import { livraison } from "@/lib/livraison";
@@ -17,7 +18,7 @@ import styles from "./page.module.css";
 
 export default async function VueDEnsemble({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [charge, { equipe }] = await dossierEquipe(id);
+  const [charge, { equipe, supabase }] = await dossierEquipe(id);
   if (!charge) notFound();
   const { dossier, evaluation, suivi } = charge;
   const cabinet = dossier.cabinet?.name ?? "Cabinet";
@@ -35,6 +36,7 @@ export default async function VueDEnsemble({ params }: { params: Promise<{ id: s
   const autre = pas.valeurs.find(({ valeur }) => valeur !== lu?.valeur);
   const clos = suivi.action === "termine";
   const remis = clos || suivi.action === "cloturer" ? livraison(evaluation) : null;
+  const annonce = clos ? await lireAnnonceDeFin(supabase, id) : null;
   const occupe = suivi.attendu === "legalgo";
 
   return (
@@ -82,7 +84,7 @@ export default async function VueDEnsemble({ params }: { params: Promise<{ id: s
       </div>
 
       {remis && !clos ? <Remettre dossierId={id} fichiers={remis.fichiers} /> : null}
-      {remis && clos ? <MessageFin societe={nomDossier(dossier)} siren={remis.siren} chemin={`/cabinet/dossiers/${id}`} auteur={equipe.nom} /> : null}
+      {remis && clos ? <MessageFin societe={nomDossier(dossier)} siren={remis.siren} chemin={`/cabinet/dossiers/${id}`} auteur={equipe.nom} annonce={annonce} /> : null}
       {clos ? <Rouvrir dossierId={id} /> : null}
 
       <div className={styles.bas}>

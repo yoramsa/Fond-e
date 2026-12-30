@@ -33,7 +33,7 @@ export default async function TechniquePage({ searchParams }: { searchParams: Pr
     ...evenements.map((e) => ({
       id: e.id,
       date: e.created_at,
-      echec: ["document_lecture_echouee", "courriel_echec", "courriel_incertain"].includes(e.event_type),
+      echec: ["document_lecture_echouee", "courriel_echec", "courriel_incertain", "annonce_fin_echec", "annonce_fin_incertain"].includes(e.event_type),
       titre: e.titre,
       dossierId: e.dossier_id,
       dossier: e.dossiers,

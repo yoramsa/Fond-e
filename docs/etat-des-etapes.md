@@ -46,7 +46,7 @@ Légende : ✅ fonctionnel et testé · 👁 présent, non vérifié · ◐ part
 | Kbis et statuts signés à télécharger | Légalgo | Kbis reçu | — | ◐ jamais enregistrée comme faite | ✅ |
 | Justificatif des bénéficiaires effectifs | Légalgo | immatriculation | — | ✗ ⚖ | ✅ ⚖ selon la réponse de l'équipe |
 | Statuts enregistrés | Légalgo | immatriculation | — | ✗ ⚖ | ✅ ⚖ obligatoires pour clore |
-| Information du cabinet | Légalgo | dossier complet | — | ◐ message à copier | ◐ visible dans son espace, message à copier ; pas d'e-mail automatique |
+| Information du cabinet | Légalgo | dossier complet | — | ◐ message à copier | ✅ e-mail automatique (lot 4), visible dans son espace, message à copier sinon |
 | Clôture | Légalgo | tout est livré | — | ✗ | ✅ impossible s'il manque un élément |
 | Facturation | hors de Légalgo | — | — | hors périmètre | hors périmètre |
 

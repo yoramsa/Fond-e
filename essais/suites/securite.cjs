@@ -159,6 +159,8 @@ const T = [
   ok("lecture : depuis un autre site refusée", (await post({ origin: "https://exemple.fr" })).status === 403);
   ok("lecture : sans connexion refusée", (await post({ origin: BASE })).status === 401);
   ok("lecture : GET refusé", (await vf(BASE + "/api/lecture")).status === 405);
+  const sante = await vf(BASE + "/api/sante");
+  ok("surveillance : le site et la base répondent, sans rien dire d'autre", sante.status === 200 && (await sante.text()) === '{"etat":"ok"}', sante.status);
   // retour après connexion : piège vers un autre site
   await p.goto(BASE + "/connexion?next=" + encodeURIComponent("/\\exemple.fr"));
   await p.fill("#email", "test.cabinet.delta@legalgo-test.local");

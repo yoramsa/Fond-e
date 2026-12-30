@@ -116,7 +116,7 @@ export async function lireJournal(
   else if (auteur === "cabinet") requete = requete.eq("actor_type", "utilisateur").or("actor_role.eq.cabinet,actor_role.is.null");
   else if (auteur) requete = requete.eq("actor_role", auteur);
   if (cabinet) requete = requete.eq("cabinet_id", cabinet);
-  if (echecs) requete = requete.in("event_type", ["document_lecture_echouee", "courriel_echec", "courriel_incertain"]);
+  if (echecs) requete = requete.in("event_type", ["document_lecture_echouee", "courriel_echec", "courriel_incertain", "annonce_fin_echec", "annonce_fin_incertain"]);
   else if (type) requete = requete.eq("event_type", type);
   const debut = (page - 1) * PAR_PAGE;
   const { data, count, error } = await requete

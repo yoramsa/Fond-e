@@ -61,8 +61,26 @@ const ATTENTES: Record<string, string> = {
   quota_epuise: " Le service d'envoi a atteint son quota : il partira le prochain jour ouvré.",
 };
 
+/** L'e-mail qui annonce la fin au cabinet. `null` : aucun n'a été préparé depuis la dernière clôture. */
+export async function lireAnnonceDeFin(supabase: SupabaseClient, dossierId: string): Promise<{ texte: string; aFaire: boolean } | null> {
+  const { data, error } = await supabase
+    .from("communications")
+    .select("etat, motif, envoyee_le, remise_le, essai")
+    .eq("dossier_id", dossierId)
+    .eq("genre", "fin")
+    .order("preparee_le", { ascending: false })
+    .limit(1)
+    .maybeSingle<Pick<Courrier, "motif" | "envoyee_le" | "remise_le" | "essai"> & { etat: Exclude<Courrier["etat"], null> | "annulee" }>();
+  if (error) throw new Error(`Lecture de l'e-mail de fin impossible : ${error.message}`);
+  if (!data) return null;
+  if (data.etat === "annulee") {
+    return data.motif === "hors_essai" ? { texte: "E-mail non envoyé : l'adresse du cabinet ne fait pas partie des essais.", aFaire: true } : null;
+  }
+  return { texte: direEnvoi({ ...data, etat: data.etat, rang: null }), aFaire: data.etat === "echec" || data.etat === "incertaine" };
+}
+
 /** Le dernier e-mail, en une phrase. « Remis » n'est dit que si le serveur du destinataire l'a accepté. */
-export function direEnvoi({ etat, rang, envoyee_le, remise_le, essai, motif }: Courrier): string {
+export function direEnvoi({ etat, rang, envoyee_le, remise_le, essai, motif }: Pick<Courrier, "etat" | "rang" | "envoyee_le" | "remise_le" | "essai" | "motif">): string {
   const quoi = `${rang ? `Relance n° ${rang}` : "E-mail"}${essai ? " d'essai" : ""}`;
   const e = rang ? "e" : "";
   switch (etat) {

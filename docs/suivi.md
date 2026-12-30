@@ -10,9 +10,9 @@
 | 1. Document pour l'associé | Fait |
 | 2. Parcours SASU complet | Fait en local, pas en ligne (migration 0024) |
 | 3. Comptes et sécurité | Fait en local, pas en ligne (migration 0025). Double authentification : proposée, attend une réponse |
-| 4. Expérience et finitions | À faire |
-| 5. Cadre légal | À faire |
-| 6. Recette complète | À faire |
+| 4. Expérience et finitions | Fait en local, pas en ligne (migration 0026) |
+| 5. Cadre légal | Liste faite : `avant-ouverture.md`. Textes à confier à un professionnel |
+| 6. Recette complète | Faite en local : `recette.md` |
 
 ## Constats du lot 0 (30 décembre 2026)
 
@@ -33,7 +33,6 @@
   remise au cabinet, clôture et réouverture. Règles provisoires : `parcours-sasu.md`.
 - Essais de fin de lot, en local : 18 passages, 1 427 contrôles, 0 échec. 179 tests du moteur, aucune vulnérabilité connue, construction conforme.
 - Tout ce qui se fait hors de Légalgo est noté par l'équipe : rien n'est simulé ni envoyé.
-- Limite : la fin du dossier se voit dans l'espace du cabinet, avec un message à copier. Aucun e-mail automatique ne l'annonce.
 - À la mise en ligne, un dossier déjà ouvert pourra redemander la lettre de mission, et la comparaison de statuts déjà signés.
 
 ## Lot 3 : comptes et sécurité
@@ -48,12 +47,21 @@
 - Double authentification proposée : application de codes sur téléphone, gratuite, obligatoire pour l'équipe et l'administration,
   vérifiée aussi par la base ; téléphone perdu, un administrateur débloque.
 
+## Lots 4 à 6 : finitions, cadre légal, recette
+
+- Ajouté : e-mail au cabinet à la clôture, `/api/sante` pour une surveillance extérieure.
+- Mesuré avec 400 dossiers, sur cette machine : chaque liste s'affiche en moins de 0,2 seconde.
+- Exercice de restauration réussi : 44 tables, règles d'accès et fonctions retrouvées à l'identique (`sauvegarde-et-restauration.md`).
+- Un essai sur le retrait d'autorisation comparait de mauvaises heures et échouait parfois. Corrigé, avec une preuve directe en plus.
+- Essais de fin de V1, en local : 21 passages, 1 761 contrôles, 0 échec. 179 tests du moteur, aucune vulnérabilité connue, construction conforme.
+
 ## Écart entre les documents
 
 L'offre commerciale promet le dépôt des comptes et « toute autre formalité ». Légalgo ne gère que la création de SASU.
 
 ## Accords à demander
 
-- Mise en ligne du lot 2 et du champ du code limité à six chiffres : migration 0024, puis un déploiement. Retour : `supabase/retour/avant_0024.sql`.
-- Avec eux, le lot 3 : migration 0025 et fonction `courrier`. Retour : `supabase/retour/avant_0025.sql`.
+- Mise en ligne des lots 2 à 4 et du champ du code à six chiffres, en une fois : `mise-en-ligne.md`.
+- Double authentification.
+- Dépenses avant ouverture : `avant-ouverture.md`, point 4.
 - Suppression des trois copies de sauvegarde en ligne.

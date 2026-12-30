@@ -173,23 +173,42 @@ const ok = (nom, vrai, detail = "") => {
     ok("autorisation retirée : aucun e-mail au client", vers("trois@exemple.fr").length === 1);
     ok("sans autorisation : ni renvoi ni nouvelle demande", refuse(await lea.client.rpc("renvoyer_demandes", { p_dossier_id: d3, p_destinataire: "client" })) && (await demander(d3).then(() => false, () => true)));
     // Simultané : l'équipe valide pendant que le cabinet retire son autorisation.
-    let fuite = 0;
+    // Une heure de la base est celle du début d'une opération, pas de son effet : on compare donc au moment où le retrait est confirmé.
+    const fuites = [];
     const courses = await Promise.all(
       Array.from({ length: 12 }, async (_, i) => {
         const id = await ouvrir(alice, cabinets.alice, `course${i}@exemple.fr`);
-        await Promise.all([demander(id).catch(() => null), alice.client.rpc("autoriser_contact", { p_dossier_id: id, p_autorise: false })]);
-        return id;
+        const [, confirme] = await Promise.all([
+          demander(id).catch(() => null),
+          alice.client.rpc("autoriser_contact", { p_dossier_id: id, p_autorise: false }).then(() => Date.now()),
+        ]);
+        return { id, confirme };
       }),
     );
     await calme();
-    for (const [i, id] of courses.entries()) {
+    for (const [i, { id, confirme }] of courses.entries()) {
       const parti = vers(`course${i}@exemple.fr`).length;
       const reste = sql(`select count(*) from public.relances where dossier_id = '${id}' and etat in ('active', 'attente')`);
-      const retrait = sql(`select max(created_at) from public.dossier_events where dossier_id = '${id}' and event_type = 'contact_client_refuse'`);
-      const prise = sql(`select max(pris_le - (select decalage from interne.temps_essais)) from public.communications c join public.communication_demandes k on k.communication_id = c.id where k.dossier_id = '${id}'`);
-      if (reste !== "0" || (parti > 0 && prise > retrait)) fuite += 1;
+      const prise = Number(sql(`select coalesce(max(extract(epoch from pris_le - (select decalage from interne.temps_essais)) * 1000), 0) from public.communications c join public.communication_demandes k on k.communication_id = c.id where k.dossier_id = '${id}'`));
+      if (reste !== "0" || (parti > 0 && prise > confirme)) fuites.push({ i, parti, reste, ecart: prise - confirme });
     }
-    ok("retrait simultané, douze fois : rien n'est pris en charge après le retrait", fuite === 0, fuite);
+    ok("retrait simultané, douze fois : rien n'est pris en charge après le retrait", fuites.length === 0, JSON.stringify(fuites));
+    // La preuve directe : le retrait est commencé, pas encore confirmé, et l'envoi essaie de passer.
+    await lea.client.rpc("regler_courrier", { p_mode: "suspendu" });
+    const dr = await ouvrir(alice, cabinets.alice, "retenu@exemple.fr");
+    const qr = await demander(dr);
+    const { execFile } = require("node:child_process");
+    const { CONTENEUR } = await import("../base.mjs");
+    const lent = new Promise((resolve, reject) =>
+      execFile("docker", ["exec", CONTENEUR, "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q",
+        "-c", `begin; update public.dossiers set contact_autorise = false where id = '${dr}'; select pg_sleep(3); commit;`], (e) => (e ? reject(e) : resolve(Date.now()))));
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await lea.client.rpc("regler_courrier", { p_mode: "actif" });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    ok("retrait en cours : l'envoi attend", vers("retenu@exemple.fr").length === 0 && envoi(qr) === "preparee", envoi(qr));
+    await lent;
+    await calme();
+    ok("retrait confirmé : l'envoi qui attendait est annulé", vers("retenu@exemple.fr").length === 0 && envoi(qr) === "annulee" && etat(qr).startsWith("arretee"), `${envoi(qr)} ${etat(qr)}`);
 
     // 8. Pannes et interruptions.
     placer("2027-03-18 11:00");
@@ -321,6 +340,42 @@ const ok = (nom, vrai, detail = "") => {
     const deux = await Promise.all([1, 2, 3].map(() => lea.client.rpc("renvoyer_demandes", { p_dossier_id: d10, p_destinataire: "client" })));
     await calme();
     ok("renvoi, triple clic : un seul e-mail", vers("vieux@exemple.fr").length === 1 && deux.filter(({ data }) => data === true).length === 1, vers("vieux@exemple.fr").length);
+
+    // 12 bis. La fin : un seul e-mail, au cabinet, sans aucun document joint.
+    const signe = (operation, contenu) => {
+      const p_ordre = JSON.stringify({ ...contenu, operation, utilisateur: lea.id, emis_le: Math.floor(Date.now() / 1000) });
+      return { p_ordre, p_signature: createHmac("sha256", CLE).update(p_ordre).digest("hex") };
+    };
+    const finir = async (dossier) => {
+      const chemin = `${cabinets.delta}/${dossier}/${randomUUID()}-kbis.pdf`;
+      const mis = await delta.client.storage.from("documents").upload(chemin, new Blob(["%PDF-1.4 x"], { type: "application/pdf" }), { contentType: "application/pdf" });
+      if (mis.error) throw mis.error;
+      const { data: piece, error } = await delta.client.from("documents").insert({ dossier_id: dossier, cabinet_id: cabinets.delta, storage_path: chemin, original_filename: "kbis.pdf", uploaded_by: delta.id }).select("id").single();
+      if (error) throw error;
+      sql(`insert into public.depots (id, dossier_id, cabinet_id, reference, depose_le, etat, decide_le) values (gen_random_uuid(), '${dossier}', '${cabinets.delta}', 'ESSAI-1', current_date, 'accepte', current_date)`);
+      return () => lea.client.rpc("cloturer_dossier", signe("cloturer", { dossier_id: dossier, documents: [piece.id], revision: Number(sql(`select revision from public.suivi_dossiers where dossier_id = '${dossier}'`)) }));
+    };
+    const DELTA = "test.cabinet.delta@legalgo-test.local";
+    const annonces = () => vers(DELTA).filter(({ sujet }) => sujet.includes("terminée"));
+    const etatFin = (dossier) => sql(`select string_agg(etat || coalesce(':' || motif, ''), ',' order by preparee_le) from public.communications where dossier_id = '${dossier}' and genre = 'fin'`);
+    const d11 = await ouvrir(delta, cabinets.delta, "fini@exemple.fr");
+    const clore = await finir(d11);
+    const closes = await Promise.all([clore(), clore(), clore()]);
+    await calme();
+    ok("clôture, triple clic : un seul e-mail au cabinet", closes.some(({ error }) => !error) && annonces().length === 1 && etatFin(d11) === "envoyee", `${JSON.stringify(closes.map(({ error }) => error?.message))} ${annonces().length} ${etatFin(d11)}`);
+    ok("il mène au dossier, sans lien client ni pièce jointe", annonces()[0].texte.includes(`${BASE}/cabinet/dossiers/${d11}`) && !/portail/.test(annonces()[0].texte) && !annonces()[0].pieces, annonces()[0].texte);
+    ok("le client ne reçoit rien", vers("fini@exemple.fr").length === 0);
+    ok("journal : la fin est tracée", sql(`select count(*) from public.dossier_events where dossier_id = '${d11}' and message_human = 'E-mail de fin envoyé au cabinet.'`) === "1");
+    await courrier.evenements([depuis("refusee", sql(`select id from public.communications where dossier_id = '${d11}'`))]);
+    ok("refusé par la messagerie : l'équipe le voit", (await lea.client.from("communications").select("etat").eq("dossier_id", d11).single()).data.etat === "echec");
+    await lea.client.rpc("regler_courrier", { p_mode: "suspendu" });
+    const d12 = await ouvrir(delta, cabinets.delta, "rouvert@exemple.fr");
+    const { error: refusClore } = await (await finir(d12))();
+    ok("envois suspendus : l'annonce attend", !refusClore && etatFin(d12) === "preparee", refusClore?.message ?? etatFin(d12));
+    await lea.client.rpc("rouvrir_dossier", { p_dossier_id: d12, p_motif: "Pièce manquante." });
+    await lea.client.rpc("regler_courrier", { p_mode: "actif" });
+    await calme();
+    ok("dossier rouvert avant l'envoi : rien ne part", annonces().length === 1 && etatFin(d12) === "annulee:dossier_rouvert", etatFin(d12));
 
     // 13. Demande annulée, dossier supprimé, cloisonnement.
     await lea.client.rpc("annuler_demande", { p_id: q10 }).then(({ error }) => error && lea.client.rpc("annuler_demande", { p_demande_id: q10 }));

@@ -7,7 +7,7 @@ export type Envoi = {
   essai: number;
   /** Mode essai : le message le dit, dans l'objet et en tête. */
   test: boolean;
-  genre: "demande" | "relance";
+  genre: "demande" | "relance" | "fin";
   destinataire: "client" | "cabinet";
   adresse: string;
   prenom: string;
@@ -82,7 +82,25 @@ ${fin.map((ligne) => paragraphe(html(ligne), "font-size:14px;color:#4c5c54;margi
   };
 }
 
+/** La formalité est terminée. Les documents restent dans l'espace du cabinet : aucun n'est joint. */
+function composerFin({ test, prenom, dossiers }: Envoi, site: string) {
+  const [dossier] = dossiers;
+  const nom = sansSaut(dossier!.nom);
+  const sujet = `${test ? "[ESSAI] " : ""}${nom}, ${dossier!.ref} : la formalité est terminée`;
+  const bonjour = `Bonjour${prenom ? ` ${sansSaut(prenom)}` : ""},`;
+  const lignes = [`La formalité ${dossier!.ref} pour ${nom} est terminée.`, "Les documents officiels sont à télécharger dans votre espace Légalgo. Vous n'avez plus rien à faire."];
+  const lien = `${site}/cabinet/dossiers/${dossier!.id}`;
+  return {
+    sujet,
+    texte: [...(test ? [MARQUE, ""] : []), bonjour, "", ...lignes, "", `Voir les documents : ${lien}`, "", "L'équipe Légalgo"].join("\n"),
+    html: encadrer(sujet, test, `${[bonjour, ...lignes].map((ligne) => paragraphe(html(ligne))).join("")}
+${bouton("Voir les documents", lien)}`),
+    expediteur: "Légalgo",
+  };
+}
+
 export function composer(envoi: Envoi, site: string) {
+  if (envoi.genre === "fin") return composerFin(envoi, site);
   const cabinet = sansSaut(envoi.cabinet);
   const client = envoi.destinataire === "client";
   const relance = envoi.genre === "relance";

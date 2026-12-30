@@ -1,0 +1,37 @@
+# Mettre en ligne les lots 2, 3 et 4
+
+Chaque étape demande l'accord du responsable. Rien ici n'a été fait. En ligne aujourd'hui : base à 0023, site `2e33e81`.
+
+## Ce qui change
+
+| | |
+| --- | --- |
+| Base | `0024_parcours_complet`, `0025_comptes`, `0026_annonce_de_fin`, dans cet ordre |
+| Fonction | `courrier` : mot de passe oublié et e-mail de fin |
+| Site | un seul déploiement de `developpement` |
+| Réglages | aucun nouveau secret. Le mode essai reste actif |
+
+## Ordre
+
+Choisir un moment sans utilisateur. Entre 3 et 6, l'ancien site tourne avec la nouvelle base : quelques minutes, sans rien y saisir.
+
+1. Relever l'état : nombre de dossiers, documents, cabinets, comptes, demandes, et empreinte du journal d'audit.
+2. Sauvegarder la base, puis vérifier la copie table par table. **Sans copie vérifiée, on s'arrête.**
+3. Suspendre les envois (Supervision, Journal technique).
+4. Appliquer les trois migrations. En cas d'erreur, une migration ne laisse rien derrière elle.
+5. Publier la fonction `courrier`, sans vérification de session.
+6. Déployer le site.
+7. Vérifier : `/api/sante`, connexion de chaque rôle, le vrai dossier, un document, le lien client actuel ; les relevés de l'étape 1 doivent être identiques.
+8. Reprendre les envois.
+
+## À savoir
+
+- Le vrai dossier déjà ouvert peut redemander la lettre de mission signée, et la comparaison de statuts déjà signés. Rien n'y est effacé.
+- Les personnes déjà inscrites deviennent responsables de leur cabinet : c'est déjà leur rôle dans la base.
+- Le mot de passe oublié n'écrit qu'aux adresses autorisées tant que le mode essai est actif.
+
+## Revenir en arrière
+
+Suspendre les envois, remettre le site précédent dans Vercel, publier l'ancienne fonction, puis lancer dans cet ordre
+`avant_0026.sql`, `avant_0025.sql`, `avant_0024.sql`. Lire l'en-tête de chacun : ce qui a été saisi avec les nouvelles fonctions
+(dépôts, clôtures, versions, invitations de collaborateurs) est perdu, les dossiers et documents restent.

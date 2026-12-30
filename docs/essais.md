@@ -36,7 +36,7 @@ début du passage suivant, au cas où la machine se serait arrêtée brutalement
 
 | Suite | Vérifie |
 | --- | --- |
-| `scenario-sasu` | Création de SASU complète, de la demande à la clôture : cabinet, équipe, client, supervision |
+| `scenario-sasu` | Création de SASU complète, de la demande à la clôture : cabinet, équipe, client, supervision. Trois fois : ordinateur, téléphone, et e-mails en service (`scenario-sasu-courriels`) |
 | `moteur` | Lecture des documents, pièces attendues, corrections, règles |
 | `interface` | Formulaire, dépôts, reprise, téléchargement, affichage |
 | `securite` | Route de lecture, droits, stockage, politique de contenu |
@@ -50,6 +50,7 @@ début du passage suivant, au cas où la machine se serait arrêtée brutalement
 | `courrier-ecran` | Les e-mails dans les écrans, le lien confidentiel, l'interrupteur général |
 | `code-client` | Le code reçu par e-mail : expiration, renvoi, essais limités, lien transféré, arrêt des envois, écrans |
 | `comptes` | Collaborateurs d'un cabinet : invitation, rôles, accès retiré ; mot de passe oublié, de la demande à l'e-mail |
+| `volume` | 400 dossiers : rien ne se perd, chaque liste s'affiche vite |
 | `mot-de-passe` | Lien de réinitialisation : une seule fois, limité dans le temps, pour un seul compte |
 
 `tests/` contient les tests du moteur, sans base ni navigateur (`npm test`).

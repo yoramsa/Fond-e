@@ -13,6 +13,10 @@
 Vercel n'intervient pas. La base ne cherche que les échéances passées, une fois par heure et seulement si les envois sont en
 service ; toutes les cinq minutes seulement s'il reste un envoi à finir.
 
+Le cabinet reçoit aussi un e-mail à la clôture (migration 0026) : la formalité est terminée, ses documents sont à télécharger. Aucune
+pièce jointe, aucune relance, rien si le dossier est rouvert avant l'envoi. S'il n'arrive pas, l'équipe le voit sur le dossier et copie le
+message ; la liste des incidents de la supervision, elle, ne le montre pas. Le mot de passe oublié passe par la même fonction.
+
 ## Les états
 
 | État | Veut dire |
