@@ -7,7 +7,7 @@
 | Lot | État |
 |---|---|
 | 0. Audit | Fait. Voir `etat-des-etapes.md` |
-| 1. Document pour l'associé | À faire |
+| 1. Document pour l'associé | Fait |
 | 2. Parcours SASU complet | À faire |
 | 3. Comptes et sécurité | À faire |
 | 4. Expérience et finitions | À faire |
