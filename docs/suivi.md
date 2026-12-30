@@ -51,9 +51,10 @@
 
 - Ajouté : e-mail au cabinet à la clôture, `/api/sante` pour une surveillance extérieure.
 - Mesuré avec 400 dossiers, sur cette machine : chaque liste s'affiche en moins de 0,2 seconde.
-- Exercice de restauration réussi : 44 tables, règles d'accès et fonctions retrouvées à l'identique (`sauvegarde-et-restauration.md`).
+- Exercice de restauration réussi sur une base remplie : 44 tables, chaque ligne, règles d'accès et fonctions retrouvées à l'identique (`sauvegarde-et-restauration.md`).
+- Le lanceur refuse désormais une construction qui n'est pas celle des essais : une construction ordinaire faisait échouer des suites sans rapport.
 - Un essai sur le retrait d'autorisation comparait de mauvaises heures et échouait parfois. Corrigé, avec une preuve directe en plus.
-- Essais de fin de V1, en local : 21 passages, 1 761 contrôles, 0 échec. 179 tests du moteur, aucune vulnérabilité connue, construction conforme.
+- Essais de fin de V1, en local : 22 passages, 1 769 contrôles, 0 échec (la suite `restauration`, ajoutée ensuite, a été passée avec le scénario complet). 179 tests du moteur, aucune vulnérabilité connue, construction conforme.
 
 ## Écart entre les documents
 

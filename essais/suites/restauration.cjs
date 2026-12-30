@@ -1,7 +1,8 @@
 // Exercice de restauration, sur la base locale : une sauvegarde complète est relue dans une base neuve, puis comparée
-// table par table. Rien n'est écrit dans la base des essais. À lancer avec : node essais/restauration.mjs
-import { execFileSync } from "node:child_process";
-import { CONTENEUR } from "./base.mjs";
+// table par table. Rien n'est écrit dans la base des essais. Elle passe en dernier : les dossiers des autres suites y sont encore.
+const { execFileSync } = require("node:child_process");
+
+const CONTENEUR = "supabase_db_legalgo-essais";
 
 const NEUVE = "exercice_restauration";
 const FICHIER = "/tmp/exercice_restauration.dump";
@@ -44,8 +45,12 @@ try {
   console.log(`Restaurée en ${((Date.now() - debut) / 1000).toFixed(1)} s.${avis ? `\nAvis :\n${avis}` : ""}`);
   const tables = lire("postgres", TABLES).split("\n");
   ok("les mêmes tables", lire(NEUVE, TABLES) === tables.join("\n"));
-  const contenu = tables.map((t) => `select '${t}', count(*), md5(coalesce(string_agg(md5(x::text), '' order by md5(x::text)), '')) from ${t} x`).join(" union all ");
+  const contenu = tables.map((t) => `select '${t}', count(*), md5(coalesce(string_agg(md5(x::text), '' order by md5(x::text)), '')) from ${t} x`).join(" union all ") + " order by 1";
   const [avant, apres] = ["postgres", NEUVE].map((base) => lire(base, contenu).split("\n"));
+  const lignes = Object.fromEntries(avant.map((ligne) => ligne.split("|")));
+  const pleines = ["public.dossiers", "public.documents", "public.informations", "public.dossier_events", "auth.users", "storage.objects"];
+  ok("la base contient de quoi essayer", pleines.every((t) => Number(lignes[t]) > 0), JSON.stringify(pleines.map((t) => [t, lignes[t]])));
+  console.log(`  ${pleines.map((t) => `${t} : ${lignes[t]}`).join(", ")}`);
   const ecarts = avant.filter((ligne, i) => ligne !== apres[i]);
   ok(`chaque ligne retrouvée, dans ${tables.length} tables`, ecarts.length === 0, ecarts.join(" ; "));
   for (const [nom, requete] of Object.entries(CONTROLES)) {

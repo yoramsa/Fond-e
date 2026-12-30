@@ -16,7 +16,7 @@ d'annonces, INPI, greffe, outil de signature. Résultats : `suivi.md`.
 | Erreurs du serveur, coupures, reprise après interruption | `interface`, `securite`, `isolement` |
 | Double clic et gestes simultanés | `greffe`, `comptes`, `communications`, `code-client` |
 | Journal impossible à modifier | `journal` |
-| Restauration d'une sauvegarde | `node essais/restauration.mjs` |
+| Restauration d'une sauvegarde | `restauration`, sur la base remplie par les autres suites |
 
 ## Ce que la recette ne prouve pas
 

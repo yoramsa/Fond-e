@@ -6,7 +6,7 @@
 //   SANS_CONSTRUIRE=1 node essais/lancer.mjs  réutilise la dernière construction des essais
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { exigerLocale, nettoyer, preparerComptes, semer, SIGNATURE, sql } from "./base.mjs";
 
@@ -36,6 +36,7 @@ const VAGUES = [
   [["volume"]],
   [["scenario-sasu", "courriels"]],
   [["mot-de-passe", "iPhone"]],
+  [["restauration"]],
 ];
 
 const enfants = new Set();
@@ -63,6 +64,15 @@ function baseLocale() {
     }),
   );
   return { url: exigerLocale(etat.API_URL), cle: etat.PUBLISHABLE_KEY };
+}
+
+/** Le navigateur garde l'adresse reçue à la construction : une construction ordinaire, faite depuis, n'en a pas ou en a une autre. */
+function exigerConstructionLocale(url) {
+  const dossier = `${RACINE}.next/static`;
+  const scripts = readdirSync(dossier, { recursive: true }).filter((nom) => nom.endsWith(".js"));
+  if (!scripts.some((nom) => readFileSync(`${dossier}/${nom}`, "utf8").includes(url))) {
+    throw new Error("Cette construction n'est pas celle des essais : relancez sans SANS_CONSTRUIRE.");
+  }
 }
 
 async function attendreApplication(url) {
@@ -142,6 +152,7 @@ try {
     const code = await lancer("npm", ["run", "build"], env, "construction").fin;
     if (code !== 0) throw new Error(`Construction en échec : voir ${SORTIES}/construction.log`);
   }
+  exigerConstructionLocale(base.url);
   if (await fetch(APPLICATION).catch(() => null)) throw new Error(`${APPLICATION} est déjà occupé.`);
   lancer(
     process.execPath,

@@ -37,7 +37,7 @@ chiffrés, hors du dépôt, et se suppriment quand ils ne servent plus.
 
 ## Exercice
 
-`node essais/restauration.mjs`, sur la base locale : sauvegarde complète, restauration dans une base neuve, comparaison de chaque
+La suite `restauration`, en fin d'essais, sur la base locale remplie par les autres suites : sauvegarde complète, restauration dans une base neuve, comparaison de chaque
 ligne, des règles d'accès, des fonctions, de leurs droits et des déclencheurs. À refaire après une migration importante.
 Il ne prouve rien sur la base en ligne : une restauration réelle doit être essayée une fois avant l'ouverture.
 
