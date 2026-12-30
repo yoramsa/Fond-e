@@ -86,7 +86,7 @@ export function CodeRecu({ acces, adresse, ...depart }: { acces: string; adresse
   async function verifier(event: React.FormEvent) {
     event.preventDefault();
     if (occupe) return;
-    if (code.replace(/\D/g, "").length !== 6) {
+    if (code.length !== 6) {
       setErreur("Le code comporte 6 chiffres.");
       champ.current?.focus();
       return;
@@ -146,10 +146,10 @@ export function CodeRecu({ acces, adresse, ...depart }: { acces: string; adresse
             className="champ"
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={12}
             value={code}
             aria-invalid={erreur !== null}
-            onChange={(event) => setCode(event.target.value)}
+            // Pas de maxLength : il couperait « 123 456 » collé depuis l'e-mail avant que l'espace soit retiré.
+            onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
           />
         </div>
         {alerte}

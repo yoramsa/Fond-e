@@ -204,6 +204,8 @@ const ok = (nom, vrai, detail = "") => {
     await courrier.calme();
     ok("double appui : un seul code", recus(D).length === 1, recus(D).length);
     await vue(tel, "2 saisie");
+    await champ.pressSequentially("12a34 56789");
+    ok("saisie : six chiffres au plus, rien d'autre", (await champ.inputValue()) === "123456", await champ.inputValue());
     await champ.fill("12");
     await tel.getByRole("button", { name: "Ouvrir ma formalité" }).click();
     await tel.getByText("Le code comporte 6 chiffres").waitFor();
@@ -221,6 +223,7 @@ const ok = (nom, vrai, detail = "") => {
     await vue(tel, "4 renvoi");
     const dernier = lire(recus(D)[1]);
     await champ.fill(` ${dernier.slice(0, 3)} ${dernier.slice(3)} `);
+    ok("code collé avec un espace : complet", (await champ.inputValue()) === dernier);
     await tel.getByRole("button", { name: "Ouvrir ma formalité" }).click();
     await tel.getByText("Inès").first().waitFor();
     await vue(tel, "5 ouvert");
