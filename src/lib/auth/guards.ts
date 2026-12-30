@@ -12,13 +12,13 @@ export type Personne = {
   supabase: SupabaseClient;
   user: User;
   cabinetId: string | null;
-  /** Son cabinet, et la personne de l'équipe qui le suit. */
-  cabinet: { nom: string; contact: string | null } | null;
+  /** Son cabinet, son propre nom, et la personne de l'équipe qui le suit. */
+  cabinet: { nom: string; moi: string | null; contact: string | null; responsable: boolean } | null;
   equipe: { nom: string } | null;
   admin: boolean;
 };
 
-type Appartenance = { cabinet_id: string; cabinet: { name: string; contact: { nom: string } | null } | null };
+type Appartenance = { cabinet_id: string; nom: string | null; role: "admin" | "agent"; cabinet: { name: string; contact: { nom: string } | null } | null };
 
 /**
  * L'identité est lue dans le jeton, sur place, pour demander tout le reste en une seule attente. Le service
@@ -34,8 +34,9 @@ export const identifier = cache(async (): Promise<Personne | null> => {
     supabase.auth.getUser(),
     supabase
       .from("cabinet_members")
-      .select("cabinet_id, cabinet:cabinets(name, contact:equipe_legalgo!cabinets_interlocuteur_fkey(nom))")
+      .select("cabinet_id, nom, role, cabinet:cabinets(name, contact:equipe_legalgo!cabinets_interlocuteur_fkey(nom))")
       .eq("user_id", id)
+      .eq("actif", true)
       .maybeSingle<Appartenance>(),
     supabase.from("equipe_legalgo").select("nom").eq("user_id", id).eq("actif", true).maybeSingle(),
     supabase.from("platform_admins").select("user_id").eq("user_id", id).maybeSingle(),
@@ -49,7 +50,7 @@ export const identifier = cache(async (): Promise<Personne | null> => {
     supabase,
     user,
     cabinetId: membre.data?.cabinet_id ?? null,
-    cabinet: cabinet ? { nom: cabinet.name, contact: cabinet.contact?.nom ?? null } : null,
+    cabinet: cabinet ? { nom: cabinet.name, moi: membre.data?.nom ?? null, contact: cabinet.contact?.nom ?? null, responsable: membre.data?.role === "admin" } : null,
     equipe: equipe.data,
     admin: admin.data !== null,
   };

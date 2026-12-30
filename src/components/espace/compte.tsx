@@ -5,6 +5,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Icone } from "@/components/ui/icone";
 import type { Personne } from "@/lib/auth/guards";
 import styles from "./compte.module.css";
+import { Menu } from "./menu";
 
 /** Qui est connecté, ses autres espaces et la sortie. Une même personne peut avoir plusieurs rôles. */
 export function Compte({
@@ -24,7 +25,7 @@ export function Compte({
     { href: "/console", label: "Supervision", ouvert: personne.admin },
   ];
   return (
-    <details className={styles.compte}>
+    <Menu className={styles.compte}>
       <summary aria-label={`Compte de ${nom}`}>
         <Avatar nom={nom} />
       </summary>
@@ -52,6 +53,6 @@ export function Compte({
           </button>
         </form>
       </div>
-    </details>
+    </Menu>
   );
 }

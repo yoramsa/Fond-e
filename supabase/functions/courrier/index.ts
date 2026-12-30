@@ -30,6 +30,8 @@ function autorisees() {
 const reglages: Reglages = {
   base: lire("SUPABASE_URL"),
   clePublique: lire("SUPABASE_ANON_KEY"),
+  // Donnée par Supabase à ses fonctions. Elle ne sert qu'à obtenir un lien de mot de passe.
+  cleService: lire("SUPABASE_SERVICE_ROLE_KEY"),
   secret: lire("COURRIER_SECRET"),
   site: lire("COURRIER_SITE"),
   adresseExpediteur: lire("COURRIER_EXPEDITEUR"),

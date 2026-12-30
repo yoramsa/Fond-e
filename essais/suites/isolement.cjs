@@ -155,6 +155,21 @@ const co = async (u) => {
   ok("essai périmé refusé", (await fin(d, lu.document_id, num - 1, {}, null)).data === false);
   await fin(d, lu.document_id, num, null, "Essai de test.");
   ok("l'équipe retire sa réponse", (await l.from("verifications").delete().eq("id", id).select()).data.length === 1);
+  // La base entière, pas seulement ce que les essais visitent : un ajout futur mal fermé se voit ici.
+  const { sql } = await import("../base.mjs");
+  const fonctions = "pg_proc p join pg_namespace e on e.oid = p.pronamespace where e.nspname";
+  const vide = (l, r) => {
+    const trouve = sql(`select coalesce(string_agg(x, ', '), '') from (${r}) t(x)`);
+    ok(l, trouve === "", trouve);
+  };
+  vide("chaque table est cloisonnée", "select c.relname from pg_class c join pg_namespace e on e.oid = c.relnamespace where e.nspname in ('public', 'interne') and c.relkind in ('r', 'p') and not c.relrowsecurity and c.relname <> 'temps_essais'");
+  vide("chaque vue respecte les droits de qui la lit", "select c.relname from pg_class c join pg_namespace e on e.oid = c.relnamespace where e.nspname = 'public' and c.relkind = 'v' and not coalesce('security_invoker=true' = any (c.reloptions), false)");
+  vide("aucune fonction interne n'est joignable", `select p.proname from ${fonctions} = 'interne' and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))`);
+  vide("chaque fonction privilégiée fixe son chemin", `select p.proname from ${fonctions} in ('public', 'interne') and p.prosecdef and not coalesce(p.proconfig::text like '%search_path=%', false)`);
+  vide("un visiteur n'a aucun droit sur une table", "select table_name from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public'");
+  // `lire_invitation` demande un jeton. `fichier_autorise` sert à la règle du stockage : elle exige le même dépôt signé.
+  vide("un visiteur n'appelle que des fonctions signées ou à jeton", `select p.proname from ${fonctions} = 'public' and has_function_privilege('anon', p.oid, 'execute') and p.proname not in ('lire_invitation', 'fichier_autorise') and coalesce(p.proargnames::text, '') !~ 'p_signature'`);
+  ok("les documents ne sont pas publics", sql("select count(*) from storage.buckets where public") === "0");
   console.log(bad ? bad + " ÉCHEC(S)" : "TOUT PASSE : " + n);
 })().catch((e) => {
   console.error("FATAL", e);

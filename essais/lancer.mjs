@@ -32,6 +32,7 @@ const VAGUES = [
   [["resend"]],
   [["courrier-ecran"]],
   [["code-client"]],
+  [["comptes"]],
   [["mot-de-passe", "iPhone"]],
 ];
 

@@ -17,7 +17,7 @@ export default async function CabinetLayout({ children }: { children: React.Reac
         { href: "/cabinet/documents", label: "Documents", icone: "files" },
       ]}
       recherche={{ page: "/cabinet/formalites", quoi: "Client, société, référence, SIREN" }}
-      compte={<Compte personne={personne} accueil="/cabinet" nom={nom} />}
+      compte={<Compte personne={personne} accueil="/cabinet" nom={personne.cabinet?.moi ?? nom} liens={[{ href: "/cabinet/collaborateurs", label: "Collaborateurs" }]} />}
     >
       {children}
     </Cadre>

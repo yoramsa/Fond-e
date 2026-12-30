@@ -56,5 +56,5 @@ dossier ou les règles changent. Il n'existe aucun nombre de tâches fixé d'ava
 
 - **E-mails et relances** : choisir le prestataire et le domaine, puis suivre la mise en service de [communications.md](communications.md).
 - **Adresse publique** : la prévisualisation est protégée, un vrai client ne peut pas ouvrir son lien.
-- Mot de passe oublié, ajout d'un collaborateur dans un cabinet, facturation.
+- Facturation. (Mot de passe oublié et collaborateurs : ajoutés depuis, migration 0025.)
 - Statuts à signer (après le dépôt du capital), liste des souscripteurs et déclaration de non-condamnation.

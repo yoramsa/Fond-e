@@ -31,6 +31,8 @@ function lister(elements: readonly string[]): string[] {
 
 const MARQUE = "Message d'essai de Légalgo. Aucune formalité réelle n'est concernée.";
 const paragraphe = (contenu: string, style = "") => `<p style="margin:0 0 16px;font:16px/1.55 Arial,sans-serif;color:#15261f;${style}">${contenu}</p>`;
+const bouton = (label: string, lien: string) =>
+  `<p style="margin:0 0 28px"><a href="${html(lien)}" style="display:inline-block;padding:14px 24px;background:#123c32;color:#ffffff;font:bold 16px Arial,sans-serif;text-decoration:none;border-radius:8px">${label}</a></p>`;
 /** Le cadre commun à tous les e-mails. `contenu` est déjà en HTML. */
 const encadrer = (sujet: string, test: boolean, contenu: string) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${html(sujet)}</title></head>
 <body style="margin:0;background:#ffffff"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 20px">
@@ -63,6 +65,23 @@ ${fin.map((ligne) => paragraphe(html(ligne), "font-size:14px;color:#4c5c54;margi
   };
 }
 
+export type EnvoiMotDePasse = { id: string; test: boolean; adresse: string };
+
+/** Le lien pour choisir un nouveau mot de passe. Il ne dit rien du compte ni du cabinet. */
+export function composerMotDePasse({ test }: EnvoiMotDePasse, lien: string) {
+  const sujet = `${test ? "[ESSAI] " : ""}Votre nouveau mot de passe Légalgo`;
+  const intro = "Vous avez demandé à choisir un nouveau mot de passe.";
+  const fin = ["Ce lien est valable une heure et ne sert qu'une fois. Ne le transmettez à personne.", "Vous n'avez rien demandé ? Ignorez ce message : votre mot de passe ne change pas."];
+  return {
+    sujet,
+    texte: [...(test ? [MARQUE, ""] : []), "Bonjour,", "", intro, "", `Choisir un mot de passe : ${lien}`, "", ...fin, "", "L'équipe Légalgo"].join("\n"),
+    html: encadrer(sujet, test, `${paragraphe("Bonjour,")}${paragraphe(html(intro))}
+${bouton("Choisir un mot de passe", lien)}
+${fin.map((ligne) => paragraphe(html(ligne), "font-size:14px;color:#4c5c54;margin-bottom:8px")).join("")}`),
+    expediteur: "Légalgo",
+  };
+}
+
 export function composer(envoi: Envoi, site: string) {
   const cabinet = sansSaut(envoi.cabinet);
   const client = envoi.destinataire === "client";
@@ -89,7 +108,7 @@ export function composer(envoi: Envoi, site: string) {
     : seul
       ? `Pour avancer sur ${seul.nom}, il nous manque ${relance ? "encore " : ""}${nombre(total)}.`
       : "Ces formalités ne peuvent pas avancer sans votre réponse.";
-  const bouton = client ? "Répondre en ligne" : "Répondre";
+  const action = client ? "Répondre en ligne" : "Répondre";
   const fin = client
     ? [
         "Vous n'avez pas de compte à créer. Déposez vos documents en ligne, ne les envoyez pas par e-mail.",
@@ -103,7 +122,7 @@ export function composer(envoi: Envoi, site: string) {
     ...(envoi.test ? [MARQUE, ""] : []), bonjour, "", intro, "",
     ...dossiers.flatMap(({ nom, ref, elements, lien }) => [
       ...(seul ? [] : [`${nom} (${ref})`]),
-      ...elements.map((element) => `- ${element}`), "", `${bouton} : ${lien}`, "",
+      ...elements.map((element) => `- ${element}`), "", `${action} : ${lien}`, "",
     ]),
     ...fin, "", client ? `Légalgo, pour le compte de ${cabinet}` : "L'équipe Légalgo",
   ].join("\n");
@@ -113,7 +132,7 @@ ${dossiers
   .map(
     ({ nom, ref, elements, lien }) => `${seul ? "" : paragraphe(`<b>${html(nom)}</b>, ${html(ref)}`, "margin-top:28px")}
 <ul style="margin:0 0 22px;padding-left:20px;font:16px/1.7 Arial,sans-serif;color:#15261f">${elements.map((element) => `<li>${html(element)}</li>`).join("")}</ul>
-<p style="margin:0 0 28px"><a href="${html(lien)}" style="display:inline-block;padding:14px 24px;background:#123c32;color:#ffffff;font:bold 16px Arial,sans-serif;text-decoration:none;border-radius:8px">${bouton}</a></p>`
+${bouton(action, lien)}`
   )
   .join("")}
 ${fin.map((ligne) => paragraphe(html(ligne), "font-size:14px;color:#4c5c54;margin-bottom:8px")).join("")}`);

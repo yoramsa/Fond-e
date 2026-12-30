@@ -151,6 +151,10 @@ migrations (`ignoreCommand` dans `vercel.json`).
   inscrite (migration 0018). Aucun rôle ne peut supprimer un dossier depuis l'application.
 - Rôles : cabinet, équipe opérationnelle et administration technique sont séparés dans la base. Le détail est dans
   [phase-3-communication.md](phase-3-communication.md). Les pages passent par `src/lib/auth/guards.ts`.
+- Plusieurs personnes par cabinet (migration 0025) : un responsable (`role = admin`) invite, change un rôle, retire un accès, jamais le sien.
+  Un collaborateur (`agent`) voit toutes les formalités du cabinet. Un accès retiré se ferme dans la base, sessions comprises.
+- Mot de passe oublié : la page répond toujours la même chose. La base note la demande (5 par jour et par compte), la fonction
+  « courrier » obtient le lien du service d'identité et l'envoie. Il vaut une heure, une fois. La clé de service reste dans cette fonction.
 - Aucune inscription libre : un compte naît d'une invitation, à usage unique, liée à une adresse.
 - Résultat d'une lecture : seule information du journal que la base ne constate pas elle-même. Le
   serveur la signe (`src/lib/ordre.ts`, clé `LEGALGO_SIGNATURE`, même valeur que le secret

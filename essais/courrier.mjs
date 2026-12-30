@@ -30,11 +30,15 @@ export function reposerCourrier() {
     select cron.unschedule(jobid) from cron.job where jobname like 'courrier-%';
     delete from vault.secrets where name in ('legalgo_courrier', 'legalgo_courrier_url');
     update public.reglages_courrier set mode = 'manuel', essai = default, adresses_essai = default, plafond_jour = default, relances_client = default, relances_cabinet = default;
-    truncate public.communications, public.communication_demandes, public.relances, public.alertes_courrier, interne.evenements_courrier;
+    truncate interne.mots_de_passe, public.communications, public.communication_demandes, public.relances, public.alertes_courrier, interne.evenements_courrier;
     truncate net._http_response, net.http_request_queue;`);
 }
 
 /** `prestataire: "resend"` : le vrai connecteur, face à un faux Resend sur cette machine. */
+/** Clé locale du service d'identité : elle ne vaut que sur cette machine. */
+const cleService = () =>
+  JSON.parse(execFileSync("npx", ["--yes", "supabase@3.8.0", "status", "-o", "json"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, DO_NOT_TRACK: "1" } })).SERVICE_ROLE_KEY;
+
 export async function ouvrirCourrier({ url, cle, site, prestataire = "simulateur", essai = false }) {
   exigerLocale(url);
   reposerCourrier();
@@ -67,7 +71,7 @@ export async function ouvrirCourrier({ url, cle, site, prestataire = "simulateur
   });
 
   const reglages = {
-    base: url, clePublique: cle, secret: SECRET, site, adresseExpediteur: "courrier@legalgo-test.local", repondreA: null,
+    base: url, clePublique: cle, cleService: cleService(), secret: SECRET, site, adresseExpediteur: "courrier@legalgo-test.local", repondreA: null,
     prestataire: vraiConnecteur
       ? resend({ cle: "cle-inventee", secretEvenements: SECRET_RESEND, adresse: `http://127.0.0.1:${faux.port}` })
       : simulateur(`http://127.0.0.1:${faux.port}`, SECRET_EVENEMENTS),

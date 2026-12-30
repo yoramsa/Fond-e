@@ -4,11 +4,11 @@ import type { InvitationEnAttente } from "@/components/equipe/inviter";
 
 export async function invitationsEnAttente(
   supabase: SupabaseClient,
-  type: "cabinet" | "equipe"
+  type: InvitationEnAttente["type"]
 ): Promise<InvitationEnAttente[]> {
   const { data, error } = await supabase
     .from("invitations")
-    .select("id, email, cabinet_nom, expire_le")
+    .select("id, type, email, cabinet_nom, role, expire_le")
     .eq("type", type)
     .is("acceptee_le", null)
     .is("revoquee_le", null)

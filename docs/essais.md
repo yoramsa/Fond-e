@@ -40,7 +40,7 @@ début du passage suivant, au cas où la machine se serait arrêtée brutalement
 | `moteur` | Lecture des documents, pièces attendues, corrections, règles |
 | `interface` | Formulaire, dépôts, reprise, téléchargement, affichage |
 | `securite` | Route de lecture, droits, stockage, politique de contenu |
-| `isolement` | Cloisonnement entre cabinets, lectures simultanées |
+| `isolement` | Cloisonnement entre cabinets, lectures simultanées ; toute la base : tables, vues, fonctions, fichiers |
 | `journal` | Journal impossible à fabriquer, modifier ou contourner |
 | `repertoire` | Clients, sociétés, doublons, notes, échéances, documents, historique, et ce qu'un autre ne voit pas |
 | `roles` | Ce que chaque rôle ne peut pas faire |
@@ -49,6 +49,7 @@ début du passage suivant, au cas où la machine se serait arrêtée brutalement
 | `resend` | Le vrai connecteur Resend face à un faux Resend : mode essai, plafond, quotas, doutes, signatures, autre projet |
 | `courrier-ecran` | Les e-mails dans les écrans, le lien confidentiel, l'interrupteur général |
 | `code-client` | Le code reçu par e-mail : expiration, renvoi, essais limités, lien transféré, arrêt des envois, écrans |
+| `comptes` | Collaborateurs d'un cabinet : invitation, rôles, accès retiré ; mot de passe oublié, de la demande à l'e-mail |
 | `mot-de-passe` | Lien de réinitialisation : une seule fois, limité dans le temps, pour un seul compte |
 
 `tests/` contient les tests du moteur, sans base ni navigateur (`npm test`).

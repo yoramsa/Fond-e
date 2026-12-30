@@ -32,9 +32,9 @@ export function InvitationForm({ invitation, email }: { invitation: string; emai
           type="password"
           className="champ"
           required
-          minLength={8}
+          minLength={12}
           autoComplete="new-password"
-          placeholder="8 caractères minimum"
+          placeholder="12 caractères minimum"
         />
       </div>
       {state.error ? (

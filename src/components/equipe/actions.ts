@@ -2,7 +2,7 @@
 
 import type { DocumentActionResult } from "@/components/dossier/actions";
 import { reussirAJour } from "@/lib/a-jour";
-import { requireEquipe, requirePlatformAdmin, type Personne } from "@/lib/auth/guards";
+import { requireCabinetMember, requireEquipe, requirePlatformAdmin, type Personne } from "@/lib/auth/guards";
 import type { Route } from "next";
 import { adresseDossier } from "@/lib/adresses";
 import { lireReglagesCourrier, type ReglagesCourrier } from "@/lib/courriers";
@@ -346,35 +346,44 @@ export async function affecterCabinetAction(cabinetId: string, userId: string): 
   return enregistrer(await supabase.rpc("affecter_interlocuteur", { p_cabinet_id: cabinetId, p_user_id: userId }));
 }
 
-/** L'équipe invite les cabinets ; l'administration invite l'équipe. */
+type TypeInvitation = "cabinet" | "equipe" | "collaborateur";
+/** L'équipe invite les cabinets, l'administration l'équipe, un cabinet ses collaborateurs. La base revérifie. */
+const inviteur = (type: TypeInvitation) => (type === "equipe" ? requirePlatformAdmin() : type === "cabinet" ? requireEquipe() : requireCabinetMember());
+
 export async function inviterAction(
-  type: "cabinet" | "equipe",
+  type: TypeInvitation,
   email: string,
-  cabinet: string
+  /** Le nom du cabinet invité, ou le rôle du collaborateur. */
+  precision: string
 ): Promise<{ jeton: string } | { error: string }> {
-  const { supabase } = type === "equipe" ? await requirePlatformAdmin() : await requireEquipe();
+  const { supabase } = await inviteur(type);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return { error: "Adresse e-mail non valable." };
-  if (type === "cabinet" && !cabinet.trim()) return { error: "Indiquez le nom du cabinet." };
-  const { data, error } = await supabase.rpc("inviter", {
-    p_type: type,
-    p_email: email,
-    p_cabinet_nom: type === "cabinet" ? cabinet.slice(0, 200) : null,
-  });
+  if (type === "cabinet" && !precision.trim()) return { error: "Indiquez le nom du cabinet." };
+  const { data, error } =
+    type === "collaborateur"
+      ? await supabase.rpc("inviter_collaborateur", { p_email: email, p_role: precision === "admin" ? "admin" : "agent" })
+      : await supabase.rpc("inviter", { p_type: type, p_email: email, p_cabinet_nom: type === "cabinet" ? precision.slice(0, 200) : null });
   if (error) {
     console.error("[invitations] création échouée", error);
-    return { error: error.code === "23505" ? "Un compte existe déjà avec cette adresse." : "Invitation non créée. Réessayez." };
+    if (error.code === "P0001") return { error: error.message };
+    return { error: error.code === "23505" ? "Cette adresse a déjà un compte, ou une invitation en attente." : "Invitation non créée. Réessayez." };
   }
   return { jeton: data };
 }
 
-export async function annulerInvitationAction(type: "cabinet" | "equipe", id: string): Promise<DocumentActionResult> {
-  const { supabase } = type === "equipe" ? await requirePlatformAdmin() : await requireEquipe();
+export async function annulerInvitationAction(type: TypeInvitation, id: string): Promise<DocumentActionResult> {
+  const { supabase } = await inviteur(type);
   return enregistrer(await supabase.rpc("revoquer_invitation", { p_id: id }));
 }
 
 export async function activerMembreAction(userId: string, actif: boolean): Promise<DocumentActionResult> {
   const { supabase } = await requirePlatformAdmin();
   return enregistrer(await supabase.rpc("activer_membre_equipe", { p_user_id: userId, p_actif: actif }));
+}
+
+export async function modifierCollaborateurAction(userId: string, role: "admin" | "agent", actif: boolean): Promise<DocumentActionResult> {
+  const { supabase } = await requireCabinetMember();
+  return enregistrer(await supabase.rpc("modifier_collaborateur", { p_user_id: userId, p_role: role, p_actif: actif }));
 }
 
 /** Un refus de la base (P0001) est écrit pour la personne ; toute autre erreur reste dans le journal du serveur. */

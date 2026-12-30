@@ -18,6 +18,7 @@ export function MotDePasseForm() {
   const ouvert = useRef<{ jeton: string; client: SupabaseClient } | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [perime, setPerime] = useState(false);
   const [compte, setCompte] = useState<string | null>(null);
 
   const enregistrer = async (event: FormEvent<HTMLFormElement>) => {
@@ -27,6 +28,7 @@ export function MotDePasseForm() {
     if (password.length < MINIMUM) return setErreur(`Choisissez au moins ${MINIMUM} caractères.`);
     if (password !== champs.get("confirmation")) return setErreur("Les deux mots de passe sont différents.");
     setErreur(null);
+    setPerime(false);
     setEnvoi(true);
     try {
       const jeton = window.location.hash.slice(1);
@@ -36,6 +38,7 @@ export function MotDePasseForm() {
         });
         const { error } = await client.auth.verifyOtp({ type: "recovery", token_hash: jeton });
         if (error) {
+          setPerime(true);
           return setErreur(error.status && error.status < 500 ? "Ce lien a déjà servi ou a expiré. Demandez-en un nouveau." : "Connexion impossible. Réessayez.");
         }
         ouvert.current = { jeton, client };
@@ -89,7 +92,14 @@ export function MotDePasseForm() {
       {erreur ? (
         <p role="alert" className="erreur">
           <Icone nom="warning-circle" />
-          {erreur}
+          <span>
+            {erreur}{" "}
+            {perime ? (
+              <Link href="/mot-de-passe/oublie" className="lien">
+                Demander un lien
+              </Link>
+            ) : null}
+          </span>
         </p>
       ) : null}
       <button type="submit" disabled={envoi} aria-busy={envoi} className="btn btn1">

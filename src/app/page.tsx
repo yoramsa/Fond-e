@@ -13,7 +13,7 @@ export default async function HomePage() {
   if (personne.admin) redirect("/console");
   return (
     <PageSimple icone="lock-simple" titre="Aucun espace ouvert">
-      <p>Votre compte n&apos;a plus d&apos;accès. Contactez votre interlocuteur Légalgo.</p>
+      <p>Votre compte n&apos;a plus d&apos;accès. Contactez un responsable de votre cabinet, ou votre interlocuteur Légalgo.</p>
       <form action={signOutAction}>
         <button type="submit" className="btn btn1">
           Se déconnecter

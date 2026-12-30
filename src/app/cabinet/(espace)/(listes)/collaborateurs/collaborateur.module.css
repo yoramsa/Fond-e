@@ -1,0 +1,11 @@
+@media (max-width: 700px) {
+  .ligne {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}

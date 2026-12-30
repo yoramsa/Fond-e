@@ -9,19 +9,21 @@ import { annulerInvitationAction, inviterAction } from "./actions";
 import { LienUnique } from "./lien-unique";
 import carte from "./lien-client.module.css";
 
-export type InvitationEnAttente = { id: string; email: string; cabinet_nom: string | null; expire_le: string };
+export type InvitationEnAttente = { id: string; type: keyof typeof TEXTES; email: string; cabinet_nom: string | null; role: "admin" | "agent" | null; expire_le: string };
 
 const TEXTES = {
   cabinet: { titre: "Inviter un cabinet", email: "E-mail du responsable du cabinet" },
   equipe: { titre: "Inviter un membre de l'équipe", email: "E-mail du membre" },
+  collaborateur: { titre: "Inviter un collaborateur", email: "Son e-mail professionnel" },
 } as const;
 
 /** Crée une invitation et montre son lien une seule fois. Aucun e-mail n'est envoyé. */
-export function Inviter({ type, enAttente }: { type: "cabinet" | "equipe"; enAttente: readonly InvitationEnAttente[] }) {
+export function Inviter({ type, enAttente }: { type: InvitationEnAttente["type"]; enAttente: readonly InvitationEnAttente[] }) {
   const { run, pending, error } = useAction();
   const [jeton, setJeton] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [cabinet, setCabinet] = useState("");
+  const [role, setRole] = useState<"admin" | "agent">("agent");
 
   return (
     <section className={fiche.section}>
@@ -44,7 +46,7 @@ export function Inviter({ type, enAttente }: { type: "cabinet" | "equipe"; enAtt
             onSubmit={(event) => {
               event.preventDefault();
               void run(async () => {
-                const resultat = await inviterAction(type, email, cabinet);
+                const resultat = await inviterAction(type, email, type === "collaborateur" ? role : cabinet);
                 if ("error" in resultat) return { success: false, error: resultat.error };
                 setJeton(resultat.jeton);
                 setEmail("");
@@ -67,6 +69,17 @@ export function Inviter({ type, enAttente }: { type: "cabinet" | "equipe"; enAtt
               </label>
               <input id="email" type="email" className="champ" required maxLength={320} value={email} onChange={(event) => setEmail(event.target.value)} />
             </div>
+            {type === "collaborateur" ? (
+              <div>
+                <label className="etiquette" htmlFor="role">
+                  Son rôle
+                </label>
+                <select id="role" className="champ" value={role} onChange={(event) => setRole(event.target.value === "admin" ? "admin" : "agent")}>
+                  <option value="agent">Collaborateur : suit toutes les formalités du cabinet</option>
+                  <option value="admin">Responsable : gère aussi les accès</option>
+                </select>
+              </div>
+            ) : null}
             <button type="submit" disabled={pending} aria-busy={pending} className="btn btn1">
               Créer l&apos;invitation
             </button>
@@ -84,12 +97,12 @@ export function Inviter({ type, enAttente }: { type: "cabinet" | "equipe"; enAtt
             Invitations en attente<span>{enAttente.length}</span>
           </summary>
           <ul>
-            {enAttente.map(({ id, email: adresse, cabinet_nom, expire_le }) => (
+            {enAttente.map(({ id, email: adresse, cabinet_nom, role: prevu, expire_le }) => (
               <li key={id} className={fiche.ligne}>
                 <div>
                   <b>{cabinet_nom ?? adresse}</b>
                   <small>
-                    {cabinet_nom ? `${adresse}, ` : ""}valable jusqu&apos;au {formatDate(expire_le)}
+                    {cabinet_nom ? `${adresse}, ` : prevu === "admin" ? "Responsable, " : ""}valable jusqu&apos;au {formatDate(expire_le)}
                   </small>
                 </div>
                 <button

@@ -9,7 +9,7 @@
 | 0. Audit | Fait. Voir `etat-des-etapes.md` |
 | 1. Document pour l'associé | Fait |
 | 2. Parcours SASU complet | Fait en local, pas en ligne (migration 0024) |
-| 3. Comptes et sécurité | À faire |
+| 3. Comptes et sécurité | Fait en local, pas en ligne (migration 0025). Double authentification : proposée, attend une réponse |
 | 4. Expérience et finitions | À faire |
 | 5. Cadre légal | À faire |
 | 6. Recette complète | À faire |
@@ -31,10 +31,22 @@
 - Ajouté : lettre de mission, accord du cabinet ou du client sur le texte exact, versions gardées, envoi de tous les actes à la signature,
   comparaison des statuts signés, parution de l'annonce, dépôt INPI et sa preuve, demandes du greffe (48 heures), rejet et nouveau dépôt,
   remise au cabinet, clôture et réouverture. Règles provisoires : `parcours-sasu.md`.
-- Essais de fin de lot  en local : 18 passages, 1 427 contrôles, 0 échec. 179 tests du moteur, aucune vulnérabilité connue, construction conforme.
+- Essais de fin de lot, en local : 18 passages, 1 427 contrôles, 0 échec. 179 tests du moteur, aucune vulnérabilité connue, construction conforme.
 - Tout ce qui se fait hors de Légalgo est noté par l'équipe : rien n'est simulé ni envoyé.
 - Limite : la fin du dossier se voit dans l'espace du cabinet, avec un message à copier. Aucun e-mail automatique ne l'annonce.
 - À la mise en ligne, un dossier déjà ouvert pourra redemander la lettre de mission, et la comparaison de statuts déjà signés.
+
+## Lot 3 : comptes et sécurité
+
+- Ajouté : collaborateurs d'un cabinet (invitation, deux rôles, accès retiré ou rétabli), mot de passe oublié par e-mail, 12 caractères à l'inscription.
+- Corrigé : le menu du compte restait ouvert après un choix, et portait le nom du cabinet au lieu de celui de la personne.
+- Vérifié sur toute la base : tables, vues, fonctions et fichiers cloisonnés. Ces contrôles font partie de la suite `isolement`.
+- À la mise en ligne, publier la fonction `courrier` avec la migration : sans elle, aucun e-mail de mot de passe ne part.
+- Essais de fin de lot, en local : 19 passages, 1 482 contrôles, 0 échec.
+- Limites : en mode essai, le mot de passe oublié n'écrit qu'aux adresses autorisées. Un compte cité dans le journal ne peut pas être effacé,
+  seulement fermé : à traiter avec les durées de conservation (lot 5).
+- Double authentification proposée : application de codes sur téléphone, gratuite, obligatoire pour l'équipe et l'administration,
+  vérifiée aussi par la base ; téléphone perdu, un administrateur débloque.
 
 ## Écart entre les documents
 
@@ -43,4 +55,5 @@ L'offre commerciale promet le dépôt des comptes et « toute autre formalité �
 ## Accords à demander
 
 - Mise en ligne du lot 2 et du champ du code limité à six chiffres : migration 0024, puis un déploiement. Retour : `supabase/retour/avant_0024.sql`.
+- Avec eux, le lot 3 : migration 0025 et fonction `courrier`. Retour : `supabase/retour/avant_0025.sql`.
 - Suppression des trois copies de sauvegarde en ligne.

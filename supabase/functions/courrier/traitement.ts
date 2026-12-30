@@ -1,10 +1,12 @@
-import { composer, composerCode, type Envoi, type EnvoiCode } from "./message.ts";
+import { composer, composerCode, composerMotDePasse, type Envoi, type EnvoiCode, type EnvoiMotDePasse } from "./message.ts";
 import type { Issue, Prestataire } from "./prestataire.ts";
 import { recent, signer, verifier } from "./signature.ts";
 
 export type Reglages = {
   base: string;
   clePublique: string;
+  /** Ouvre toute la base : seule `lienMotDePasse` l'emploie. */
+  cleService: string;
   /** Clé propre à cette fonction : elle n'ouvre ni le portail, ni les lectures, ni les données. */
   secret: string;
   site: string;
@@ -32,6 +34,20 @@ async function appeler<T>(reglages: Reglages, operation: string, contenu: Record
   return (await reponse.json()) as T;
 }
 
+/** Le service d'identité fabrique le lien : une heure, une seule fois, et le précédent ne vaut plus rien. */
+async function lienMotDePasse({ base, cleService, site }: Reglages, email: string): Promise<string | null> {
+  const reponse = await fetch(`${base}/auth/v1/admin/generate_link`, {
+    method: "POST",
+    headers: { apikey: cleService, Authorization: `Bearer ${cleService}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ type: "recovery", email }),
+    signal: AbortSignal.timeout(DELAI_ENVOI_MS),
+  }).catch(() => null);
+  if (!reponse?.ok) return null;
+  const { hashed_token: jeton } = (await reponse.json()) as { hashed_token?: string };
+  // Après le « # », le navigateur ne l'envoie à aucun serveur.
+  return jeton ? `${site}/mot-de-passe#${jeton}` : null;
+}
+
 type Compose = { sujet: string; texte: string; html: string; expediteur: string };
 
 async function remettre({ prestataire, autorisees, adresseExpediteur, repondreA }: Reglages, id: string, adresse: string, { expediteur, ...message }: Compose): Promise<Issue> {
@@ -43,7 +59,7 @@ async function remettre({ prestataire, autorisees, adresseExpediteur, repondreA 
 
 /**
  * Un e-mail à la fois, du choix à la conclusion : une interruption n'en laisse jamais plus d'un en suspens,
- * et la base sait lequel. Un code passe avant le reste : quelqu'un l'attend devant sa page.
+ * et la base sait lequel. Un code et un mot de passe passent avant le reste : quelqu'un les attend.
  */
 export async function envoyerTout(reglages: Reglages): Promise<number> {
   const { prestataire } = reglages;
@@ -53,6 +69,15 @@ export async function envoyerTout(reglages: Reglages): Promise<number> {
     const code = await appeler<EnvoiCode | null>(reglages, "courrier_prendre_code", {});
     if (code) {
       await appeler(reglages, "courrier_conclure_code", { id: code.id, ...(await remettre(reglages, code.id, code.adresse, composerCode(code))) });
+      nombre += 1;
+      continue;
+    }
+    const oubli = await appeler<EnvoiMotDePasse | null>(reglages, "courrier_prendre_mot_de_passe", {});
+    if (oubli) {
+      const lien = await lienMotDePasse(reglages, oubli.adresse);
+      const issue: Issue = lien ? await remettre(reglages, oubli.id, oubli.adresse, composerMotDePasse(oubli, lien)) : { issue: "refusee", motif: "prestataire_indisponible" };
+      if (!lien) console.error("[courrier] lien de mot de passe impossible");
+      await appeler(reglages, "courrier_conclure_mot_de_passe", { id: oubli.id, issue: issue.issue });
       nombre += 1;
       continue;
     }

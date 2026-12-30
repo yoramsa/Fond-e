@@ -14,12 +14,12 @@ export async function accepterInvitationAction(
   const nom = String(formData.get("nom") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   if (!nom) return { error: "Indiquez votre nom." };
-  if (password.length < 8) return { error: "Le mot de passe doit contenir au moins 8 caractères." };
+  if (password.length < 12) return { error: "Le mot de passe doit contenir au moins 12 caractères." };
 
   const supabase = await createClient();
   const { data } = await supabase.rpc("lire_invitation", { p_jeton: invitation });
   const email = data?.[0]?.email;
-  if (!email) return { error: "Cette invitation n'est plus valable. Demandez-en une nouvelle à Légalgo." };
+  if (!email) return { error: "Cette invitation n'est plus valable. Demandez-en une nouvelle à la personne qui vous a invité." };
 
   const compte = { email, password };
   const { data: inscription, error } = await supabase.auth.signUp({

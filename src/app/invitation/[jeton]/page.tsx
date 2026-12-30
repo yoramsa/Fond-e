@@ -23,7 +23,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ jet
   if (!invitation) {
     return (
       <PageSimple icone="link-break" titre="Invitation non valable">
-        <p>Elle a déjà servi, a expiré ou a été annulée. Demandez-en une nouvelle à votre interlocuteur Légalgo.</p>
+        <p>Elle a déjà servi, a expiré ou a été annulée. Demandez-en une nouvelle à la personne qui vous a invité.</p>
       </PageSimple>
     );
   }
@@ -44,7 +44,9 @@ export default async function InvitationPage({ params }: { params: Promise<{ jet
       <p>
         {invitation.type === "cabinet"
           ? "Ouvrez l'espace de votre cabinet. Il ne reste que deux informations."
-          : "Ouvrez votre accès à l'espace opérationnel."}
+          : invitation.type === "collaborateur"
+            ? "Votre cabinet vous ouvre un accès à ses formalités. Il ne reste que deux informations."
+            : "Ouvrez votre accès à l'espace opérationnel."}
       </p>
       <InvitationForm invitation={jeton} email={invitation.email} />
     </PageSimple>

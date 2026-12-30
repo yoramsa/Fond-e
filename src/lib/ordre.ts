@@ -13,6 +13,7 @@ type Operation =
   | "suivi"
   | "garder_version"
   | "cloturer"
+  | "demander_mot_de_passe"
   | "portail_ouvrir"
   | "portail_visite"
   | "portail_repondre"
