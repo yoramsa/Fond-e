@@ -10,6 +10,7 @@
     "visionneuse": "tsx scripts/copier-visionneuse.ts",
     "poids": "tsx scripts/controler-poids.ts",
     "regles": "tsx scripts/versionner-regles.ts",
+    "document-associe": "tsx scripts/document-associe.ts",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "inutilise": "knip",

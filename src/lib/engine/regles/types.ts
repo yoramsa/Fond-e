@@ -45,6 +45,7 @@ export type RegleExtraction = RegleMeta & {
 };
 
 export const SOURCES = {
+  organigramme: { texte: "Organigramme de la création d'une SASU remis par l'expert-comptable" },
   parcours: { texte: "Liste de départ du parcours SASU établie avec l'organigramme, à corriger par l'expert-comptable" },
   modele_statuts: { texte: "Modèle de statuts de SASU fourni par l'équipe, provisoire tant qu'un professionnel ne l'a pas validé" },
   modele_actes: { texte: "Modèles d'actes rédigés par Légalgo, provisoires tant qu'un professionnel ne les a pas validés" },
