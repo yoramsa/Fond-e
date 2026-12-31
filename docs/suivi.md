@@ -26,6 +26,16 @@
 - Reste à faire par une personne : installer le téléphone des deux comptes internes (administration et équipe), puis ouvrir le vrai dossier,
   un document et le lien client. Aucune connexion n'a été essayée en ligne avec un vrai compte.
 
+## Retours du responsable après la mise en ligne
+
+- Les deux comptes internes ont leur téléphone (dit par le responsable). Connexions équipe et cabinet constatées par ses captures.
+- Lenteur, cause démontrée : depuis 0027, trois règles revérifiaient les droits à chaque ligne lue. Le journal d'audit prenait près d'une seconde en ligne.
+  Correctif : migration 0028 (retour `avant_0028.sql`). En local, sur 17 915 lignes : 1,7 seconde avant, 2 millisecondes après. **Pas en ligne, accord à demander.**
+- Seuls le journal, dans la Supervision, et les relevés d'envoi sont concernés. Côté cabinet et équipe, la base répond en 0,02 à 0,2 seconde :
+  le premier affichage après une pause est plus lent (réveil du serveur, environ une seconde de plus mesurée sur `/api/sante`).
+- Vrai dossier, Kbis présent mais étape 1 affichée : la lettre de mission (règle provisoire) bloque l'étape 1, et le dossier date d'avant
+  le suivi du dépôt INPI et du greffe. Le panneau dit « La société est créée » et le parcours dit « Étape 1 » : contradictoire pour le cabinet, à décider.
+
 ## Constats du lot 0 (30 décembre 2026)
 
 - Essais de départ, sur `d504cea` : 17 passages réussis, 1 291 contrôles, 0 échec. 172 tests du moteur réussis.
