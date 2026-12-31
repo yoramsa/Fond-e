@@ -41,6 +41,7 @@
 - Le filtre par étape de la liste du cabinet range toujours ces dossiers sous leur étape exacte.
 - Essais : deux connexions du même compte à la même seconde peuvent se bloquer dans l'authentification locale. L'écran dit « Réessayez » ;
   l'essai recommence désormais, sans jamais ignorer un code refusé.
+- Recette complète avec 0028 et ce nouvel affichage, en local : 23 passages, 1 832 contrôles, 0 échec. 180 tests du moteur.
 
 ## Constats du lot 0 (30 décembre 2026)
 
