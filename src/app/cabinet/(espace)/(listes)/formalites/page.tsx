@@ -9,7 +9,7 @@ import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
 import { Vide } from "@/components/ui/vide";
 import { FORMALITES } from "@/lib/engine/formalites";
-import { cabinetAJour, compterFormalites, lireFile, PAR_PAGE, type CompteCabinet, type Filtres as FiltresFile, type Tri } from "@/lib/suivi";
+import { cabinetAJour, compterFormalites, lireFormalites, PAR_PAGE, type CompteCabinet, type Filtres as FiltresFile, type Tri } from "@/lib/suivi";
 
 export const metadata: Metadata = { title: "Formalités" };
 
@@ -44,7 +44,7 @@ export default async function FormalitesPage({ searchParams }: { searchParams: P
   const page = lirePage(parametres.page);
   const gardes = { q, etat, etape, tri };
   const [{ lignes, total }, compte] = await Promise.all([
-    lireFile(personne, { cabinet: personne.cabinetId, recherche: q, etape, page, ...(etat ? ETATS[etat]!.filtre : {}) }, tri ?? "cabinet"),
+    lireFormalites(personne, { recherche: q, etape, page, ...(etat ? ETATS[etat]!.filtre : {}) }, tri ?? "cabinet"),
     compterFormalites(personne, { recherche: q, etape }),
   ]);
   const filtree = Boolean(q || etape);

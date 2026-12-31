@@ -5,10 +5,10 @@ import { enumerer } from "@/components/demande/titres";
 import { LecturesOubliees } from "@/components/dossier/lectures-oubliees";
 import { SuiviLecture } from "@/components/dossier/suivi-lecture";
 import { Avatar } from "@/components/ui/avatar";
-import { ENSUITE, rangEtape } from "@/components/ui/etapes";
+import { ENSUITE, ETAPES, rangEtape } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
-import { Route } from "@/components/ui/route";
+import { Creee, Route } from "@/components/ui/route";
 import { Panneau } from "@/components/ui/signature";
 import { nomDossier } from "@/lib/adresses";
 import { dossierCabinet } from "@/lib/dossiers";
@@ -39,11 +39,14 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
 
   const { ton, label, titre, motif } = situation(suivi);
   // Dès que le Kbis est là, le cabinet peut le prendre : il n'attend pas la remise complète.
-  const remis = ton === "vous" || ton === "client" ? null : livraison(evaluation);
+  const livrable = livraison(evaluation);
+  const remis = ton === "vous" || ton === "client" ? null : livrable;
   const fini = ton === "termine";
+  const creee = livrable !== null && !fini;
   const signature = suivi.libelle === SIGNATURE_ATTENDUE;
   const lecture = evaluation.state.code === "lecture_en_cours";
-  const rang = rangEtape(dossier.formality_type, etapeActuelle(dossier, evaluation).label);
+  // Société créée : ce qui vient est toujours la fin du dossier, même s'il manque une pièce d'une étape précédente.
+  const rang = creee ? ETAPES.length : rangEtape(dossier.formality_type, etapeActuelle(dossier, evaluation).label);
   const attendus = suivreElements(dossier, evaluation).filter(({ etat }) => etat === "attendu");
   const aVous = attendus.filter(({ destinataire }) => destinataire === "cabinet");
   const chezClient = attendus.filter(({ destinataire }) => destinataire === "client");
@@ -143,7 +146,7 @@ export default async function SuiviPage({ params }: { params: Promise<{ id: stri
       </Panneau>
 
       <section className={styles.parcours} aria-label="Avancement">
-        <Route rang={rang} />
+        {creee ? <Creee /> : <Route rang={rang} />}
       </section>
 
       <dl className={styles.reperes}>

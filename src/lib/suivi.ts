@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { evaluer, EVALUATION_SELECT, type LigneDossier } from "@/lib/dossiers";
 import { suivreElements } from "@/lib/engine/demandes";
-import { classerDocuments, identiteSociete } from "@/lib/engine/classement";
+import { classerDocuments, identiteSociete, SOURCE_KBIS } from "@/lib/engine/classement";
 import { aRevoirLe } from "@/lib/engine/revision";
 import { EMPREINTE_REGLES } from "@/lib/engine/regles";
 import { signerOrdre } from "@/lib/ordre";
@@ -172,6 +172,26 @@ export async function lireFile(
   // Une page au-delà de la dernière n'est pas une erreur : elle est vide.
   if (error && error.code !== "PGRST103") throw new Error(`Lecture de la file impossible : ${error.message}`);
   return { lignes: data ?? [], total: count ?? 0 };
+}
+
+/** Les formalités en cours dont le Kbis est accepté : la société existe, même si le dossier reste à compléter. */
+const lireCreees = cache(async ({ supabase, cabinetId }: CabinetContext): Promise<ReadonlySet<string>> => {
+  const { data, error } = await supabase
+    .from("suivi_dossiers")
+    .select("dossier_id")
+    .eq("cabinet_id", cabinetId)
+    .neq("attendu", "personne")
+    .eq("identite->siren->>source", SOURCE_KBIS);
+  if (error) throw new Error(`Lecture des sociétés créées impossible : ${error.message}`);
+  return new Set(data.map(({ dossier_id }) => dossier_id as string));
+});
+
+export type LigneCabinet = LigneFile & { /** La société existe ; Légalgo termine le dossier. */ creee: boolean };
+
+/** Une page des formalités d'un cabinet, telles qu'il les voit. */
+export async function lireFormalites(personne: CabinetContext, filtres: Omit<Filtres, "cabinet">, tri: Tri): Promise<{ lignes: LigneCabinet[]; total: number }> {
+  const [{ lignes, total }, creees] = await Promise.all([lireFile(personne, { ...filtres, cabinet: personne.cabinetId }, tri), lireCreees(personne)]);
+  return { lignes: lignes.map((ligne) => ({ ...ligne, creee: creees.has(ligne.id) })), total };
 }
 
 export type Compte = { attendu: Attendu; action: Action; nombre: number };

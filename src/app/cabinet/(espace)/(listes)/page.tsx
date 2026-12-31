@@ -2,7 +2,7 @@ import type { Route } from "next";
 import { ApercuFormalites, type FormaliteEnCours } from "@/components/cabinet/apercu";
 import { enumerer } from "@/components/demande/titres";
 import { adresse } from "@/components/espace/pagination";
-import { ETAPES, rangEtape } from "@/components/ui/etapes";
+import { rangEtape } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
 import { Panneau } from "@/components/ui/signature";
@@ -12,7 +12,7 @@ import { chargerDossier } from "@/lib/dossiers";
 import { suivreElements } from "@/lib/engine/demandes";
 import { formaliteLabel } from "@/lib/engine/formalites";
 import { depuis, formatHeure, insecable, jourRelatif, pluriel } from "@/lib/format";
-import { cabinetAJour, compterFormalites, lireFile, type LigneFile } from "@/lib/suivi";
+import { cabinetAJour, compterFormalites, lireFormalites, type LigneCabinet } from "@/lib/suivi";
 import { situation } from "../../situation";
 import styles from "./page.module.css";
 
@@ -24,7 +24,7 @@ const MONTREES = 3;
 const JOURS_ANNONCE = 30;
 const recent = (iso: string) => Date.now() - Date.parse(iso) < JOURS_ANNONCE * 86_400_000;
 
-function enCours(ligne: LigneFile): FormaliteEnCours {
+function enCours(ligne: LigneCabinet): FormaliteEnCours {
   const { ton, label, motif, detail } = situation(ligne);
   return {
     id: ligne.id,
@@ -33,6 +33,7 @@ function enCours(ligne: LigneFile): FormaliteEnCours {
     ref: ligne.ref,
     type: formaliteLabel(ligne.formality_type),
     rang: rangEtape(ligne.formality_type, ligne.etape),
+    creee: ligne.creee,
     ton: ton === "client" ? "client" : "legalgo",
     label,
     phrase: motif ?? detail,
@@ -53,8 +54,8 @@ async function lireAttendus(personne: CabinetContext, id: string): Promise<strin
 
 export default async function CabinetPage() {
   const personne = await cabinetAJour();
-  const lire = (filtres: Partial<Parameters<typeof lireFile>[1]>) =>
-    lireFile(personne, { cabinet: personne.cabinetId, page: 1, taille: LUES, compter: false, ...filtres }, "cabinet");
+  const lire = (filtres: Partial<Parameters<typeof lireFormalites>[1]>) =>
+    lireFormalites(personne, { page: 1, taille: LUES, compter: false, ...filtres }, "cabinet");
   const [vous, legalgo, client, termine, compte] = await Promise.all([
     lire({ aVous: true }),
     lire({ aVous: false, attendu: ["equipe", "legalgo", "organisme", "cabinet"] }),
@@ -62,8 +63,8 @@ export default async function CabinetPage() {
     lire({ aVous: false, attendu: "personne" }),
     compterFormalites(personne),
   ]);
-  // La société existe dès son Kbis, à la dernière étape : le cabinet n'attend pas la remise du dossier.
-  const creees = [...termine.lignes, ...legalgo.lignes.filter((ligne) => rangEtape(ligne.formality_type, ligne.etape) === ETAPES.length)]
+  // La société existe dès son Kbis : le cabinet n'attend pas la remise du dossier.
+  const creees = [...termine.lignes, ...legalgo.lignes.filter(({ creee }) => creee)]
     .filter((ligne) => recent(ligne.depuis))
     .slice(0, MONTREES);
   const seul = compte.vous === 1 ? vous.lignes[0] : undefined;

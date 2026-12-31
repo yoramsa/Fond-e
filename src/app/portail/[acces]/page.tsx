@@ -3,7 +3,7 @@ import type { Metadata, Route } from "next";
 import { redirect } from "next/navigation";
 import { SuiviPortail } from "@/components/dossier/suivi-lecture";
 import { PageSimple } from "@/components/ui/page-simple";
-import { rangEtape } from "@/components/ui/etapes";
+import { livraison } from "@/lib/livraison";
 import { evaluer } from "@/lib/dossiers";
 import { afficherElements, suivreElements } from "@/lib/engine/demandes";
 import { ouvrirPortail, type Portail } from "@/lib/portail";
@@ -86,7 +86,7 @@ export default async function PortailPage({ params }: { params: Promise<{ acces:
         message={message}
         suite={{
           etape: etape.label,
-          rang: rangEtape(dossier.formality_type, etape.label),
+          creee: livraison(evaluation) !== null,
           terminee: etape.terminee,
           lecture,
           pour: "client",

@@ -25,7 +25,8 @@ export function situation({
   libelle,
   nombre = 0,
   depuis,
-}: Pick<Suivi, "attendu" | "demandes_cabinet"> & Partial<Pick<Suivi, "action" | "libelle" | "nombre">> & { depuis?: string }): {
+  creee = false,
+}: Pick<Suivi, "attendu" | "demandes_cabinet"> & Partial<Pick<Suivi, "action" | "libelle" | "nombre">> & { depuis?: string; /** Le Kbis est accepté, le dossier pas encore clos. */ creee?: boolean }): {
   ton: "vous" | "legalgo" | "client" | "termine";
   icone: NomIcone;
   label: string;
@@ -71,6 +72,6 @@ export function situation({
     label: "Légalgo s'en occupe",
     titre: "Tout avance. Vous n'avez rien à faire.",
     detail: "Légalgo s'en occupe. Si nous avons besoin de vous, ce sera affiché ici.",
-    motif: action ? EN_COURS[action] ?? libelle ?? null : null,
+    motif: creee ? "Société créée, dernières vérifications" : action ? EN_COURS[action] ?? libelle ?? null : null,
   };
 }

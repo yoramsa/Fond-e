@@ -28,6 +28,8 @@ async function donnerCode(client, motDePasse) {
     if (!error && !data.totp[0]) return;
     const refus = error ?? (await client.auth.mfa.challengeAndVerify({ factorId: data.totp[0].id, code: codeDe(cleDe(motDePasse)) })).error;
     if (!refus) return;
+    // Deux connexions du même compte à la même seconde peuvent se bloquer l'une l'autre : ce n'est pas un refus du code.
+    if (refus.status >= 500 && essai < ESSAIS) continue;
     const coupee = !(await client.auth.getUser()).data.user;
     if (!coupee || essai === ESSAIS) throw refus;
     const reprise = await client.auth.signInWithPassword({ email, password: motDePasse });
@@ -44,7 +46,13 @@ async function passerCode(page, motDePasse, email) {
     if (partie) {
       await page.getByLabel("Code à 6 chiffres").fill(codeDe(cleDe(motDePasse)));
       await page.getByRole("button", { name: "Continuer" }).click();
-      await page.waitForURL(({ pathname }) => pathname !== "/verification");
+      const blocage = page.getByText("Vérification impossible. Réessayez.");
+      await Promise.race([page.waitForURL(({ pathname }) => pathname !== "/verification"), blocage.waitFor()]);
+      if (chemin() === "/verification") {
+        if (essai === ESSAIS) throw new Error(`Code de ${email} bloqué ${ESSAIS} fois.`);
+        await page.goto(page.url());
+        continue;
+      }
       if (chemin() !== "/connexion") return;
     }
     if (essai === ESSAIS) throw new Error(`Connexion de ${email} coupée ${ESSAIS} fois.`);

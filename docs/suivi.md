@@ -34,7 +34,13 @@
 - Seuls le journal, dans la Supervision, et les relevés d'envoi sont concernés. Côté cabinet et équipe, la base répond en 0,02 à 0,2 seconde :
   le premier affichage après une pause est plus lent (réveil du serveur, environ une seconde de plus mesurée sur `/api/sante`).
 - Vrai dossier, Kbis présent mais étape 1 affichée : la lettre de mission (règle provisoire) bloque l'étape 1, et le dossier date d'avant
-  le suivi du dépôt INPI et du greffe. Le panneau dit « La société est créée » et le parcours dit « Étape 1 » : contradictoire pour le cabinet, à décider.
+  le suivi du dépôt INPI et du greffe. Le panneau dit « La société est créée » et le parcours dit « Étape 1 » : contradictoire pour le cabinet.
+- Corrigé en local, à la demande du responsable : dès que le Kbis est accepté et tant que le dossier n'est pas clos, le cabinet lit
+  « Société créée, dernières vérifications par Légalgo » sur la fiche, à l'accueil et dans la liste, à la place de l'étape. L'équipe et
+  la Supervision gardent l'étape exacte ; aucune étape n'est marquée faite. Sans migration. **Pas en ligne, accord à demander.**
+- Le filtre par étape de la liste du cabinet range toujours ces dossiers sous leur étape exacte.
+- Essais : deux connexions du même compte à la même seconde peuvent se bloquer dans l'authentification locale. L'écran dit « Réessayez » ;
+  l'essai recommence désormais, sans jamais ignorer un code refusé.
 
 ## Constats du lot 0 (30 décembre 2026)
 

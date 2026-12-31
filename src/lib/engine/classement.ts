@@ -68,9 +68,12 @@ export function classerDocuments(formalityType: string, evaluation: EvaluationDo
 export type Trait = { valeur: string; source: string };
 export type Identite = Partial<Record<"denomination" | "forme" | "siren" | "siege" | "capital" | "president" | "cloture", Trait>>;
 
+/** Origine d'une information lue sur le Kbis accepté, qui prouve que la société existe. */
+export const SOURCE_KBIS = "Kbis";
+
 /** Pièces qui parlent de la société créée, de la plus sûre à la moins sûre. Retenues seulement sans doute ouvert. */
 const PREUVES = [
-  { attente: "kbis", piece: "extrait_kbis", source: "Kbis" },
+  { attente: "kbis", piece: "extrait_kbis", source: SOURCE_KBIS },
   { attente: "statuts_signes", piece: "statuts", source: "Statuts signés" },
   { attente: "projet_statuts", piece: "statuts", source: "Projet de statuts" },
 ] as const;

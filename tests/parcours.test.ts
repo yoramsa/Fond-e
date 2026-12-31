@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { situation } from "../src/app/cabinet/situation";
+import { identiteSociete, SOURCE_KBIS } from "../src/lib/engine/classement";
 import { depotActif, type Cloture, type Depot } from "../src/lib/engine/depot";
 import { codeEnvoi } from "../src/lib/engine/formalites";
 import { etapeActuelle, suivre } from "../src/lib/engine/parcours";
@@ -110,6 +112,8 @@ test("livraison : le Kbis est montré au cabinet, la remise attend tout le reste
   assert.equal(kbis.suivi.etape, "Livraison");
   assert.notEqual(kbis.suivi.action, "cloturer");
   assert.deepEqual(livraison(kbis.evaluation)?.fichiers.map(({ id }) => id), ["kbis", "signes"]);
+  // La liste du cabinet reconnaît la société créée au SIREN lu sur ce Kbis : elle doit dire la même chose que la fiche.
+  assert.equal(identiteSociete(kbis.dossier, kbis.evaluation).siren?.source, SOURCE_KBIS);
   const complet = { ...pieces, kbis: KBIS_CREE, enregistres: signe("Copie des statuts, greffe de Lyon") };
   const pret = etat(CONFORME, complet, accepte);
   assert.deepEqual(pret.resume, ["Livraison", "equipe", "cloturer"]);
@@ -121,4 +125,16 @@ test("livraison : le Kbis est montré au cabinet, la remise attend tout le reste
   assert.equal(suivre(clos.dossier, clos.evaluation, MAINTENANT).demande_le, null);
   // Rouvert, il se remet au travail.
   assert.equal(etat(CONFORME, complet, { ...accepte, clotures: [cloture({ rouverte_le: "2027-02-21T10:00:00Z", motif: "Erreur de fichier" })] }).suivi.action, "cloturer");
+});
+
+test("Kbis reçu alors qu'une pièce du début manque : la société est créée, l'étape de l'équipe ne ment pas", () => {
+  const sansLettre = etat(VALIDE, { lettre: enTexte("LETTRE DE MISSION\nNon signée"), kbis: KBIS_CREE });
+  assert.equal(sansLettre.suivi.etape, "Ouverture et collecte");
+  assert.notEqual(livraison(sansLettre.evaluation), null);
+  assert.equal(identiteSociete(sansLettre.dossier, sansLettre.evaluation).siren?.source, SOURCE_KBIS);
+  assert.equal(situation({ ...sansLettre.suivi, attendu: "equipe", demandes_cabinet: 0, creee: true }).motif, "Société créée, dernières vérifications");
+  // Sans Kbis accepté, rien ne l'annonce.
+  const avant = etat(VALIDE, { lettre: enTexte("LETTRE DE MISSION\nNon signée") });
+  assert.equal(livraison(avant.evaluation), null);
+  assert.notEqual(identiteSociete(avant.dossier, avant.evaluation).siren?.source, SOURCE_KBIS);
 });

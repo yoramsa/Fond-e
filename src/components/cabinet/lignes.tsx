@@ -3,18 +3,18 @@ import { situation } from "@/app/cabinet/situation";
 import { ETAPES, rangEtape } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
-import { MiniRoute } from "@/components/ui/route";
+import { MiniCreee, MiniRoute } from "@/components/ui/route";
 import { Badge } from "@/components/ui/signature";
 import { nomDossier } from "@/lib/adresses";
 import { formaliteLabel } from "@/lib/engine/formalites";
 import { anciennete, formatDate } from "@/lib/format";
-import type { LigneFile } from "@/lib/suivi";
+import type { LigneCabinet } from "@/lib/suivi";
 import { Courte } from "./courte";
 import styles from "./repertoire.module.css";
 import liste from "@/components/espace/liste.module.css";
 
 /** Des formalités, chacune avec ce qu'elle attend. */
-export function LignesFormalites({ lignes }: { lignes: readonly LigneFile[] }) {
+export function LignesFormalites({ lignes }: { lignes: readonly LigneCabinet[] }) {
   return (
     <>
       <div className={`${styles.colonnes} ${styles.formalites}`} aria-hidden="true">
@@ -42,8 +42,14 @@ export function LignesFormalites({ lignes }: { lignes: readonly LigneFile[] }) {
                   {motif ? <small>{motif}</small> : null}
                 </span>
                 <span className={styles.etape}>
-                  <MiniRoute rang={rang} />
-                  <small>Étape {rang} sur {ETAPES.length}</small>
+                  {ligne.creee ? (
+                    <MiniCreee />
+                  ) : (
+                    <>
+                      <MiniRoute rang={rang} />
+                      <small>Étape {rang} sur {ETAPES.length}</small>
+                    </>
+                  )}
                 </span>
                 <span className={styles.date}>
                   <span className="masque">Dernière activité : </span>
@@ -60,7 +66,7 @@ export function LignesFormalites({ lignes }: { lignes: readonly LigneFile[] }) {
 }
 
 /** Les formalités d'une fiche : laquelle, et où elle en est. Le reste est dans la formalité. */
-export function FormalitesFiche({ lignes, total, nommer, recherche }: { lignes: readonly LigneFile[]; total: number; /** Plusieurs sociétés se mêlent. */ nommer?: boolean; recherche: string }) {
+export function FormalitesFiche({ lignes, total, nommer, recherche }: { lignes: readonly LigneCabinet[]; total: number; /** Plusieurs sociétés se mêlent. */ nommer?: boolean; recherche: string }) {
   if (total === 0) return <p className="doux">Aucune formalité pour l&apos;instant.</p>;
   return (
     <>

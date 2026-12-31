@@ -15,7 +15,7 @@ import Link from "@/components/ui/lien";
 import { isUuid } from "@/lib/engine/documents";
 import { formatSiren } from "@/lib/format";
 import { doublonsClient, lireClient, lireNotes, societesDuClient } from "@/lib/repertoire";
-import { cabinetAJour, lireFile } from "@/lib/suivi";
+import { cabinetAJour, lireFormalites } from "@/lib/suivi";
 
 export const metadata: Metadata = { title: "Client" };
 const FORMALITES = 20;
@@ -29,7 +29,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const [fiche, societes, formalites, notes, doublons] = await Promise.all([
     lireClient(personne, id),
     societesDuClient(personne, id),
-    lireFile(personne, { cabinet: personne.cabinetId, client: id, page: 1, taille: FORMALITES }, "cabinet"),
+    lireFormalites(personne, { client: id, page: 1, taille: FORMALITES }, "cabinet"),
     lireNotes(personne.supabase, cible),
     doublonsClient(personne, id),
   ]);

@@ -4,6 +4,32 @@ import styles from "./ui.module.css";
 
 const resume = (rang: number) => (rang > ETAPES.length ? "Formalité terminée" : `Étape ${rang} sur ${ETAPES.length} : ${ETAPES[rang - 1]}`);
 
+/**
+ * Ce que le cabinet voit à la place du parcours dès que le Kbis est accepté : la société existe, même s'il manque encore
+ * une pièce d'une étape précédente. L'équipe, elle, garde l'étape exacte.
+ */
+export function Creee() {
+  return (
+    <p className={styles.creee}>
+      <Icone nom="seal-check" />
+      <span>
+        <b>Société créée</b>
+        Dernières vérifications par Légalgo
+      </span>
+    </p>
+  );
+}
+
+/** La même chose, pour une ligne de liste. */
+export function MiniCreee() {
+  return (
+    <span className={styles.miniCreee}>
+      <Icone nom="seal-check" />
+      Kbis reçu
+    </span>
+  );
+}
+
 /** Avancement en sept petits segments, pour une ligne de liste. */
 export function MiniRoute({ rang }: { rang: number }) {
   return (

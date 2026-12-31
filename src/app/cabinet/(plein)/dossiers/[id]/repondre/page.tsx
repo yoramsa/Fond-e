@@ -2,7 +2,7 @@ import { etapeActuelle } from "@/lib/engine/parcours";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { SuiviLecture } from "@/components/dossier/suivi-lecture";
-import { rangEtape } from "@/components/ui/etapes";
+import { livraison } from "@/lib/livraison";
 import { nomDossier } from "@/lib/adresses";
 import { dossierCabinet } from "@/lib/dossiers";
 import { afficherElements, suivreElements } from "@/lib/engine/demandes";
@@ -38,7 +38,7 @@ export default async function RepondrePage({ params }: { params: Promise<{ id: s
         reference={dossier.ref}
         elements={afficherElements(dossier.formality_type, demandes)}
         message={message}
-        suite={{ etape: etape.label, rang: rangEtape(dossier.formality_type, etape.label), terminee: etape.terminee, lecture, pour: "cabinet" }}
+        suite={{ etape: etape.label, creee: livraison(evaluation) !== null, terminee: etape.terminee, lecture, pour: "cabinet" }}
       />
     </>
   );

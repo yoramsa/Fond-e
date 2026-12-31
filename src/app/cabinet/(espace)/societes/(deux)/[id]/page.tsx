@@ -15,7 +15,7 @@ import type { Trait as TraitEtabli } from "@/lib/engine/classement";
 import { isUuid } from "@/lib/engine/documents";
 import { formatSiren } from "@/lib/format";
 import { clientsDeSociete, doublonsSociete, identiteEtablie, lireEcheances, lireNotes, lireSociete } from "@/lib/repertoire";
-import { cabinetAJour, lireFile } from "@/lib/suivi";
+import { cabinetAJour, lireFormalites } from "@/lib/suivi";
 
 export const metadata: Metadata = { title: "Société" };
 const FORMALITES = 20;
@@ -31,7 +31,7 @@ export default async function SocietePage({ params }: { params: Promise<{ id: st
     lireSociete(personne, id),
     identiteEtablie(personne, id),
     clientsDeSociete(personne, id),
-    lireFile(personne, { cabinet: personne.cabinetId, societe: id, page: 1, taille: FORMALITES }, "cabinet"),
+    lireFormalites(personne, { societe: id, page: 1, taille: FORMALITES }, "cabinet"),
     lireNotes(personne.supabase, cible),
     lireEcheances(personne, id),
     doublonsSociete(personne, id),

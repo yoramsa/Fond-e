@@ -6,7 +6,7 @@ import liste from "@/components/espace/liste.module.css";
 import { ETAPES } from "@/components/ui/etapes";
 import { Icone } from "@/components/ui/icone";
 import Link from "@/components/ui/lien";
-import { MiniRoute, Route } from "@/components/ui/route";
+import { Creee, MiniCreee, MiniRoute, Route } from "@/components/ui/route";
 import { Badge, Etiquette } from "@/components/ui/signature";
 import styles from "./apercu.module.css";
 
@@ -19,6 +19,7 @@ export type FormaliteEnCours = {
   ref: string;
   type: string;
   rang: number;
+  creee: boolean;
   ton: Chez;
   label: string;
   /** Où en est le dossier, en une phrase. */
@@ -57,7 +58,7 @@ export function ApercuFormalites({ titre, lignes, totaux }: { titre: string; lig
       <div className={styles.zones}>
         <div>
           <ul className={`${liste.lignes} ${styles.lignes}`}>
-            {visibles.map(({ id, nom, client, ref, ton, label, motif, rang }) => (
+            {visibles.map(({ id, nom, client, ref, ton, label, motif, rang, creee }) => (
               <li key={id}>
                 <Link
                   href={`/cabinet/dossiers/${id}`}
@@ -81,7 +82,7 @@ export function ApercuFormalites({ titre, lignes, totaux }: { titre: string; lig
                     <small>{motif}</small>
                   </span>
                   <span className={styles.mini}>
-                    <MiniRoute rang={rang} />
+                    {creee ? <MiniCreee /> : <MiniRoute rang={rang} />}
                   </span>
                   <Icone nom="arrow-right" />
                 </Link>
@@ -101,7 +102,7 @@ export function ApercuFormalites({ titre, lignes, totaux }: { titre: string; lig
             <p>
               {ouverte.type}, <span className="uni">{ouverte.ref}</span>
             </p>
-            <Route rang={ouverte.rang} sansNoms />
+            {ouverte.creee ? <Creee /> : <Route rang={ouverte.rang} sansNoms />}
             <dl>
               <div>
                 <dt>En ce moment</dt>
@@ -109,7 +110,7 @@ export function ApercuFormalites({ titre, lignes, totaux }: { titre: string; lig
               </div>
               <div>
                 <dt>Ensuite</dt>
-                <dd>{ouverte.rang < ETAPES.length ? ETAPES[ouverte.rang] : "Fin de la formalité"}</dd>
+                <dd>{!ouverte.creee && ouverte.rang < ETAPES.length ? ETAPES[ouverte.rang] : "Fin de la formalité"}</dd>
               </div>
               <div>
                 <dt>Chez Légalgo</dt>

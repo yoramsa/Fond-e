@@ -8,7 +8,8 @@ import styles from "./fin.module.css";
 export type Suite = {
   /** Où en est la formalité elle-même, d'après le moteur. */
   etape: string;
-  rang: number;
+  /** La société existe : son Kbis est accepté. */
+  creee: boolean;
   terminee: boolean;
   lecture: boolean;
   pour: "client" | "cabinet";
@@ -100,14 +101,16 @@ export function Fin({
                     ? "Lecture de votre document en cours"
                     : aVerifier
                       ? "Vérification de vos réponses et de votre document"
-                      : `Étape en cours : ${suite.etape.toLowerCase()}`}
+                      : suite.creee
+                        ? "Dernières vérifications"
+                        : `Étape en cours : ${suite.etape.toLowerCase()}`}
                 </span>
               </li>
               <li>
                 <Icone nom="seal-check" />
                 <span>
-                  <b>{suite.rang >= 7 ? "La société est créée" : "La société sera créée"}</b>
-                  {suite.rang >= 7 ? "Légalgo réunit les derniers documents" : "Quand le greffe aura accepté le dossier"}
+                  <b>{suite.creee ? "La société est créée" : "La société sera créée"}</b>
+                  {suite.creee ? "Légalgo réunit les derniers documents" : "Quand le greffe aura accepté le dossier"}
                 </span>
               </li>
             </ol>

@@ -95,6 +95,39 @@
   box-shadow: inset 0 0 0 1.5px var(--foret);
 }
 
+.miniCreee {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--foret);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.miniCreee svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* À la place du parcours, une fois la société créée. */
+.creee {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--doux);
+}
+.creee svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  color: var(--foret);
+}
+.creee b {
+  display: block;
+  color: var(--texte);
+  font-size: 18px;
+}
+
 /* Le parcours : sept pastilles reliées. */
 .route {
   --cote: 38px;
