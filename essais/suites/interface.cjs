@@ -1,4 +1,5 @@
 const { chromium, devices } = require("playwright");
+const { passerCode } = require("../second-code.cjs");
 const fs = require("fs");
 const { BASE, pw, DIR, piece, mode: MODE, navigateur, dossierAlpha, preparer, sortir } = require("../outils.cjs");
 const F = piece,
@@ -44,6 +45,7 @@ const rows = (p) => p.locator('li:has(> button[aria-label^="Détails de"])');
     await p.fill("#email", `test.cabinet.${user}@legalgo-test.local`);
     await p.fill("#password", pw);
     await p.click("button[type=submit]");
+    await passerCode(p, pw, `test.cabinet.${user}@legalgo-test.local`);
     await p.waitForURL("**/cabinet");
     await p.locator("main h1:visible").first().waitFor();
     ok("connexion -> tableau de bord", true);
@@ -179,6 +181,7 @@ const rows = (p) => p.locator('li:has(> button[aria-label^="Détails de"])');
     await p.fill("#email", "test.cabinet.alpha@legalgo-test.local");
     await p.fill("#password", pw);
     await p.click("button[type=submit]");
+    await passerCode(p, pw, "test.cabinet.alpha@legalgo-test.local");
     await p.waitForURL("**/cabinet");
     await p.locator('summary[aria-label^="Compte de"]:visible').first().click();
     await p.getByRole("link", { name: "Supervision" }).click();

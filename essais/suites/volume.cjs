@@ -1,5 +1,6 @@
 // Beaucoup de dossiers : les listes se calculent, restent rapides et ne perdent rien. Les temps sont ceux de cette machine.
 const { chromium } = require("playwright");
+const { passerCode } = require("../second-code.cjs");
 const { BASE, url, key, pw, navigateur } = require("../outils.cjs");
 const NOMBRE = 400;
 const LIMITE_MS = 2500;
@@ -29,6 +30,7 @@ const ok = (nom, vrai, detail = "") => {
       await p.fill("#email", `${email}@legalgo-test.local`);
       await p.fill("#password", pw);
       await p.getByRole("button", { name: "Se connecter" }).click();
+      await passerCode(p, pw, `${email}@legalgo-test.local`);
       await p.waitForURL(fin);
       return p;
     };

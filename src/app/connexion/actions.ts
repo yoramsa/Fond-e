@@ -27,5 +27,9 @@ export async function signInAction(
     return { error: "E-mail ou mot de passe incorrect." };
   }
 
-  redirect(pageDeRetour(formData.get("next")) as Route);
+  const suite = pageDeRetour(formData.get("next"));
+  // Un second code à donner : la page demandée attend. Si cette lecture échoue, chaque page le vérifie de toute façon.
+  const { data: requis } = await supabase.rpc("second_facteur_requis");
+  const verifier = requis === "installer" || requis === "saisir";
+  redirect((verifier ? `/verification?next=${encodeURIComponent(suite)}` : suite) as Route);
 }

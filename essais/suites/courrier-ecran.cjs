@@ -1,5 +1,6 @@
 // Les e-mails dans les écrans : l'équipe, le cabinet, le client et la supervision, sur ordinateur et téléphone.
 const { chromium, devices } = require("playwright");
+const { passerCode } = require("../second-code.cjs");
 const { randomUUID } = require("node:crypto");
 const { BASE, url, key, pw, DIR, navigateur } = require("../outils.cjs");
 
@@ -34,6 +35,7 @@ const ok = (nom, vrai, detail = "") => {
       await p.fill("#email", `${u}@legalgo-test.local`);
       await p.fill("#password", pw);
       await p.click("button[type=submit]");
+      await passerCode(p, pw, `${u}@legalgo-test.local`);
       await p.waitForURL("**" + vers);
     };
     const T = async (p) => {

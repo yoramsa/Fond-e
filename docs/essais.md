@@ -22,7 +22,7 @@ Les captures et les journaux d'exécution sont dans `test-results/`, hors du dé
 - Le lanceur et chaque suite refusent toute adresse autre que cette machine.
 - L'application d'essai n'est utilisée que si elle a bien été construite pour la base locale.
 - Le navigateur des essais ne peut pas sortir de la machine.
-- Clé et comptes locaux ; le mot de passe change à chaque passage et n'est jamais écrit.
+- Clé, comptes et téléphone des comptes internes locaux ; le mot de passe change à chaque passage et n'est jamais écrit.
 
 Les e-mails d'essai vont à un faux prestataire sur cette machine (`essais/courrier.mjs`) : aucun ne peut partir.
 
@@ -50,6 +50,7 @@ début du passage suivant, au cas où la machine se serait arrêtée brutalement
 | `courrier-ecran` | Les e-mails dans les écrans, le lien confidentiel, l'interrupteur général |
 | `code-client` | Le code reçu par e-mail : expiration, renvoi, essais limités, lien transféré, arrêt des envois, écrans |
 | `comptes` | Collaborateurs d'un cabinet : invitation, rôles, accès retiré ; mot de passe oublié, de la demande à l'e-mail |
+| `second-code` | Double authentification : mot de passe seul sans effet, installation, codes faux, mot de passe oublié, téléphone perdu |
 | `volume` | 400 dossiers : rien ne se perd, chaque liste s'affiche vite |
 | `restauration` | Sauvegarde complète relue dans une base neuve, et comparée ligne à ligne |
 | `mot-de-passe` | Lien de réinitialisation : une seule fois, limité dans le temps, pour un seul compte |

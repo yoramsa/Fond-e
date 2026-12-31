@@ -1,5 +1,6 @@
 // Scénario complet SASU : cabinet → équipe → client (sans compte) → équipe → cabinet → supervision.
 const { chromium, devices } = require("playwright");
+const { passerCode } = require("../second-code.cjs");
 const fs = require("fs");
 const { BASE, url: SUPABASE, key: CLE_PUBLIQUE, pw, DIR, piece, mode: MODE, navigateur, dossierAlpha, autrePersonne } = require("../outils.cjs");
 const F = piece,
@@ -48,6 +49,7 @@ let courante, courrier;
     await p.fill("#email", u + "@legalgo-test.local");
     await p.fill("#password", pw);
     await p.click("button[type=submit]");
+    await passerCode(p, pw, u + "@legalgo-test.local");
     await p.waitForURL("**" + vers);
   };
   const T = async (p) => {

@@ -1,5 +1,6 @@
 // Plusieurs personnes par cabinet, et le mot de passe oublié : l'invitation, les rôles, l'accès retiré, l'e-mail, les écrans.
 const { chromium, devices } = require("playwright");
+const { passerCode } = require("../second-code.cjs");
 const { createHmac, randomBytes, randomUUID } = require("node:crypto");
 const { createClient } = require("@supabase/supabase-js");
 const { BASE, url, key, CLE, pw, DIR, navigateur } = require("../outils.cjs");
@@ -57,6 +58,7 @@ const EMAIL = (nom) => `essai.comptes.${nom}@legalgo-test.local`;
       await p.fill("#email", email);
       await p.fill("#password", password);
       await p.getByRole("button", { name: "Se connecter" }).click();
+      if (suite) await passerCode(p, password, email);
       if (suite) await p.waitForURL(suite);
     };
     const large = (p) => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);

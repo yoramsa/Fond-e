@@ -2,6 +2,7 @@
 const fs = require("fs"),
   crypto = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
+const { donnerCode } = require("../second-code.cjs");
 const { BASE, url, key, pw, CLE, DIR, piece, navigateur } = require("../outils.cjs");
 let bad = 0,
   n = 0;
@@ -17,6 +18,7 @@ const co = async (u) => {
     password: pw,
   });
   if (error) throw error;
+  await donnerCode(c, pw);
   c.uid = data.user.id;
   c.cab = (await c.from("cabinet_members").select("cabinet_id").eq("user_id", c.uid).single()).data.cabinet_id;
   return c;
@@ -30,6 +32,7 @@ const signe = (cle, op, uid, o, emis = Math.floor(Date.now() / 1000)) => {
   const anon = createClient(url, key);
   const l = createClient(url, key, { auth: { persistSession: false } });
   l.uid = (await l.auth.signInWithPassword({ email: "test.equipe.lea@legalgo-test.local", password: pw })).data.user.id;
+  await donnerCode(l, pw);
   const t0 = Date.now();
   const jr = async (q) => (await q(a.from("dossier_events").select("*"))).data;
   const total = async () =>

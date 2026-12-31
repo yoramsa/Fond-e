@@ -9,7 +9,7 @@
 | 0. Audit | Fait. Voir `etat-des-etapes.md` |
 | 1. Document pour l'associé | Fait |
 | 2. Parcours SASU complet | Fait en local, pas en ligne (migration 0024) |
-| 3. Comptes et sécurité | Fait en local, pas en ligne (migration 0025). Double authentification : proposée, attend une réponse |
+| 3. Comptes et sécurité | Fait en local, pas en ligne (migrations 0025 et 0027) |
 | 4. Expérience et finitions | Fait en local, pas en ligne (migration 0026) |
 | 5. Cadre légal | Liste faite : `avant-ouverture.md`. Textes à confier à un professionnel |
 | 6. Recette complète | Faite en local : `recette.md` |
@@ -44,8 +44,6 @@
 - Essais de fin de lot, en local : 19 passages, 1 482 contrôles, 0 échec.
 - Limites : en mode essai, le mot de passe oublié n'écrit qu'aux adresses autorisées. Un compte cité dans le journal ne peut pas être effacé,
   seulement fermé : à traiter avec les durées de conservation (lot 5).
-- Double authentification proposée : application de codes sur téléphone, gratuite, obligatoire pour l'équipe et l'administration,
-  vérifiée aussi par la base ; téléphone perdu, un administrateur débloque.
 
 ## Lots 4 à 6 : finitions, cadre légal, recette
 
@@ -56,6 +54,16 @@
 - Un essai sur le retrait d'autorisation comparait de mauvaises heures et échouait parfois. Corrigé, avec une preuve directe en plus.
 - Essais de fin de V1, en local : 22 passages, 1 769 contrôles, 0 échec (la suite `restauration`, ajoutée ensuite, a été passée avec le scénario complet). 179 tests du moteur, aucune vulnérabilité connue, construction conforme.
 
+## Double authentification
+
+- Acceptée par le responsable le 31 décembre 2026, faite en local (migration 0027, retour `supabase/retour/avant_0027.sql`).
+- Obligatoire pour l'équipe et l'administration. Sans le code, le mot de passe n'ouvre rien, ni sur le site ni dans la base.
+- Téléphone perdu ou changé : un administrateur le retire dans Supervision, Membres. L'action est notée au journal et ferme les sessions.
+- Seul administrateur, téléphone perdu : le retirer dans Supabase (Authentication, Users, la personne). D'où l'intérêt d'un second administrateur.
+- Limites : à la première installation, et après un déblocage, le mot de passe suffit pour installer un téléphone. Les essais de codes
+  ne sont freinés que par Supabase, par adresse internet et non par compte.
+- Essais, en local : 23 passages, 1 813 contrôles, 0 échec, dont 45 pour la suite `second-code`. 179 tests du moteur, aucune vulnérabilité connue.
+
 ## Écart entre les documents
 
 L'offre commerciale promet le dépôt des comptes et « toute autre formalité ». Légalgo ne gère que la création de SASU.
@@ -63,6 +71,5 @@ L'offre commerciale promet le dépôt des comptes et « toute autre formalité �
 ## Accords à demander
 
 - Mise en ligne des lots 2 à 4 et du champ du code à six chiffres, en une fois : `mise-en-ligne.md`.
-- Double authentification.
 - Dépenses avant ouverture : `avant-ouverture.md`, point 4.
 - Suppression des trois copies de sauvegarde en ligne.

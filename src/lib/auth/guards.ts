@@ -20,17 +20,20 @@ export type Personne = {
 
 type Appartenance = { cabinet_id: string; nom: string | null; role: "admin" | "agent"; cabinet: { name: string; contact: { nom: string } | null } | null };
 
+/** Second code exigé de l'équipe et de l'administration, selon la base : sans objet, à installer, à saisir, ou donné. */
+export type SecondFacteur = "non" | "installer" | "saisir" | "fait";
+
 /**
  * L'identité est lue dans le jeton, sur place, pour demander tout le reste en une seule attente. Le service
  * d'identité confirme en même temps que la session n'a pas été fermée : sans son accord, rien de ce qui a été lu ne sert.
  */
-export const identifier = cache(async (): Promise<Personne | null> => {
+const lire = cache(async (): Promise<{ personne: Personne; facteur: SecondFacteur } | null> => {
   const supabase = await createClient();
   const { data: jeton } = await supabase.auth.getClaims();
   const id = jeton?.claims.sub;
   if (!id) return null;
 
-  const [session, membre, equipe, admin] = await Promise.all([
+  const [session, membre, equipe, admin, facteur] = await Promise.all([
     supabase.auth.getUser(),
     supabase
       .from("cabinet_members")
@@ -40,13 +43,14 @@ export const identifier = cache(async (): Promise<Personne | null> => {
       .maybeSingle<Appartenance>(),
     supabase.from("equipe_legalgo").select("nom").eq("user_id", id).eq("actif", true).maybeSingle(),
     supabase.from("platform_admins").select("user_id").eq("user_id", id).maybeSingle(),
+    supabase.rpc("second_facteur_requis").returns<SecondFacteur>(),
   ]);
   const user = session.data.user;
   if (user?.id !== id) return null;
-  const error = membre.error ?? equipe.error ?? admin.error;
+  const error = membre.error ?? equipe.error ?? admin.error ?? facteur.error;
   if (error) throw new Error(`Lecture des droits impossible : ${error.message}`);
   const cabinet = membre.data?.cabinet;
-  return {
+  const personne = {
     supabase,
     user,
     cabinetId: membre.data?.cabinet_id ?? null,
@@ -54,7 +58,24 @@ export const identifier = cache(async (): Promise<Personne | null> => {
     equipe: equipe.data,
     admin: admin.data !== null,
   };
+  return { personne, facteur: facteur.data as SecondFacteur };
 });
+
+/** `null` : personne n'est connecté. */
+export const secondFacteur = async (): Promise<SecondFacteur | null> => (await lire())?.facteur ?? null;
+
+/** La personne connectée, seulement si elle a donné tout ce que son compte exige. */
+export async function identifier(): Promise<Personne | null> {
+  const lu = await lire();
+  return lu && (lu.facteur === "non" || lu.facteur === "fait") ? lu.personne : null;
+}
+
+/** Comme `identifier`, mais mène à la saisie du second code s'il manque. */
+export async function identifierOuVerifier(): Promise<Personne | null> {
+  const personne = await identifier();
+  if (!personne && (await lire())) redirect("/verification");
+  return personne;
+}
 
 /**
  * Vérifie les droits et lit en même temps ce que la page va montrer. La base ne rend que ce que la personne
@@ -73,7 +94,7 @@ export async function avec<Droits, Lecture>(droits: Promise<Droits>, lecture: Pr
  * « / » renvoie chacun vers son espace.
  */
 async function exiger(): Promise<Personne> {
-  return (await identifier()) ?? redirect("/connexion");
+  return (await identifierOuVerifier()) ?? redirect("/connexion");
 }
 
 export type CabinetContext = Personne & { cabinetId: string };

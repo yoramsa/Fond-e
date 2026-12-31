@@ -1,5 +1,6 @@
 // Le répertoire d'un cabinet : fiches, doublons, notes, échéances, documents, historique. Puis ce qu'un autre ne peut pas voir.
 const crypto = require("crypto");
+const { donnerCode, passerCode } = require("../second-code.cjs");
 const fs = require("fs");
 const { chromium, devices } = require("playwright");
 const { createClient } = require("@supabase/supabase-js");
@@ -21,6 +22,7 @@ const co = async (compte) => {
   const c = createClient(url, key, { auth: { persistSession: false } });
   const { data, error } = await c.auth.signInWithPassword({ email: `test.${compte}@legalgo-test.local`, password: pw });
   if (error) throw error;
+  await donnerCode(c, pw);
   c.uid = data.user.id;
   c.cab = (await c.from("cabinet_members").select("cabinet_id").eq("user_id", c.uid).maybeSingle()).data?.cabinet_id;
   return c;
@@ -52,6 +54,7 @@ async function ecrans() {
   await p.fill("#email", `test.cabinet.${telephone ? "alpha" : "beta"}@legalgo-test.local`);
   await p.fill("#password", pw);
   await p.click("button[type=submit]");
+  await passerCode(p, pw, `test.cabinet.${telephone ? "alpha" : "beta"}@legalgo-test.local`);
   await p.waitForURL("**/cabinet");
 
   // Une première formalité crée la fiche toute seule.
@@ -347,6 +350,7 @@ async function relectures() {
     await p.fill("#email", `test.${compte}@legalgo-test.local`);
     await p.fill("#password", pw);
     await p.click("button[type=submit]");
+    await passerCode(p, pw, `test.${compte}@legalgo-test.local`);
     await p.waitForURL("**/cabinet");
     const lire = (documentId) => p.evaluate((id) => fetch("/api/lecture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentId: id, mode: "locale" }) }).then((r) => r.status), documentId);
     return { b, lire };
@@ -409,6 +413,7 @@ async function revocation() {
     await p.fill("#email", "test.cabinet.delta@legalgo-test.local");
     await p.fill("#password", pw);
     await p.click("button[type=submit]");
+    await passerCode(p, pw, "test.cabinet.delta@legalgo-test.local");
     await p.waitForURL("**/cabinet");
     return ctx;
   };

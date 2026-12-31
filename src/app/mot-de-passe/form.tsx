@@ -4,7 +4,9 @@ import Link from "@/components/ui/lien";
 import { useRef, useState, type FormEvent } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import styles from "@/components/ui/formulaire.module.css";
+import { ChampCode } from "@/components/ui/champ-code";
 import { Icone } from "@/components/ui/icone";
+import { direRefusDuCode } from "@/lib/auth/second-facteur";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 
 const MINIMUM = 12;
@@ -19,6 +21,8 @@ export function MotDePasseForm() {
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [perime, setPerime] = useState(false);
+  // Compte de l'équipe ou de l'administration : Supabase exige aussi le code du téléphone.
+  const [codeExige, setCodeExige] = useState(false);
   const [compte, setCompte] = useState<string | null>(null);
 
   const enregistrer = async (event: FormEvent<HTMLFormElement>) => {
@@ -44,6 +48,15 @@ export function MotDePasseForm() {
         ouvert.current = { jeton, client };
       }
       const { auth } = ouvert.current!.client;
+      const { data: telephones } = await auth.mfa.listFactors();
+      const { data: niveau } = await auth.mfa.getAuthenticatorAssuranceLevel();
+      if (telephones?.totp[0] && niveau?.currentLevel !== "aal2") {
+        if (!codeExige) return setCodeExige(true);
+        const code = String(champs.get("code") ?? "");
+        if (code.length !== 6) return setErreur("Le code comporte 6 chiffres.");
+        const { error } = await auth.mfa.challengeAndVerify({ factorId: telephones.totp[0].id, code });
+        if (error) return setErreur(direRefusDuCode(error));
+      }
       const { data, error } = await auth.updateUser({ password });
       if (error) {
         return setErreur(
@@ -89,6 +102,12 @@ export function MotDePasseForm() {
         </label>
         <input id="confirmation" name="confirmation" type="password" className="champ" required autoComplete="new-password" />
       </div>
+      {codeExige ? (
+        <>
+          <p role="status">Votre compte est protégé par votre téléphone. Saisissez aussi le code de votre application.</p>
+          <ChampCode libelle="Code à 6 chiffres" erreur={erreur !== null} />
+        </>
+      ) : null}
       {erreur ? (
         <p role="alert" className="erreur">
           <Icone nom="warning-circle" />

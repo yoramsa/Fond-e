@@ -11,7 +11,7 @@ Rien ici n'est un avis juridique. Aucun texte définitif n'a été rédigé : il
 | Mentions légales, conditions, confidentialité, contrat de sous-traitance | Avocat | À rédiger |
 | Sauvegarde automatique et essai de restauration réel | Responsable technique | À faire (`sauvegarde-et-restauration.md`) |
 | Offres d'hébergement : voir le point 4 | Responsable technique | Dépense à décider |
-| Double authentification de l'équipe et de l'administration | Responsable technique | Proposée |
+| Double authentification de l'équipe et de l'administration | Responsable technique | Faite en local, à mettre en ligne. Prévoir un second administrateur |
 | Fin du mode essai des e-mails | Responsable technique | Demande une migration, voulue ainsi |
 
 ## 2. Textes à faire rédiger

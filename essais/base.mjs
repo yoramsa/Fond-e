@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
+import secondCode from "./second-code.cjs";
 
 export const CONTENEUR = "supabase_db_legalgo-essais";
 export const SIGNATURE = "cle-locale-des-essais";
@@ -41,6 +42,7 @@ export const connecter = async ({ url, cle }, email, motDePasse) => {
   const client = createClient(exigerLocale(url), cle, { auth: { persistSession: false } });
   const { data, error } = await client.auth.signInWithPassword({ email, password: motDePasse });
   if (error) throw error;
+  await secondCode.donnerCode(client, motDePasse);
   return { client, id: data.user.id };
 };
 
@@ -75,6 +77,12 @@ export async function preparerComptes({ url, cle }, motDePasse) {
     if (admin)
       sql(`insert into public.platform_admins (user_id) select id from auth.users where email = ${texte(email)}`);
   }
+  // Le téléphone de l'équipe et de l'administration, remis à neuf comme le mot de passe. La suite « second-code » essaie la vraie installation.
+  const internes = COMPTES.filter(({ cabinet, admin }) => admin || !cabinet).map(({ email }) => texte(email));
+  sql(`delete from auth.mfa_factors where user_id in (select id from auth.users where email in (${internes}));
+    insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+    select gen_random_uuid(), id, 'Téléphone', 'totp', 'verified', now(), now(), '${secondCode.cleDe(motDePasse)}'
+    from auth.users where email in (${internes})`);
   // L'interlocutrice du Cabinet Lumière reçoit ses dossiers, comme en ligne.
   sql(
     `update public.cabinets set interlocuteur = (select user_id from public.equipe_legalgo limit 1) where name = 'Cabinet Lumière'`,

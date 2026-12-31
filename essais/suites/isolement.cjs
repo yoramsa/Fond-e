@@ -1,4 +1,5 @@
 const fs = require("fs");
+const { donnerCode } = require("../second-code.cjs");
 const { createClient } = require("@supabase/supabase-js");
 const { BASE, url, key, pw, CLE, DIR, piece, navigateur } = require("../outils.cjs");
 let bad = 0,
@@ -15,6 +16,7 @@ const co = async (u) => {
     password: pw,
   });
   if (error) throw error;
+  await donnerCode(c, pw);
   c.uid = data.user.id;
   c.cab = (await c.from("cabinet_members").select("cabinet_id").eq("user_id", c.uid).single()).data.cabinet_id;
   return c;
@@ -24,6 +26,7 @@ const co = async (u) => {
   const anon = createClient(url, key);
   const l = createClient(url, key, { auth: { persistSession: false } });
   l.uid = (await l.auth.signInWithPassword({ email: "test.equipe.lea@legalgo-test.local", password: pw })).data.user.id;
+  await donnerCode(l, pw);
   l.cab = d.cab;
   const doss = (
     await d

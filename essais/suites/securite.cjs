@@ -1,5 +1,6 @@
 // Sécurité et robustesse ajoutées par la consolidation : route de lecture, droits en base, stockage, navigateur.
 const fs = require("fs");
+const { donnerCode, passerCode } = require("../second-code.cjs");
 const { chromium } = require("playwright");
 const { createClient } = require("@supabase/supabase-js");
 const { BASE, url, key, pw, CLE, DIR, piece, navigateur, preparer } = require("../outils.cjs");
@@ -13,6 +14,7 @@ const ok = (l, p, x) => {
 const co = async (u) => {
   const c = createClient(url, key, { auth: { persistSession: false } });
   const { data } = await c.auth.signInWithPassword({ email: `test.cabinet.${u}@legalgo-test.local`, password: pw });
+  await donnerCode(c, pw);
   c.uid = data.user.id;
   c.cab = (await c.from("cabinet_members").select("cabinet_id").eq("user_id", c.uid).single()).data.cabinet_id;
   return c;
@@ -166,6 +168,7 @@ const T = [
   await p.fill("#email", "test.cabinet.delta@legalgo-test.local");
   await p.fill("#password", pw);
   await p.click("button[type=submit]");
+  await passerCode(p, pw, "test.cabinet.delta@legalgo-test.local");
   await p.waitForURL("**/cabinet");
   ok("lien piégé : on reste sur le site", p.url() === BASE + "/cabinet", p.url());
   const ck = (await ctx.cookies(BASE)).map((c) => `${c.name}=${c.value}`).join("; ");
@@ -212,6 +215,7 @@ const T = [
   await pe.fill("#email", "test.equipe.lea@legalgo-test.local");
   await pe.fill("#password", pw);
   await pe.click("button[type=submit]");
+  await passerCode(pe, pw, "test.equipe.lea@legalgo-test.local");
   await pe.waitForURL("**/equipe");
   await pe.goto(p.url().replace("/cabinet/", "/equipe/"));
   await pe.getByText("Pas encore lu").waitFor();

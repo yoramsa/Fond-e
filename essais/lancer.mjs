@@ -33,6 +33,7 @@ const VAGUES = [
   [["courrier-ecran"]],
   [["code-client"]],
   [["comptes"]],
+  [["second-code"]],
   [["volume"]],
   [["scenario-sasu", "courriels"]],
   [["mot-de-passe", "iPhone"]],

@@ -1,4 +1,4 @@
-# Mettre en ligne les lots 2, 3 et 4
+# Mettre en ligne la V1
 
 Chaque étape demande l'accord du responsable. Rien ici n'a été fait. En ligne aujourd'hui : base à 0023, site `2e33e81`.
 
@@ -6,23 +6,28 @@ Chaque étape demande l'accord du responsable. Rien ici n'a été fait. En ligne
 
 | | |
 | --- | --- |
-| Base | `0024_parcours_complet`, `0025_comptes`, `0026_annonce_de_fin`, dans cet ordre |
+| Base | `0024_parcours_complet`, `0025_comptes`, `0026_annonce_de_fin`, `0027_double_authentification`, dans cet ordre |
 | Fonction | `courrier` : mot de passe oublié et e-mail de fin |
 | Site | un seul déploiement de `developpement` |
+| Supabase | vérifier que les codes par application (« TOTP ») sont permis dans Authentication ; ils le sont d'office |
 | Réglages | aucun nouveau secret. Le mode essai reste actif |
 
 ## Ordre
 
-Choisir un moment sans utilisateur. Entre 3 et 6, l'ancien site tourne avec la nouvelle base : quelques minutes, sans rien y saisir.
+Choisir un moment sans utilisateur. Avoir déjà une application de codes sur son téléphone.
+Entre 3 et 6, l'ancien site tourne avec la nouvelle base : quelques minutes, sans rien y saisir. L'équipe
+et l'administration n'y voient plus rien : c'est voulu, l'ancien site ne sait pas demander leur code.
 
 1. Relever l'état : nombre de dossiers, documents, cabinets, comptes, demandes, et empreinte du journal d'audit.
 2. Sauvegarder la base, puis vérifier la copie table par table. **Sans copie vérifiée, on s'arrête.**
 3. Suspendre les envois (Supervision, Journal technique).
-4. Appliquer les trois migrations. En cas d'erreur, une migration ne laisse rien derrière elle.
+4. Appliquer les quatre migrations. En cas d'erreur, une migration ne laisse rien derrière elle.
 5. Publier la fonction `courrier`, sans vérification de session.
 6. Déployer le site.
-7. Vérifier : `/api/sante`, connexion de chaque rôle, le vrai dossier, un document, le lien client actuel ; les relevés de l'étape 1 doivent être identiques.
-8. Reprendre les envois.
+7. Installer aussitôt le téléphone de chaque membre de l'équipe et de l'administration : tant que ce n'est pas fait, le mot de passe suffit à
+   installer le téléphone de quelqu'un d'autre.
+8. Vérifier : `/api/sante`, connexion de chaque rôle, le vrai dossier, un document, le lien client actuel ; les relevés de l'étape 1 doivent être identiques.
+9. Reprendre les envois.
 
 ## À savoir
 
@@ -33,5 +38,5 @@ Choisir un moment sans utilisateur. Entre 3 et 6, l'ancien site tourne avec la n
 ## Revenir en arrière
 
 Suspendre les envois, remettre le site précédent dans Vercel, publier l'ancienne fonction, puis lancer dans cet ordre
-`avant_0026.sql`, `avant_0025.sql`, `avant_0024.sql`. Lire l'en-tête de chacun : ce qui a été saisi avec les nouvelles fonctions
+`avant_0027.sql`, `avant_0026.sql`, `avant_0025.sql`, `avant_0024.sql`. Lire l'en-tête de chacun : ce qui a été saisi avec les nouvelles fonctions
 (dépôts, clôtures, versions, invitations de collaborateurs) est perdu, les dossiers et documents restent.

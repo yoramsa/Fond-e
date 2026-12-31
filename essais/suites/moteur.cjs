@@ -1,4 +1,5 @@
 const { chromium, devices } = require("playwright");
+const { passerCode } = require("../second-code.cjs");
 const fs = require("fs");
 const { BASE, pw, DIR, piece, mode: MODE, navigateur, preparer, sortir } = require("../outils.cjs");
 const F = piece,
@@ -32,6 +33,7 @@ const ok = (l, p, x = "") => {
     await p.fill("#email", `test.cabinet.${u}@legalgo-test.local`);
     await p.fill("#password", pw);
     await p.click("button[type=submit]");
+    await passerCode(p, pw, `test.cabinet.${u}@legalgo-test.local`);
     await p.waitForURL("**/cabinet");
   };
   await login(tel ? "gamma" : "delta");
@@ -91,6 +93,7 @@ const ok = (l, p, x = "") => {
   await p.fill("#email", "test.equipe.lea@legalgo-test.local");
   await p.fill("#password", pw);
   await p.click("button[type=submit]");
+  await passerCode(p, pw, "test.equipe.lea@legalgo-test.local");
   await p.waitForURL("**/equipe");
   await aller("/documents");
   ok("dossier sans document : dit clairement", (await main()).includes("Aucun document pour l'instant"));

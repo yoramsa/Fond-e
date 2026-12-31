@@ -2,6 +2,7 @@
 const fs = require("fs"),
   crypto = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
+const { donnerCode } = require("../second-code.cjs");
 const { BASE, url, key, pw, CLE, DIR, piece, navigateur } = require("../outils.cjs");
 let bad = 0,
   n = 0;
@@ -14,6 +15,7 @@ const co = async (e) => {
   const c = createClient(url, key, { auth: { persistSession: false } });
   const { data, error } = await c.auth.signInWithPassword({ email: e + "@legalgo-test.local", password: pw });
   if (error) throw error;
+  await donnerCode(c, pw);
   c.uid = data.user.id;
   return c;
 };

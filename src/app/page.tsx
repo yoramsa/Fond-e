@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 import { signOutAction } from "@/app/actions";
 import { PageSimple } from "@/components/ui/page-simple";
-import { identifier } from "@/lib/auth/guards";
+import { identifierOuVerifier } from "@/lib/auth/guards";
 import { Presentation } from "./presentation";
 
 /** Mène chacun à son espace ; présente Légalgo à qui n'est pas connecté. */
 export default async function HomePage() {
-  const personne = await identifier();
+  const personne = await identifierOuVerifier();
   if (!personne) return <Presentation />;
   if (personne.equipe) redirect("/equipe");
   if (personne.cabinetId) redirect("/cabinet");

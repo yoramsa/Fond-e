@@ -9,7 +9,8 @@
     "site_url": "http://localhost:3100",
     "enable_signup": true,
     "minimum_password_length": 8,
-    "email": { "enable_signup": true, "enable_confirmations": true }
+    "email": { "enable_signup": true, "enable_confirmations": true },
+    "mfa": { "totp": { "enroll_enabled": true, "verify_enabled": true } }
   },
   "storage": { "enabled": true, "file_size_limit": "50MiB" },
   "realtime": { "enabled": false },

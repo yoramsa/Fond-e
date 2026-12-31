@@ -55,6 +55,7 @@ export const OPERATIONS: Record<string, Mots> = {
   cabinet_cree: { titre: "Cabinet créé", icone: "buildings", pourquoi: "Un cabinet a rejoint Légalgo sur invitation.", suite: "Il peut confier des formalités." },
   equipe_rejointe: { titre: "Membre arrivé dans l'équipe", icone: "users-three", pourquoi: "Son invitation a été acceptée.", suite: "Il peut traiter les dossiers." },
   equipe_acces_retire: { titre: "Accès retiré à un membre", icone: "prohibit", pourquoi: "L'administration compose l'équipe.", suite: "L'accès aux dossiers est fermé aussitôt." },
+  second_facteur_retire: { titre: "Téléphone retiré d'un compte", icone: "lock-simple", pourquoi: "Téléphone perdu ou changé.", suite: "Ses sessions sont fermées. La personne en installe un autre à sa prochaine connexion." },
   equipe_acces_retabli: { titre: "Accès rétabli pour un membre", icone: "user-plus", pourquoi: "L'administration compose l'équipe.", suite: "L'accès aux dossiers est rouvert aussitôt." },
   invitation_creee: { titre: "Invitation créée", icone: "envelope-simple", pourquoi: "Aucun compte ne s'ouvre sans invitation.", suite: "Le lien sert une fois, dans les 14 jours." },
   invitation_revoquee: { titre: "Invitation annulée", icone: "prohibit", pourquoi: "L'invitation n'avait plus lieu d'être.", suite: "Son lien ne fonctionne plus." },

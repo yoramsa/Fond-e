@@ -381,6 +381,11 @@ export async function activerMembreAction(userId: string, actif: boolean): Promi
   return enregistrer(await supabase.rpc("activer_membre_equipe", { p_user_id: userId, p_actif: actif }));
 }
 
+export async function debloquerSecondFacteurAction(userId: string): Promise<DocumentActionResult> {
+  const { supabase } = await requirePlatformAdmin();
+  return enregistrer(await supabase.rpc("debloquer_second_facteur", { p_user_id: userId }));
+}
+
 export async function modifierCollaborateurAction(userId: string, role: "admin" | "agent", actif: boolean): Promise<DocumentActionResult> {
   const { supabase } = await requireCabinetMember();
   return enregistrer(await supabase.rpc("modifier_collaborateur", { p_user_id: userId, p_role: role, p_actif: actif }));
