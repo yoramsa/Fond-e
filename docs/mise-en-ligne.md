@@ -1,6 +1,7 @@
 # Mettre en ligne la V1
 
-Chaque étape demande l'accord du responsable. Rien ici n'a été fait. En ligne aujourd'hui : base à 0023, site `2e33e81`.
+Fait le 31 décembre 2026, avec l'accord du responsable : base à 0027, site `c05e6ad`. Reste l'étape 7 et les vérifications avec de vrais comptes (étape 8).
+Le retour en arrière ci-dessous remet la base à 0023, le site et la fonction à `2e33e81`.
 
 ## Ce qui change
 

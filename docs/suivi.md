@@ -8,11 +8,23 @@
 |---|---|
 | 0. Audit | Fait. Voir `etat-des-etapes.md` |
 | 1. Document pour l'associé | Fait |
-| 2. Parcours SASU complet | Fait en local, pas en ligne (migration 0024) |
-| 3. Comptes et sécurité | Fait en local, pas en ligne (migrations 0025 et 0027) |
-| 4. Expérience et finitions | Fait en local, pas en ligne (migration 0026) |
+| 2. Parcours SASU complet | Fait, en ligne (migration 0024) |
+| 3. Comptes et sécurité | Fait, en ligne (migrations 0025 et 0027) |
+| 4. Expérience et finitions | Fait, en ligne (migration 0026) |
 | 5. Cadre légal | Liste faite : `avant-ouverture.md`. Textes à confier à un professionnel |
 | 6. Recette complète | Faite en local : `recette.md` |
+
+## Mise en ligne du 31 décembre 2026
+
+- Avec l'accord du responsable : sauvegarde, migrations 0024 à 0027, fonction `courrier` (version 10), un déploiement du site (`c05e6ad`).
+- Vérifié après coup : fonctions, droits d'exécution, règles, déclencheurs, contraintes et colonnes identiques à la base des essais.
+  Même nombre de dossiers, documents, fichiers, demandes, liens et comptes. Journal d'audit et liens client identiques à l'octet.
+  `/api/sante`, connexion et portail répondent. Aucune erreur relevée. Aucun e-mail envoyé.
+- Les envois n'ont pas été suspendus pendant l'opération : aucun message n'attendait et aucune relance n'était prévue.
+- Sauvegarde : schéma `sauvegarde_20261231`, vérifié table par table. Elle est dans la même base, sans les comptes de connexion
+  ni le contenu des fichiers. Elle contient des données personnelles : à supprimer avec l'accord du responsable.
+- Reste à faire par une personne : installer le téléphone des deux comptes internes (administration et équipe), puis ouvrir le vrai dossier,
+  un document et le lien client. Aucune connexion n'a été essayée en ligne avec un vrai compte.
 
 ## Constats du lot 0 (30 décembre 2026)
 
@@ -70,6 +82,5 @@ L'offre commerciale promet le dépôt des comptes et « toute autre formalité �
 
 ## Accords à demander
 
-- Mise en ligne des lots 2 à 4 et du champ du code à six chiffres, en une fois : `mise-en-ligne.md`.
 - Dépenses avant ouverture : `avant-ouverture.md`, point 4.
-- Suppression des trois copies de sauvegarde en ligne.
+- Suppression des quatre copies de sauvegarde en ligne.
