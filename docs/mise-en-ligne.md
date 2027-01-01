@@ -1,6 +1,7 @@
 # Mettre en ligne la V1
 
 Fait le 31 décembre 2026, avec l'accord du responsable : base à 0027, site `c05e6ad`. Reste l'étape 7 et les vérifications avec de vrais comptes (étape 8).
+Depuis le 1er janvier 2027 : base à 0028, site `3962a67` (voir `suivi.md`). Pour tout défaire, commencer par `avant_0028.sql`.
 Le retour en arrière ci-dessous remet la base à 0023, le site et la fonction à `2e33e81`.
 
 ## Ce qui change

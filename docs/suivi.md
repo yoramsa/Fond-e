@@ -26,18 +26,26 @@
 - Reste à faire par une personne : installer le téléphone des deux comptes internes (administration et équipe), puis ouvrir le vrai dossier,
   un document et le lien client. Aucune connexion n'a été essayée en ligne avec un vrai compte.
 
+## Mise en ligne du 1er janvier 2027
+
+- Accord du responsable. Base à 0028, site `3962a67` (`dpl_4YQHYrP6XM5riEFEHD32HsQuxtJ4`), un seul déploiement. Fonction `courrier` inchangée.
+- Sauvegarde vérifiée avant : `sauvegarde_20270101`, 40 tables identiques, fermée à tous.
+- Vérifié après : dossier, 19 documents et fichiers, 9 demandes, 4 liens, 6 comptes et 2 261 événements inchangés ; pages publiques ouvertes, espaces protégés.
+- Non vérifié : les écrans une fois connecté, à regarder par le responsable.
+- Retour : remettre le site `c05e6ad` dans Vercel ; `avant_0028.sql` seulement si la base pose problème.
+
 ## Retours du responsable après la mise en ligne
 
 - Les deux comptes internes ont leur téléphone (dit par le responsable). Connexions équipe et cabinet constatées par ses captures.
 - Lenteur, cause démontrée : depuis 0027, trois règles revérifiaient les droits à chaque ligne lue. Le journal d'audit prenait près d'une seconde en ligne.
-  Correctif : migration 0028 (retour `avant_0028.sql`). En local, sur 17 915 lignes : 1,7 seconde avant, 2 millisecondes après. **Pas en ligne, accord à demander.**
+  Correctif : migration 0028 (retour `avant_0028.sql`). En local, sur 17 915 lignes : 1,7 seconde avant, 2 millisecondes après. En ligne depuis le 1er janvier 2027.
 - Seuls le journal, dans la Supervision, et les relevés d'envoi sont concernés. Côté cabinet et équipe, la base répond en 0,02 à 0,2 seconde :
   le premier affichage après une pause est plus lent (réveil du serveur, environ une seconde de plus mesurée sur `/api/sante`).
 - Vrai dossier, Kbis présent mais étape 1 affichée : la lettre de mission (règle provisoire) bloque l'étape 1, et le dossier date d'avant
   le suivi du dépôt INPI et du greffe. Le panneau dit « La société est créée » et le parcours dit « Étape 1 » : contradictoire pour le cabinet.
 - Corrigé en local, à la demande du responsable : dès que le Kbis est accepté et tant que le dossier n'est pas clos, le cabinet lit
   « Société créée, dernières vérifications par Légalgo » sur la fiche, à l'accueil et dans la liste, à la place de l'étape. L'équipe et
-  la Supervision gardent l'étape exacte ; aucune étape n'est marquée faite. Sans migration. **Pas en ligne, accord à demander.**
+  la Supervision gardent l'étape exacte ; aucune étape n'est marquée faite. Sans migration. En ligne depuis le 1er janvier 2027.
 - Le filtre par étape de la liste du cabinet range toujours ces dossiers sous leur étape exacte.
 - Essais : deux connexions du même compte à la même seconde peuvent se bloquer dans l'authentification locale. L'écran dit « Réessayez » ;
   l'essai recommence désormais, sans jamais ignorer un code refusé.
@@ -100,4 +108,4 @@ L'offre commerciale promet le dépôt des comptes et « toute autre formalité �
 ## Accords à demander
 
 - Dépenses avant ouverture : `avant-ouverture.md`, point 4.
-- Suppression des quatre copies de sauvegarde en ligne.
+- Suppression des cinq copies de sauvegarde en ligne.
